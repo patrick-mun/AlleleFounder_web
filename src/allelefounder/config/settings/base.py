@@ -109,6 +109,7 @@ LOGIN_REDIRECT_URL = "accounts:dashboard"
 LOGIN_URL = "account_login"
 ACCOUNT_LOGOUT_REDIRECT_URL = "home"
 DEFAULT_FROM_EMAIL = "AlleleFounder <noreply@allelefounder.invalid>"
+DEVELOPER_PREVIEW_ENABLED = False
 LANGUAGE_CODE = "fr-fr"
 TIME_ZONE = "UTC"
 USE_I18N = True

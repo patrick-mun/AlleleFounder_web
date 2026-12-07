@@ -117,6 +117,8 @@ ni l'interface finale d'AlleleFounder.
   accès à la connexion ;
 - demande d'accès, confirmation de réception et file de décision réservée aux
   administrateurs de plateforme ;
+- espace d'administration globale distinct des espaces métier, sans adhésion
+  automatique du superutilisateur à une organisation ;
 - connexion, récupération de compte, activation d'une invitation et validation
   de l'adresse professionnelle ;
 - configuration et challenge MFA, alternatives passkey/code de récupération et
@@ -149,10 +151,12 @@ utilisables sur ordinateur et mobile et reprennent la hiérarchie des figures 4
 
 ### Validation de clôture
 
-- 43 tests Django réussis sur PostgreSQL, dont demande sans création de compte,
+- 56 tests Django réussis sur PostgreSQL, dont demande sans création de compte,
   décision administrative, inscription par passkey, invitation expirée, compte
   désactivé, MFA obligatoire, isolation de deux organisations, matrice des
-  quatre rôles, réauthentification et protection du dernier administrateur ;
+  quatre rôles, réauthentification, protection du dernier administrateur,
+  administration globale sans adhésion et prévisualisation locale en lecture
+  seule ;
 - Ruff, `check`, `check --deploy` et absence de migration manquante vérifiés ;
 - Prettier CSS, html-validate, Stylelint et contrôles complémentaires du skill
   `web-code-conventions` réussis sans erreur ni avertissement de lint ;

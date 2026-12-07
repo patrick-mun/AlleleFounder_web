@@ -22,8 +22,14 @@
         >AlleleFounder</a
       >
       <div class="app-organization">
-        <span>{{ organization.name }}</span
-        ><a href="{% url 'accounts:organization-select' %}">Changer</a>
+        <span>{{ organization.name }}</span>
+        {% if developer_preview %}
+        <a href="{% url 'accounts:platform-dashboard' %}"
+          >Modifier la simulation</a
+        >
+        {% else %}
+        <a href="{% url 'accounts:organization-select' %}">Changer</a>
+        {% endif %}
       </div>
     </header>
     <div class="app-shell">
@@ -56,6 +62,24 @@
       </nav>
       <!-- ── CONTENU DE L'APPLICATION ── -->
       <main id="contenu-principal" class="app-main">
+        {% if developer_preview %}
+        <aside class="message" aria-label="Mode développeur">
+          <strong>Mode développeur — prévisualisation en lecture seule</strong>
+          <p>
+            Organisation : {{ organization.name }} · rôle simulé :
+            {{ membership.get_role_display }}
+          </p>
+          <form
+            method="post"
+            action="{% url 'accounts:stop-developer-preview' %}"
+          >
+            {% csrf_token %}
+            <button class="button button-small" type="submit">
+              Revenir à l’administration
+            </button>
+          </form>
+        </aside>
+        {% endif %}
         {% if messages %}
         <aside aria-label="Messages système">
           {% for message in messages %}

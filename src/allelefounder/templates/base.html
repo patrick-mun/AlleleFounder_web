@@ -27,11 +27,27 @@
           <li>
             <a href="{% url 'accounts:access-request-list' %}">Demandes</a>
           </li>
-          {% endif %}
+          <li>
+            <a
+              class="button button-small"
+              href="{% url 'accounts:platform-dashboard' %}"
+              >Administration</a
+            >
+          </li>
+          {% else %}
           <li>
             <a class="button button-small" href="{% url 'accounts:dashboard' %}"
               >Mon espace</a
             >
+          </li>
+          {% endif %}
+          <li>
+            <form method="post" action="{% url 'account_logout' %}">
+              {% csrf_token %}
+              <button class="button-secondary button-small" type="submit">
+                Changer de compte
+              </button>
+            </form>
           </li>
           {% else %}
           <li>

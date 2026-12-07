@@ -8,6 +8,7 @@ from allauth.mfa.adapter import DefaultMFAAdapter
 from cryptography.fernet import Fernet
 from django.conf import settings
 from django.http import HttpRequest
+from django.urls import reverse
 
 
 class PrivateAccountAdapter(DefaultAccountAdapter):
@@ -15,6 +16,12 @@ class PrivateAccountAdapter(DefaultAccountAdapter):
 
     def is_open_for_signup(self, request: HttpRequest) -> bool:
         return False
+
+    def get_login_redirect_url(self, request: HttpRequest) -> str:
+        """Sépare l'administration globale des espaces d'organisation."""
+        if request.user.is_staff:
+            return reverse("accounts:platform-dashboard")
+        return super().get_login_redirect_url(request)
 
 
 class EncryptedMFAAdapter(DefaultMFAAdapter):

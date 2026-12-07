@@ -1,15 +1,23 @@
 """Tests des parcours visibles et de l'isolation des organisations."""
 
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from allauth.account.models import EmailAddress
 from allauth.mfa.models import Authenticator
 from django.core import mail
-from django.test import TestCase
+from django.test import RequestFactory, TestCase, override_settings
 from django.urls import reverse
 
+from allelefounder.accounts.access import DEVELOPER_PREVIEW_SESSION_KEY
+from allelefounder.accounts.adapters import PrivateAccountAdapter
 from allelefounder.accounts.forms import InvitationAcceptanceForm
-from allelefounder.accounts.models import AccessRequest, Membership, Organization, User
+from allelefounder.accounts.models import (
+    AccessRequest,
+    Invitation,
+    Membership,
+    Organization,
+    User,
+)
 from allelefounder.accounts.services import issue_invitation
 
 
@@ -62,6 +70,17 @@ class AccountViewTests(TestCase):
     def test_staff_can_approve_request_and_send_activation_link(self) -> None:
         staff = User.objects.create_user(
             "staff@example.test", "long-test-password-2026", is_staff=True
+        )
+        EmailAddress.objects.create(
+            user=staff,
+            email=staff.email,
+            verified=True,
+            primary=True,
+        )
+        Authenticator.objects.create(
+            user=staff,
+            type=Authenticator.Type.TOTP,
+            data={"secret": "synthetic-encrypted-secret"},
         )
         access_request = AccessRequest.objects.create(
             email="requester@example.test",
@@ -136,6 +155,60 @@ class AccountViewTests(TestCase):
         passkey_page = self.client.get(reverse("mfa_add_webauthn"))
         self.assertEqual(passkey_page.status_code, 200)
 
+    def test_invitation_page_renders_fields_organization_and_role(self) -> None:
+        organization = Organization.objects.create(name="Laboratoire Alpha")
+        admin = User.objects.create_user(
+            "admin@example.test", "long-test-password-2026"
+        )
+        issued = issue_invitation(
+            organization=organization,
+            email="invitee@example.test",
+            role=Membership.Role.READER,
+            invited_by=admin,
+            acceptance_url="https://example.test/invitations/{token}/",
+        )
+
+        response = self.client.get(
+            reverse("accounts:invitation-accept", kwargs={"token": issued.token})
+        )
+
+        self.assertContains(response, organization.name)
+        self.assertContains(response, "Lecteur")
+        self.assertContains(response, 'name="first_name"')
+        self.assertContains(response, 'name="last_name"')
+        self.assertContains(response, 'name="authentication_method"', count=2)
+        self.assertNotContains(response, "{{ field }}")
+
+    def test_authenticated_user_cannot_create_another_invited_account(self) -> None:
+        organization = Organization.objects.create(name="Laboratoire Alpha")
+        admin = User.objects.create_user(
+            "admin@example.test", "long-test-password-2026"
+        )
+        issued = issue_invitation(
+            organization=organization,
+            email="invitee@example.test",
+            role=Membership.Role.READER,
+            invited_by=admin,
+            acceptance_url="https://example.test/invitations/{token}/",
+        )
+        self.client.force_login(admin)
+
+        response = self.client.post(
+            reverse("accounts:invitation-accept", kwargs={"token": issued.token}),
+            {
+                "first_name": "Alex",
+                "last_name": "Martin",
+                "authentication_method": (
+                    InvitationAcceptanceForm.AuthenticationMethod.PASSKEY
+                ),
+                "password1": "",
+                "password2": "",
+            },
+        )
+
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(User.objects.filter(email="invitee@example.test").exists())
+
     def test_dashboard_redirects_anonymous_user_to_login(self) -> None:
         response = self.client.get(reverse("accounts:dashboard"))
 
@@ -159,6 +232,224 @@ class AccountViewTests(TestCase):
 
         self.assertEqual(response.status_code, 302)
         self.assertEqual(response.url, reverse("mfa_activate_totp"))
+
+    def test_platform_dashboard_keeps_superuser_outside_organizations(self) -> None:
+        superuser = User.objects.create_superuser(
+            "platform@example.test", "long-test-password-2026"
+        )
+        EmailAddress.objects.create(
+            user=superuser,
+            email=superuser.email,
+            verified=True,
+            primary=True,
+        )
+        Authenticator.objects.create(
+            user=superuser,
+            type=Authenticator.Type.TOTP,
+            data={"secret": "synthetic-encrypted-secret"},
+        )
+        self.client.force_login(superuser)
+
+        response = self.client.get(reverse("accounts:platform-dashboard"))
+
+        self.assertContains(response, "Administration de la plateforme")
+        self.assertContains(response, "Administration")
+        self.assertContains(response, "Changer de compte")
+        self.assertContains(
+            response,
+            f'action="{reverse("account_logout")}"',
+        )
+        self.assertFalse(Membership.objects.filter(user=superuser).exists())
+
+    def test_platform_admin_can_switch_to_another_account(self) -> None:
+        superuser = User.objects.create_superuser(
+            "platform@example.test", "long-test-password-2026"
+        )
+        self.client.force_login(superuser)
+
+        response = self.client.post(reverse("account_logout"))
+
+        self.assertRedirects(response, reverse("home"))
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_superuser_app_redirects_to_platform_dashboard(self) -> None:
+        superuser = User.objects.create_superuser(
+            "platform@example.test", "long-test-password-2026"
+        )
+        self.client.force_login(superuser)
+
+        response = self.client.get(reverse("accounts:dashboard"))
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url, reverse("accounts:platform-dashboard"))
+
+    def test_platform_dashboard_rejects_organization_user(self) -> None:
+        organization = Organization.objects.create(name="Laboratoire Alpha")
+        user, _ = self._ready_user(
+            "reader@example.test", organization, Membership.Role.READER
+        )
+        self.client.force_login(user)
+
+        response = self.client.get(reverse("accounts:platform-dashboard"))
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url, reverse("permission-denied"))
+
+    def test_platform_dashboard_requires_mfa(self) -> None:
+        superuser = User.objects.create_superuser(
+            "platform@example.test", "long-test-password-2026"
+        )
+        EmailAddress.objects.create(
+            user=superuser,
+            email=superuser.email,
+            verified=True,
+            primary=True,
+        )
+        self.client.force_login(superuser)
+
+        response = self.client.get(reverse("accounts:platform-dashboard"))
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url, reverse("mfa_activate_totp"))
+
+    def test_platform_admin_login_redirects_to_global_administration(self) -> None:
+        superuser = User.objects.create_superuser(
+            "platform@example.test", "long-test-password-2026"
+        )
+        request = RequestFactory().get(reverse("account_login"))
+        request.user = superuser
+
+        redirect_url = PrivateAccountAdapter().get_login_redirect_url(request)
+
+        self.assertEqual(redirect_url, reverse("accounts:platform-dashboard"))
+
+    @override_settings(DEVELOPER_PREVIEW_ENABLED=True)
+    def test_superuser_can_preview_an_organization_without_membership(self) -> None:
+        organization = Organization.objects.create(name="Laboratoire Alpha")
+        superuser = User.objects.create_superuser(
+            "platform@example.test", "long-test-password-2026"
+        )
+        EmailAddress.objects.create(
+            user=superuser,
+            email=superuser.email,
+            verified=True,
+            primary=True,
+        )
+        Authenticator.objects.create(
+            user=superuser,
+            type=Authenticator.Type.TOTP,
+            data={"secret": "synthetic-encrypted-secret"},
+        )
+        self.client.force_login(superuser)
+
+        response = self.client.post(
+            reverse("accounts:start-developer-preview"),
+            {
+                "organization": organization.pk,
+                "role": Membership.Role.ADMIN,
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url, reverse("accounts:dashboard"))
+        self.assertFalse(Membership.objects.filter(user=superuser).exists())
+        preview = self.client.session[DEVELOPER_PREVIEW_SESSION_KEY]
+        self.assertEqual(preview["organization"], str(organization.public_id))
+        self.assertEqual(preview["role"], Membership.Role.ADMIN)
+
+        dashboard = self.client.get(reverse("accounts:dashboard"))
+        self.assertContains(dashboard, "Mode développeur")
+        self.assertContains(dashboard, organization.name)
+        self.assertContains(dashboard, "Administrateur")
+
+    @override_settings(DEVELOPER_PREVIEW_ENABLED=True)
+    def test_developer_preview_blocks_business_writes(self) -> None:
+        organization = Organization.objects.create(name="Laboratoire Alpha")
+        superuser = User.objects.create_superuser(
+            "platform@example.test", "long-test-password-2026"
+        )
+        self.client.force_login(superuser)
+        session = self.client.session
+        session[DEVELOPER_PREVIEW_SESSION_KEY] = {
+            "organization": str(organization.public_id),
+            "role": Membership.Role.ADMIN,
+        }
+        session.save()
+
+        response = self.client.post(
+            reverse("accounts:invite-member"),
+            {"email": "invitee@example.test", "role": Membership.Role.READER},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url, reverse("permission-denied"))
+        self.assertFalse(Invitation.objects.exists())
+
+    @override_settings(DEVELOPER_PREVIEW_ENABLED=True)
+    def test_superuser_can_leave_developer_preview(self) -> None:
+        organization = Organization.objects.create(name="Laboratoire Alpha")
+        superuser = User.objects.create_superuser(
+            "platform@example.test", "long-test-password-2026"
+        )
+        EmailAddress.objects.create(
+            user=superuser,
+            email=superuser.email,
+            verified=True,
+            primary=True,
+        )
+        Authenticator.objects.create(
+            user=superuser,
+            type=Authenticator.Type.TOTP,
+            data={"secret": "synthetic-encrypted-secret"},
+        )
+        self.client.force_login(superuser)
+        session = self.client.session
+        session[DEVELOPER_PREVIEW_SESSION_KEY] = {
+            "organization": str(organization.public_id),
+            "role": Membership.Role.ADMIN,
+        }
+        session.save()
+
+        response = self.client.post(reverse("accounts:stop-developer-preview"))
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url, reverse("accounts:platform-dashboard"))
+        self.assertNotIn(DEVELOPER_PREVIEW_SESSION_KEY, self.client.session)
+
+    def test_no_membership_page_identifies_session_and_allows_logout(self) -> None:
+        user = User.objects.create_user(
+            "without-membership@example.test", "long-test-password-2026"
+        )
+        self.client.force_login(user)
+
+        response = self.client.get(reverse("accounts:no-membership"))
+
+        self.assertContains(response, user.email, status_code=403)
+        self.assertContains(response, "Changer de compte", status_code=403)
+        self.assertContains(
+            response,
+            f'action="{reverse("account_logout")}"',
+            status_code=403,
+        )
+
+    def test_recovery_codes_page_links_to_application(self) -> None:
+        user = User.objects.create_user(
+            "recovery@example.test", "long-test-password-2026"
+        )
+        recovery_codes = Mock()
+        recovery_codes.get_unused_codes.return_value = ["synthetic-code"]
+        self.client.force_login(user)
+
+        with patch(
+            "allauth.mfa.recovery_codes.views.flows.view_recovery_codes",
+            return_value=(recovery_codes, True),
+        ):
+            response = self.client.get(reverse("mfa_view_recovery_codes"))
+
+        self.assertContains(response, "Accéder à mon espace")
+        self.assertContains(response, f'action="{reverse("accounts:dashboard")}"')
+        self.assertContains(response, 'name="codes_saved"')
+        self.assertContains(response, "required")
 
     def test_team_is_isolated_to_active_organization(self) -> None:
         alpha = Organization.objects.create(name="Laboratoire Alpha")

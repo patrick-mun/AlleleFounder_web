@@ -8,6 +8,10 @@
     <h1>Finaliser mon inscription</h1>
     <p>L’adresse invitée est <strong>{{ invitation.email }}</strong>.</p>
     <p>
+      Vous rejoignez <strong>{{ invitation.organization.name }}</strong> avec le
+      rôle <strong>{{ invitation.get_role_display }}</strong>.
+    </p>
+    <p>
       Le lien reçu valide cette adresse. Renseignez votre identité puis
       choisissez une clé d’accès ou un mot de passe protégé par une application
       de codes.
@@ -24,8 +28,8 @@
     {% else %}
     {{ form.non_field_errors }} {% for field in form %}
     <div class="form-field">
-      <label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field
-      }}{% if field.help_text %}
+      <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+      {{ field }} {% if field.help_text %}
       <div class="form-help">{{ field.help_text|safe }}</div>
       {% endif %}{{ field.errors }}
     </div>

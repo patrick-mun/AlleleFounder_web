@@ -5,9 +5,17 @@
   <p class="eyebrow">Accès indisponible</p>
   <h1>Aucune organisation active</h1>
   <p>
-    Contactez un administrateur AlleleFounder pour vérifier votre invitation ou
-    votre adhésion.
+    Vous êtes connecté avec <strong>{{ user.email }}</strong>, mais ce compte
+    n’appartient à aucune organisation active.
   </p>
+  <p>
+    Vous pouvez changer de compte ou contacter un administrateur AlleleFounder
+    pour vérifier votre adhésion.
+  </p>
+  <form method="post" action="{% url 'account_logout' %}">
+    {% csrf_token %}
+    <button class="button" type="submit">Changer de compte</button>
+  </form>
   <a class="button button-secondary" href="{% url 'home' %}"
     >Revenir à l’accueil</a
   >

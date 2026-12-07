@@ -150,13 +150,6 @@ button:focus-visible {
   font-size: var(--text-sm);
 }
 
-.button.is-disabled {
-  color: var(--color-muted);
-  background: var(--color-line);
-  border-color: var(--color-line);
-  cursor: not-allowed;
-}
-
 .eyebrow {
   margin-bottom: var(--space-2);
   font-size: var(--text-xs);

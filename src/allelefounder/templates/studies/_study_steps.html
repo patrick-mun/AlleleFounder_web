@@ -1,0 +1,22 @@
+<!-- ── ÉTAPES DU BROUILLON ── -->
+<nav class="settings-card" aria-label="Étapes de préparation de l’étude">
+  <p class="eyebrow">Préparation en 7 étapes</p>
+  <ol class="simple-list">
+    <li>
+      <a href="{% url 'studies:context' study.public_id %}">1. Contexte</a>
+      <span class="status">Renseigné</span>
+    </li>
+    <li>
+      <a href="{% url 'studies:target' study.public_id %}">2. Cible</a>
+      <span class="status">{% if has_target %}Renseignée{% else %}À faire{% endif %}</span>
+    </li>
+    <li>
+      <a href="{% url 'studies:families' study.public_id %}">3. Familles</a>
+      <span class="status">{{ family_count }} famille{{ family_count|pluralize }}</span>
+    </li>
+    <li><span>4. Sources</span><span class="status">Lot 4</span></li>
+    <li><span>5. Instantané</span><span class="status">Lot 5</span></li>
+    <li><span>6. Analyse</span><span class="status">Lot 6</span></li>
+    <li><span>7. Décision</span><span class="status">Lot 8</span></li>
+  </ol>
+</nav>

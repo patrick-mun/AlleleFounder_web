@@ -1,0 +1,23 @@
+{% extends "base_app.html" %}
+{% block title %}Cible · {{ study.code }} — AlleleFounder{% endblock %}
+{% block content %}
+<!-- ── VARIANTE CIBLE ── -->
+<header class="page-heading">
+  <div>
+    <p class="eyebrow">Étape 2 sur 7 · {{ study.code }}</p>
+    <h1>Variante cible</h1>
+    <p>Décrivez une unique cible autosomale sur l’assemblage {{ study.assembly }}.</p>
+  </div>
+  <a class="button button-secondary" href="{% url 'studies:detail' study.public_id %}">Voir la synthèse</a>
+</header>
+<div class="settings-grid">
+  {% include "studies/_study_steps.html" %}
+  <form class="form-card" method="post">
+    {% csrf_token %}
+    {% if not can_write_studies %}<fieldset disabled><legend>Cible en lecture seule</legend>{% endif %}
+    {% include "studies/_form_fields.html" %}
+    {% if can_write_studies %}<button type="submit">Enregistrer et continuer</button>{% endif %}
+    {% if not can_write_studies %}</fieldset>{% endif %}
+  </form>
+</div>
+{% endblock %}

@@ -49,8 +49,10 @@
     <h2>Prévisualiser un espace utilisateur</h2>
     <p>
       Choisissez un contexte synthétique. Le superutilisateur reste extérieur à
-      l’organisation et les écritures métier sont bloquées pendant la
-      simulation.
+      l’organisation.
+      {% if developer_preview_write_enabled %} Les écritures sont autorisées
+      uniquement dans cet environnement local. {% else %} Les écritures métier
+      sont bloquées pendant la simulation. {% endif %}
     </p>
     <form
       class="form-card"

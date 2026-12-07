@@ -1,0 +1,31 @@
+{% extends "base_app.html" %}
+{% block title %}{% if study %}Contexte · {{ study.code }}{% else %}Nouvelle étude{% endif %} — AlleleFounder{% endblock %}
+{% block content %}
+<!-- ── CONTEXTE DE L’ÉTUDE ── -->
+<header class="page-heading">
+  <div>
+    <p class="eyebrow">Étape 1 sur 7</p>
+    <h1>{% if study %}Contexte de {{ study.code }}{% else %}Nouvelle étude{% endif %}</h1>
+    <p>Définissez l’identité stable du projet et son assemblage de référence.</p>
+  </div>
+  {% if study %}<a class="button button-secondary" href="{% url 'studies:detail' study.public_id %}">Voir la synthèse</a>{% endif %}
+</header>
+{% if study %}
+<div class="settings-grid">
+  {% include "studies/_study_steps.html" %}
+  <form class="form-card" method="post">
+    {% csrf_token %}
+    {% if not can_write_studies %}<fieldset disabled><legend>Contexte en lecture seule</legend>{% endif %}
+    {% include "studies/_form_fields.html" %}
+    {% if can_write_studies %}<button type="submit">Enregistrer le contexte</button>{% endif %}
+    {% if not can_write_studies %}</fieldset>{% endif %}
+  </form>
+</div>
+{% else %}
+<form class="form-card form-card-compact" method="post">
+  {% csrf_token %}
+  {% include "studies/_form_fields.html" %}
+  <button type="submit">Créer et continuer</button>
+</form>
+{% endif %}
+{% endblock %}

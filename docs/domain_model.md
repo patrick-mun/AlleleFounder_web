@@ -1,6 +1,7 @@
 # Modèle métier initial
 
-**Statut :** proposé pour validation avant migrations
+**Statut :** décidé et migré pour les entités des lots 1 à 3 ; proposé pour les
+entités des lots suivants
 
 **Principe :** le domaine web décrit la préparation et la traçabilité ; il ne
 reproduit pas le modèle scientifique interne du moteur.
@@ -95,6 +96,14 @@ par une autre relation.
 - Unicité de `individual_code`, `sample_id` et du couple futur `(FID, IID)` dans
   l'étude.
 - Le statut clinique et le groupe ne sont jamais une source de génotype.
+
+**Décidé au lot 3 :** `Study`, `TargetVariant`, `Family` et `Individual` sont
+implémentés dans l’application `studies`. `Individual` conserve aussi une
+relation directe vers `Study` afin que PostgreSQL garantisse l’unicité de
+`sample_id` dans l’étude ; le service vérifie systématiquement que cette étude
+est celle de la famille. Un `StudyRevisionEvent` minimal conserve l’auteur,
+l’action, la date et le numéro de chaque révision sans recopier la charge
+métier.
 
 ## 4. Sources et preuves
 

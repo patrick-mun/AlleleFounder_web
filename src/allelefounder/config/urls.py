@@ -14,6 +14,7 @@ urlpatterns = [
     path("", views.home, name="home"),
     path("account/", include("allauth.urls")),
     path("", include("allelefounder.accounts.urls")),
+    path("app/studies/", include("allelefounder.studies.urls")),
     path("permission-denied/", views.permission_denied_page, name="permission-denied"),
     path("service-unavailable/", views.service_unavailable, name="service-unavailable"),
     path("health/live/", views.liveness, name="health-live"),

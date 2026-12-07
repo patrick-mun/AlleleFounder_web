@@ -15,9 +15,12 @@ invitation privée, inscription par le demandeur, adresse vérifiée et MFA
 obligatoire. Le demandeur choisit une passkey ou un mot de passe complété par
 une application de codes. Les organisations restent isolées avec quatre rôles.
 
-Les études et le raccordement au moteur scientifique appartiennent aux lots
-suivants. Les fichiers statiques versionnés sont collectés dans l’image et
-servis par WhiteNoise derrière Gunicorn.
+Le lot 3 introduit les brouillons d’étude, la cible autosomale, les familles et
+les individus. Les Administrateurs et Analystes préparent ces objets ; les
+Relecteurs et Lecteurs les consultent. Les révisions concurrentes sont refusées
+sans écrasement silencieux. Aucun fichier génétique ni génotype n’est collecté
+à ce stade. Le raccordement au moteur scientifique appartient aux lots
+suivants.
 
 Le lot 0 de conception est documenté dans [`docs/`](docs/README.md) :
 
@@ -102,12 +105,13 @@ Pour passer du superutilisateur à un compte d’organisation, cliquer sur
 administrateur de plateforme est dirigé vers `/administration/`, tandis qu’un
 utilisateur membre d’une organisation est dirigé vers `/app/`.
 
-Le compose local active également une prévisualisation développeur. Depuis
+Le compose local active également une simulation développeur. Depuis
 `/administration/`, le superutilisateur peut choisir une organisation
-synthétique et un rôle afin d’afficher `/app/` sans créer d’adhésion. Un bandeau
-signale ce contexte et les écritures métier y sont bloquées. Cette fonction est
-désactivée par défaut hors du réglage local et n’est jamais activée par les
-réglages de production.
+synthétique et un rôle afin d’afficher et tester `/app/` sans créer d’adhésion.
+Un bandeau signale ce contexte. Le compose autorise explicitement les écritures
+sur les données locales de démonstration ; le réglage de base les bloque. Cette
+fonction est désactivée par défaut hors du réglage local et n’est jamais activée
+par les réglages de production.
 
 ### Demander et activer un compte utilisateur
 

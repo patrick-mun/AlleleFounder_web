@@ -72,18 +72,25 @@ Les écarts à ne pas masquer sont :
 - administration globale séparée des organisations : un superutilisateur
   supervise la plateforme sans adhésion métier ni accès implicite aux données
   d'un établissement.
-- prévisualisation développeur explicite, limitée au réglage local, sans
-  `Membership` persistée et en lecture seule ; elle ne constitue jamais une
-  autorisation de production.
+- simulation développeur explicite, limitée au réglage local et sans
+  `Membership` persistée ; les écritures restent bloquées par défaut et ne sont
+  permises que par un second réglage explicite du compose local. Elle ne
+  constitue jamais une autorisation de production.
+- application `studies` séparant modèles, formulaires, sélecteurs tenantés,
+  services transactionnels et vues ; Administrateur et Analyste modifient les
+  brouillons, Relecteur et Lecteur les consultent.
+- révision optimiste explicite sur `Study` et historique ciblé
+  `StudyRevisionEvent` ; toute écriture verrouille l’étude et refuse une
+  révision obsolète sans écrasement.
 
 ## 4. Proposé
 
 - paquet source sous `src/allelefounder/` ;
-- applications Django séparées `studies`, `evidence`, `snapshots`, `analyses`,
-  `artifacts`, `audit` et `integration` ;
-- révision courante explicite sur `Study`, avec nouvel instantané immuable à
-  chaque gel ; une table de révision séparée sera introduite seulement si les
-  parcours du lot 3 en démontrent le besoin ;
+- applications Django séparées `evidence`, `snapshots`, `analyses`,
+  `artifacts`, `audit` et `integration` ; l’application `studies` est désormais
+  décidée et implémentée ;
+- nouvel instantané immuable à chaque gel, à confirmer au lot 5 sur la base de
+  la révision courante déjà implémentée ;
 - compilation déterministe dans des services purs, puis validation autoritative
   via l’adaptateur de la version épinglée du moteur ;
 - invitation privée, adresse vérifiée et MFA pour le premier pilote ;

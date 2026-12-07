@@ -9,6 +9,17 @@ app_name = "accounts"
 urlpatterns = [
     path("demande-acces/", views.request_access, name="access-request"),
     path("demande-acces/recue/", views.access_requested, name="access-requested"),
+    path("administration/", views.platform_dashboard, name="platform-dashboard"),
+    path(
+        "administration/previsualisation/activer/",
+        views.start_developer_preview,
+        name="start-developer-preview",
+    ),
+    path(
+        "administration/previsualisation/quitter/",
+        views.stop_developer_preview,
+        name="stop-developer-preview",
+    ),
     path(
         "administration/demandes-acces/",
         views.access_request_list,

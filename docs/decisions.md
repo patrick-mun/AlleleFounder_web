@@ -69,6 +69,12 @@ Les écarts à ne pas masquer sont :
   administrateur de plateforme, puis inscription par lien personnel ; le lien
   valide l'adresse et le demandeur renseigne lui-même son identité avant de
   choisir passkey ou mot de passe avec TOTP.
+- administration globale séparée des organisations : un superutilisateur
+  supervise la plateforme sans adhésion métier ni accès implicite aux données
+  d'un établissement.
+- prévisualisation développeur explicite, limitée au réglage local, sans
+  `Membership` persistée et en lecture seule ; elle ne constitue jamais une
+  autorisation de production.
 
 ## 4. Proposé
 

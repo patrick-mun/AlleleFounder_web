@@ -69,23 +69,90 @@ DJANGO_SETTINGS_MODULE=allelefounder.config.settings.test \
 npm run lint:web
 ```
 
-## Premier accès local
+## Créer un compte et se connecter en local
 
-L’inscription libre reste fermée. Après `createsuperuser`, démarrer le compose
-complet puis suivre le même parcours qu’un utilisateur :
+L’inscription libre reste fermée. Un utilisateur commence par demander un
+accès, puis un administrateur accepte ou refuse cette demande. Le compte est
+créé seulement lorsque le demandeur ouvre son lien personnel et termine son
+inscription.
 
-1. ouvrir `http://localhost:8000/demande-acces/` et transmettre une demande ;
-2. consulter l’accusé de réception dans Mailpit sur
-   `http://localhost:8025/` ;
-3. se connecter avec le superutilisateur puis ouvrir
-   `http://localhost:8000/administration/demandes-acces/` ;
-4. choisir une organisation existante ou en créer une par son nom, attribuer le
-   rôle, puis accepter la demande ;
-5. ouvrir dans Mailpit le lien d’activation reçu ;
-6. renseigner l’identité et choisir une passkey ou un mot de passe avec TOTP.
+### Préparer le premier administrateur
 
-Le lien personnel valide l’adresse de courriel. L’administrateur décide de
-l’organisation et du rôle, mais ne crée pas le profil à la place du demandeur.
+Après le démarrage de PostgreSQL et l’application des migrations, créer le
+premier compte d’administration :
+
+```bash
+.venv/bin/python manage.py createsuperuser
+```
+
+Avec l’application exécutée dans Docker, utiliser à la place :
+
+```bash
+docker compose --env-file .env -f infra/compose/compose.yaml \
+  exec web python manage.py createsuperuser
+```
+
+Ce superutilisateur administre la plateforme depuis
+`http://localhost:8000/administration/`. Il reste volontairement extérieur aux
+organisations et ne reçoit aucun accès implicite à leurs espaces métier.
+
+Pour passer du superutilisateur à un compte d’organisation, cliquer sur
+**Changer de compte**, puis se reconnecter depuis
+`http://localhost:8000/account/login/`. La page de connexion est commune : un
+administrateur de plateforme est dirigé vers `/administration/`, tandis qu’un
+utilisateur membre d’une organisation est dirigé vers `/app/`.
+
+Le compose local active également une prévisualisation développeur. Depuis
+`/administration/`, le superutilisateur peut choisir une organisation
+synthétique et un rôle afin d’afficher `/app/` sans créer d’adhésion. Un bandeau
+signale ce contexte et les écritures métier y sont bloquées. Cette fonction est
+désactivée par défaut hors du réglage local et n’est jamais activée par les
+réglages de production.
+
+### Demander et activer un compte utilisateur
+
+1. Sur la page d’accueil `http://localhost:8000/`, cliquer sur
+   **Demander un accès**.
+2. Saisir l’adresse professionnelle, l’établissement et la justification, puis
+   envoyer la demande. Aucune donnée génétique ou clinique ne doit être saisie.
+3. L’administrateur se connecte depuis `http://localhost:8000/account/login/`,
+   puis ouvre `http://localhost:8000/administration/demandes-acces/`.
+4. Pour la demande concernée, l’administrateur sélectionne une organisation
+   existante ou indique le nom d’une nouvelle organisation, choisit le rôle et
+   clique sur **Accepter et envoyer le lien**.
+5. En développement local, ouvrir Mailpit sur `http://localhost:8025/`,
+   sélectionner l’e-mail d’invitation, puis ouvrir le lien personnel. En
+   production, cet e-mail arrive dans la boîte du demandeur.
+6. Sur la page **Finaliser mon inscription**, renseigner le prénom et le nom,
+   puis choisir une méthode de connexion :
+   - **Clé d’accès — recommandée** : enregistrer ensuite la clé d’accès proposée
+     par le navigateur ou le système ;
+   - **Mot de passe et application de codes** : définir le mot de passe, puis
+     scanner le QR code avec une application TOTP et saisir le code généré.
+7. Une fois la méthode de sécurité configurée, ouvrir **Mon espace** ou
+   `http://localhost:8000/app/`. La page **Vue d’ensemble** du compte affiche
+   l’organisation active et le rôle attribué.
+
+Le lien personnel valide l’adresse de courriel et ne doit pas être partagé.
+L’administrateur choisit l’organisation et le rôle, mais le demandeur renseigne
+lui-même son identité et sa méthode de connexion.
+
+### Se connecter après l’activation
+
+1. Ouvrir `http://localhost:8000/` et cliquer sur **Connexion**, ou aller
+   directement sur `http://localhost:8000/account/login/`.
+2. Utiliser la méthode choisie pendant l’activation :
+   - avec une clé d’accès, cliquer sur **Se connecter avec une clé d’accès** et
+     confirmer la demande du navigateur ou du système ;
+   - avec un mot de passe, saisir l’adresse professionnelle et le mot de passe,
+     puis fournir le code temporaire de l’application TOTP.
+3. Après authentification, l’application ouvre `http://localhost:8000/app/`.
+   Si le compte appartient à plusieurs organisations, sélectionner d’abord
+   l’organisation à utiliser.
+
+Si la connexion réussit mais que la page du compte n’est pas accessible,
+vérifier que l’adresse est validée, que la double vérification est configurée
+et qu’une adhésion active à une organisation a bien été attribuée.
 
 En production, `DJANGO_MFA_ENCRYPTION_KEY` doit être une clé distincte de
 `DJANGO_SECRET_KEY`. Le serveur SMTP, les hôtes autorisés, l’origine CSRF et les

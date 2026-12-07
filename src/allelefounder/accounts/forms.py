@@ -66,6 +66,24 @@ class MembershipRoleForm(forms.Form):
     role = forms.ChoiceField(label="Nouveau rôle", choices=Membership.Role.choices)
 
 
+class DeveloperPreviewForm(forms.Form):
+    organization = forms.ModelChoiceField(
+        label="Organisation à prévisualiser",
+        queryset=Organization.objects.none(),
+    )
+    role = forms.ChoiceField(
+        label="Rôle simulé",
+        choices=Membership.Role.choices,
+        initial=Membership.Role.ADMIN,
+    )
+
+    def __init__(self, *args, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
+        self.fields["organization"].queryset = Organization.objects.filter(
+            status=Organization.Status.ACTIVE
+        )
+
+
 class InvitationAcceptanceForm(forms.Form):
     class AuthenticationMethod(models.TextChoices):
         PASSKEY = "PASSKEY", "Clé d’accès — recommandée"

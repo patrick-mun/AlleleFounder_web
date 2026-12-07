@@ -4,8 +4,8 @@ from allauth.account.decorators import reauthentication_required
 from allauth.account.internal.flows.login import record_authentication
 from allauth.account.models import EmailAddress
 from allauth.mfa.utils import is_mfa_enabled
+from django.conf import settings
 from django.contrib import messages
-from django.contrib.admin.views.decorators import staff_member_required
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import redirect_to_login
@@ -13,16 +13,29 @@ from django.core.exceptions import PermissionDenied
 from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.views.decorators.http import require_POST
 
-from .access import app_access_required
+from .access import (
+    DEVELOPER_PREVIEW_SESSION_KEY,
+    app_access_required,
+    platform_admin_required,
+)
 from .forms import (
     AccessApprovalForm,
     AccessRequestForm,
+    DeveloperPreviewForm,
     InvitationAcceptanceForm,
     InvitationForm,
     MembershipRoleForm,
 )
-from .models import AccessRequest, Invitation, Membership, User
+from .models import (
+    AccessRequest,
+    AuditEvent,
+    Invitation,
+    Membership,
+    Organization,
+    User,
+)
 from .selectors import active_memberships_for, membership_for_public_id
 from .services import (
     accept_invitation,
@@ -53,7 +66,62 @@ def access_requested(request: HttpRequest) -> HttpResponse:
     return render(request, "accounts/access_requested.html")
 
 
-@staff_member_required(login_url="account_login")
+@platform_admin_required
+def platform_dashboard(request: HttpRequest) -> HttpResponse:
+    """Présente les actions globales sans ouvrir une organisation métier."""
+    context = {
+        "pending_access_requests": AccessRequest.objects.filter(
+            status=AccessRequest.Status.PENDING
+        ).count(),
+        "active_organizations": Organization.objects.filter(
+            status=Organization.Status.ACTIVE
+        ).count(),
+        "active_accounts": User.objects.filter(is_active=True).count(),
+        "developer_preview_enabled": settings.DEVELOPER_PREVIEW_ENABLED,
+        "developer_preview_form": DeveloperPreviewForm(
+            initial={"role": Membership.Role.ADMIN}
+        ),
+    }
+    return render(request, "accounts/platform_dashboard.html", context)
+
+
+@platform_admin_required
+@require_POST
+def start_developer_preview(request: HttpRequest) -> HttpResponse:
+    """Ouvre une prévisualisation locale sans créer d'adhésion métier."""
+    if not settings.DEVELOPER_PREVIEW_ENABLED:
+        raise Http404
+    form = DeveloperPreviewForm(request.POST)
+    if not form.is_valid():
+        messages.error(request, "Sélectionnez une organisation et un rôle valides.")
+        return redirect("accounts:platform-dashboard")
+    organization = form.cleaned_data["organization"]
+    role = form.cleaned_data["role"]
+    request.session[DEVELOPER_PREVIEW_SESSION_KEY] = {
+        "organization": str(organization.public_id),
+        "role": role,
+    }
+    AuditEvent.objects.create(
+        organization=organization,
+        actor=request.user,
+        action="developer_preview.started",
+        target_type="organization",
+        target_id=str(organization.public_id),
+    )
+    messages.success(request, "Prévisualisation développeur activée en lecture seule.")
+    return redirect("accounts:dashboard")
+
+
+@platform_admin_required
+@require_POST
+def stop_developer_preview(request: HttpRequest) -> HttpResponse:
+    """Ferme la prévisualisation et revient à l'administration globale."""
+    request.session.pop(DEVELOPER_PREVIEW_SESSION_KEY, None)
+    messages.success(request, "Prévisualisation développeur terminée.")
+    return redirect("accounts:platform-dashboard")
+
+
+@platform_admin_required
 def access_request_list(request: HttpRequest) -> HttpResponse:
     """Présente les demandes en attente aux administrateurs de plateforme."""
     pending_requests = AccessRequest.objects.filter(status=AccessRequest.Status.PENDING)
@@ -77,7 +145,7 @@ def access_request_list(request: HttpRequest) -> HttpResponse:
     )
 
 
-@staff_member_required(login_url="account_login")
+@platform_admin_required
 @reauthentication_required(app="allelefounder.access_requests")
 def approve_access_request_view(request: HttpRequest, public_id: str) -> HttpResponse:
     """Décide une demande et déclenche l'e-mail d'activation."""
@@ -111,7 +179,7 @@ def approve_access_request_view(request: HttpRequest, public_id: str) -> HttpRes
     return redirect("accounts:access-request-list")
 
 
-@staff_member_required(login_url="account_login")
+@platform_admin_required
 @reauthentication_required(app="allelefounder.access_requests")
 def reject_access_request_view(request: HttpRequest, public_id: str) -> HttpResponse:
     """Refuse une demande en conservant une décision auditée."""
@@ -138,6 +206,8 @@ def invitation_accept(request: HttpRequest, token: str) -> HttpResponse:
         raise Http404
 
     existing_user = User.objects.filter(email__iexact=invitation.email).first()
+    if existing_user is None and request.user.is_authenticated:
+        raise PermissionDenied
     if existing_user is not None and not request.user.is_authenticated:
         return redirect_to_login(request.get_full_path())
     if existing_user is not None and request.user.pk != existing_user.pk:
@@ -349,4 +419,5 @@ def _app_context(request: HttpRequest) -> dict[str, object]:
     return {
         "organization": request.organization,  # type: ignore[attr-defined]
         "membership": request.membership,  # type: ignore[attr-defined]
+        "developer_preview": getattr(request, "developer_preview", False),
     }

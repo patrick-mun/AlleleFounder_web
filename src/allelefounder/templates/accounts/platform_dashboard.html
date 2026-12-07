@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}Administration de la plateforme — AlleleFounder{% endblock %}
+{% block content %}
+<!-- ── ADMINISTRATION GLOBALE ── -->
+<section class="review-page">
+  <header class="page-heading">
+    <div>
+      <p class="eyebrow">Supervision globale</p>
+      <h1>Administration de la plateforme</h1>
+      <p>
+        Gérez les accès et la configuration générale sans entrer dans les
+        données d’une organisation.
+      </p>
+    </div>
+  </header>
+  <ul class="metric-grid">
+    <li class="metric-card">
+      <span>Demandes en attente</span>
+      <strong>{{ pending_access_requests }}</strong>
+    </li>
+    <li class="metric-card">
+      <span>Organisations actives</span>
+      <strong>{{ active_organizations }}</strong>
+    </li>
+    <li class="metric-card">
+      <span>Comptes actifs</span>
+      <strong>{{ active_accounts }}</strong>
+    </li>
+  </ul>
+  <section class="empty-panel">
+    <p class="eyebrow">Actions de la plateforme</p>
+    <h2>Superviser les accès</h2>
+    <p>
+      Le compte de plateforme reste distinct des membres d’organisations et ne
+      reçoit aucun accès implicite à leurs espaces métier.
+    </p>
+    <div class="action-group">
+      <a class="button" href="{% url 'accounts:access-request-list' %}"
+        >Examiner les demandes</a
+      >
+      <a class="button button-secondary" href="{% url 'admin:index' %}"
+        >Ouvrir l’administration Django</a
+      >
+    </div>
+  </section>
+  {% if developer_preview_enabled %}
+  <section class="empty-panel">
+    <p class="eyebrow">Développement local</p>
+    <h2>Prévisualiser un espace utilisateur</h2>
+    <p>
+      Choisissez un contexte synthétique. Le superutilisateur reste extérieur à
+      l’organisation et les écritures métier sont bloquées pendant la
+      simulation.
+    </p>
+    <form
+      class="form-card"
+      method="post"
+      action="{% url 'accounts:start-developer-preview' %}"
+    >
+      {% csrf_token %} {{ developer_preview_form.non_field_errors }}
+      {% for field in developer_preview_form %}
+      <div class="form-field">
+        <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {{ field }} {{ field.errors }}
+      </div>
+      {% endfor %}
+      <button class="button" type="submit">Ouvrir la prévisualisation</button>
+    </form>
+  </section>
+  {% endif %}
+</section>
+{% endblock %}

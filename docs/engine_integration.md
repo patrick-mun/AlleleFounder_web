@@ -1,6 +1,7 @@
 # Contrats d'intégration avec Effet_fondateur2
 
-**Statut :** frontière décidée, adaptateur non implémenté
+**Statut :** frontière décidée, compilation locale d’aperçu implémentée ;
+adaptateur moteur non implémenté
 
 **Moteur audité :** paquet `effet-fondateur` 0.1.0, copie locale à la révision
 `192614ebe621` sur une branche de travail ; cette copie n'est pas une release à
@@ -51,13 +52,20 @@ Ils ne transportent pas le contenu génétique dans la file de tâches.
 
 ## 4. Contrats produits par le compilateur web
 
+**Décidé au lot 5 :** l’aperçu local compile les quatre fichiers texte en
+mémoire, dans un ordre canonique et sans lancer le moteur. Il produit une
+empreinte SHA-256 commune à la révision affichée. Les absences de cible
+validée en interne, d’individu, de source active ou de preuve cible active sont
+bloquantes. La persistance des fichiers et l’approbation immuable appartiennent
+à la seconde partie du lot 5 ; aucun contenu compilé n’est stocké en base.
+
 Un `StudySnapshot` compile dans un espace isolé :
 
 | Sortie | Source métier | Contrôle attendu |
 |---|---|---|
 | Répertoire de sources ACPA | `IndividualSource` + `SourceFile` | Résolution des clés du stockage géré, empreinte recalculée, une source par individu et noms internes déterministes. |
 | `samples.tsv` | `Family`, `Individual`, affectations de source | Colonnes et vocabulaire du schéma `samples_master`; aucun génotype déduit. |
-| `variant.yaml` | `TargetVariant` | Assemblage, coordonnée `bp`, REF/ALT et confirmations obligatoires. |
+| `variant.yaml` | `TargetVariant` | Assemblage, coordonnée `bp`, REF/ALT et validation interne documentée. Les sources internationales sont facultatives. |
 | `genotypes.tsv` | `TargetGenotypeEvidence` | Une ligne par individu, génotype explicite, source et méthode. |
 | `pipeline.yaml` | étude + politique exposée et bornée | `schema_version`, cible concordante, chemins internes à l'instantané, étapes autorisées. |
 | `snapshot.manifest.json` | ensemble compilé | Version du compilateur, liste triée des fichiers, taille et SHA-256. |
@@ -67,10 +75,26 @@ espace de travail temporaire ou un préfixe de stockage propre au snapshot. Les
 noms de fichiers internes sont générés par l'application et ne proviennent pas
 directement d'une entrée navigateur.
 
+Le contrat V2 du moteur nomme encore ses deux blocs obligatoires
+`reference_validation` et `annotation_validation`. L’adaptateur web les
+alimente avec l’identifiant et la date de la validation interne documentée de
+la cible. Il ne présente jamais l’absence dans une base externe comme une
+absence de variante. Une évolution coordonnée du contrat moteur pourra rendre
+ce vocabulaire plus explicite sans modifier la décision métier du web.
+
 La clé d'une source est générée par le backend géré et bornée à l'espace de
 l'organisation. Au gel, le worker la résout côté serveur et vérifie que le
 SHA-256 correspond à celui approuvé. Le chemin du poste client n'est jamais
 conservé et le nom visible n'est jamais utilisé pour déduire l'individu.
+
+**Décidé à l’étape 7 du lot 5 :** le candidat stocke les quatre fichiers
+compilés et `snapshot.manifest.json` sous un préfixe privé généré. PostgreSQL
+conserve uniquement leurs clés opaques, tailles et SHA-256, ainsi que les
+références des sources ACPA épinglées. L’approbation verrouille la révision de
+l’étude, recompile l’empreinte, vérifie les sources actives et relit chaque
+artefact stocké. Le statut `SIMULATED_VALID` ne vaut pas validation
+autoritative du moteur ; celle-ci demeure une responsabilité du worker au lot
+7.
 
 ## 5. Validation en deux niveaux
 

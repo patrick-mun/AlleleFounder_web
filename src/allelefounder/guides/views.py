@@ -68,6 +68,18 @@ def genotypes_help(request: HttpRequest) -> HttpResponse:
     return render(request, "guides/genotypes.html", _app_context(request))
 
 
+@app_access_required()
+def review_help(request: HttpRequest) -> HttpResponse:
+    """Explique les diagnostics et aperçus compilés avant le gel."""
+    return render(request, "guides/review.html", _app_context(request))
+
+
+@app_access_required()
+def freeze_help(request: HttpRequest) -> HttpResponse:
+    """Explique le candidat, le manifest et l'approbation immuable."""
+    return render(request, "guides/freeze.html", _app_context(request))
+
+
 def _app_context(request: HttpRequest) -> dict[str, object]:
     return {
         "organization": request.organization,  # type: ignore[attr-defined]

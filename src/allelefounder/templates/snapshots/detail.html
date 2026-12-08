@@ -1,0 +1,114 @@
+{% extends "base_app.html" %}
+{% block title %}Instantané {{ snapshot.version }} · {{ study.code }} — AlleleFounder{% endblock %}
+{% block content %}
+<!-- ── IDENTITÉ DE L’INSTANTANÉ ── -->
+<header class="page-heading">
+  <div>
+    <p class="eyebrow">{{ study.code }} · révision {{ snapshot.study_revision }}</p>
+    <h1>Instantané version {{ snapshot.version }}</h1>
+    <p>Empreinte revue : <code>{{ snapshot.review_digest }}</code></p>
+  </div>
+  <div class="action-group">
+    <span class="status">{{ snapshot.get_status_display }}</span>
+    <a class="button button-secondary" href="{% url 'guides-app:freeze' %}?next={{ request.get_full_path|urlencode }}">Aide sur le gel</a>
+    <a class="button button-secondary" href="{% url 'snapshots:freeze' study.public_id %}">Revenir au gel</a>
+  </div>
+</header>
+
+<!-- ── CONTRÔLE D’APPROBATION ── -->
+{% if snapshot.status == "CANDIDATE" %}
+<section class="settings-card list-section">
+  <p class="eyebrow">Décision</p>
+  <h2>Approbation immuable</h2>
+  {% if candidate_is_current %}
+  <p>L’étude, ses sources et son empreinte correspondent encore au candidat préparé.</p>
+  {% if can_write_snapshots %}
+  <form method="post" action="{% url 'snapshots:approve' snapshot.public_id %}">
+    {% csrf_token %}
+    <input type="hidden" name="revision" value="{{ snapshot.study_revision }}" />
+    <input type="hidden" name="review_digest" value="{{ snapshot.review_digest }}" />
+    <button type="submit">Approuver cet instantané</button>
+  </form>
+  {% endif %}
+  {% else %}
+  <p>Ce candidat ne correspond plus à la révision actuelle. Il ne peut pas être approuvé.</p>
+  <a class="button" href="{% url 'snapshots:review' study.public_id %}">Reprendre la vérification</a>
+  {% endif %}
+</section>
+{% else %}
+<section class="message list-section">
+  <h2>Instantané approuvé</h2>
+  <p>Approuvé par {{ snapshot.approved_by.email }} le {{ snapshot.approved_at|date:"d/m/Y H:i" }}. Son contenu ne peut plus être modifié.</p>
+</section>
+{% endif %}
+
+<!-- ── FICHIERS ET MANIFEST ── -->
+<section class="list-section">
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">Manifest {{ snapshot.manifest_sha256|slice:":12" }}…</p>
+      <h2>Fichiers gelés</h2>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Fichier</th>
+          <th scope="col">Taille</th>
+          <th scope="col">SHA-256</th>
+          <th scope="col">Téléchargement</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for artifact in snapshot.artifacts.all %}
+        <tr>
+          <td><code>{{ artifact.name }}</code></td>
+          <td>{{ artifact.size_bytes|filesizeformat }}</td>
+          <td><code>{{ artifact.sha256 }}</code></td>
+          <td><a href="{% url 'snapshots:download-artifact' snapshot.public_id artifact.name %}">Télécharger {{ artifact.name }}</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ── SOURCES ÉPINGLÉES ── -->
+<section class="list-section">
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">Provenance</p>
+      <h2>Sources ACPA épinglées</h2>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Individu</th>
+          <th scope="col">Nom interne</th>
+          <th scope="col">Taille</th>
+          <th scope="col">SHA-256</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for source in snapshot.source_references.all %}
+        <tr>
+          <td>{{ source.individual.family.family_code }} / {{ source.individual.individual_code }}</td>
+          <td><code>{{ source.internal_name }}</code></td>
+          <td>{{ source.size_bytes|filesizeformat }}</td>
+          <td><code>{{ source.sha256 }}</code></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ── LIMITE DU LOT ── -->
+<aside class="message list-section" aria-label="Limite de l’instantané">
+  <strong>Aucune analyse scientifique lancée</strong>
+  <p>La validation affichée est locale et simulée. Le worker et le moteur scientifique seront introduits dans les lots suivants.</p>
+</aside>
+{% endblock %}

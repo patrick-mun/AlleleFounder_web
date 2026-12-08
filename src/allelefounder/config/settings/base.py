@@ -26,6 +26,7 @@ INSTALLED_APPS = [
     "allelefounder.accounts.apps.AccountsConfig",
     "allelefounder.studies.apps.StudiesConfig",
     "allelefounder.evidence.apps.EvidenceConfig",
+    "allelefounder.snapshots.apps.SnapshotsConfig",
     "allelefounder.guides.apps.GuidesConfig",
 ]
 
@@ -115,6 +116,7 @@ DEFAULT_FROM_EMAIL = "AlleleFounder <noreply@allelefounder.invalid>"
 DEVELOPER_PREVIEW_ENABLED = False
 DEVELOPER_PREVIEW_WRITE_ENABLED = False
 EVIDENCE_STORAGE_ROOT = None
+SNAPSHOT_STORAGE_ROOT = None
 EVIDENCE_ALLOWED_EXTENSIONS = frozenset({".csv", ".tsv", ".txt"})
 EVIDENCE_SCANNER_MODE = "unavailable"
 LANGUAGE_CODE = "fr-fr"

@@ -9,7 +9,9 @@ WORKDIR /app
 
 RUN groupadd --gid 10001 allelefounder \
     && useradd --uid 10001 --gid allelefounder --create-home allelefounder \
-    && install -d -m 0700 -o allelefounder -g allelefounder /var/lib/allelefounder/evidence
+    && install -d -m 0700 -o allelefounder -g allelefounder \
+       /var/lib/allelefounder/evidence \
+       /var/lib/allelefounder/snapshots
 
 COPY requirements/production.txt requirements/production.txt
 RUN pip install --no-cache-dir --require-hashes -r requirements/production.txt

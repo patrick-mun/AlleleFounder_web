@@ -1,0 +1,71 @@
+{% extends "base_app.html" %}
+{% block title %}Gel · {{ study.code }} — AlleleFounder{% endblock %}
+{% block content %}
+<!-- ── GEL DE L’ÉTUDE ── -->
+<header class="page-heading">
+  <div>
+    <p class="eyebrow">Étape 7 sur 7 · {{ study.code }}</p>
+    <h1>Geler les entrées</h1>
+    <p>Un instantané approuvé est immuable et servira d’unique entrée au futur lancement scientifique.</p>
+  </div>
+  <div class="action-group">
+    <a class="button button-secondary" href="{% url 'guides-app:freeze' %}?next={{ request.get_full_path|urlencode }}">Aide sur cette étape</a>
+    <a class="button button-secondary" href="{% url 'snapshots:review' study.public_id %}">Revenir à la vérification</a>
+    <a class="button button-secondary" href="{% url 'snapshots:list' %}">Tous les instantanés</a>
+  </div>
+</header>
+
+<!-- ── ÉTAT COURANT ── -->
+<section class="settings-card list-section">
+  <p class="eyebrow">Révision {{ study.revision }}</p>
+  <h2>État de la préparation</h2>
+  {% if result.is_ready %}
+  <p>La révision est compilable avec l’empreinte <code>{{ result.review_digest }}</code>.</p>
+  <a class="button" href="{% url 'snapshots:review' study.public_id %}">Relire puis préparer un candidat</a>
+  {% else %}
+  <p>Des corrections restent nécessaires avant le gel.</p>
+  <a class="button" href="{% url 'snapshots:review' study.public_id %}">Voir les diagnostics</a>
+  {% endif %}
+</section>
+
+<!-- ── VERSIONS DE L’ÉTUDE ── -->
+<section class="list-section">
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">Traçabilité</p>
+      <h2>Instantanés de l’étude</h2>
+    </div>
+  </div>
+  {% if snapshots %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Version</th>
+          <th scope="col">Révision</th>
+          <th scope="col">État</th>
+          <th scope="col">Validation</th>
+          <th scope="col">Création</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for snapshot in snapshots %}
+        <tr>
+          <td><a href="{% url 'snapshots:detail' snapshot.public_id %}">Version {{ snapshot.version }}</a></td>
+          <td>{{ snapshot.study_revision }}</td>
+          <td><span class="status">{{ snapshot.get_status_display }}</span></td>
+          <td>{{ snapshot.get_validation_status_display }}</td>
+          <td>{{ snapshot.created_at|date:"d/m/Y H:i" }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-panel">
+    <h3>Aucun instantané</h3>
+    <p>Revenez à la vérification pour préparer le premier candidat.</p>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

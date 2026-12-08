@@ -392,6 +392,11 @@ class StudyViewTests(TestCase):
                 "hgvs_p": "p.Lys41Arg",
                 "project_variant_id": "VAR-01",
                 "rsid": "rs12345",
+                "validation_status": TargetVariant.ValidationStatus.CONFIRMED,
+                "validation_method": TargetVariant.ValidationMethod.TAQMAN,
+                "validation_method_details": "",
+                "validated_at": "2026-12-08T10:00",
+                "validation_reference": "SYNTHETIC-REPORT-01",
                 "reference_source": "",
                 "reference_confirmed_at": "",
                 "annotation_source": "",
@@ -449,6 +454,10 @@ class StudyViewTests(TestCase):
         self.assertEqual(second_family_response.status_code, 302)
         self.assertEqual(individual_response.status_code, 302)
         self.assertTrue(TargetVariant.objects.filter(study=study).exists())
+        target = TargetVariant.objects.get(study=study)
+        self.assertTrue(target.is_validation_complete)
+        self.assertEqual(target.reference_source, "")
+        self.assertEqual(target.annotation_source, "")
         self.assertEqual(study.families.count(), 2)
         individual = Individual.objects.get(study=study)
         self.assertEqual(individual.family, family)

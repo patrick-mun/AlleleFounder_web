@@ -72,7 +72,12 @@ par une autre relation.
 
 - Relation un-à-un avec `Study` pour le périmètre autosomique mono-variant V2.
 - Conserve gène, chromosome, position en `bp`, REF, ALT, assemblage, transcrit,
-  HGVS optionnels, identifiants et confirmations de référence/annotation.
+  HGVS optionnels et identifiants.
+- Conserve séparément la validation interne de la cible : statut, méthode
+  (Sanger, TaqMan ou analyse équivalente), date et référence interne
+  facultative. Cette validation est obligatoire avant compilation.
+- Les sources externes de référence ou d'annotation sont facultatives. Une
+  variante nouvelle, privée ou non répertoriée reste une cible valide.
 - Aucune valeur de cible n'est codée dans le logiciel.
 - Les études multi-variants, mitochondriales, X/Y ou structurales exigent un
   nouveau contrat ; elles ne seront pas introduites par des champs ambigus.
@@ -155,8 +160,12 @@ l’étude.
   artefacts compilés, le résultat de validation et l'approbation de gel.
 - Une seule charge canonique produit toujours les mêmes octets compilés ; les
   fichiers texte imposent encodage UTF-8, ordre des lignes et fin de ligne.
-- États proposés : `COMPILING`, `INVALID`, `READY_FOR_REVIEW`, `APPROVED`,
-  `SUPERSEDED`.
+- États décidés au lot 5 : `CANDIDATE` puis `APPROVED`. Une modification après
+  l'aperçu empêche l'approbation et impose la préparation d'un nouveau candidat.
+- PostgreSQL ne conserve que les métadonnées, références opaques, tailles et
+  empreintes. Les fichiers compilés et le manifest restent dans le stockage
+  privé ; les sources ACPA sont épinglées par individu, identifiant opaque et
+  SHA-256 sans recopier leur contenu en base.
 - Un instantané approuvé n'est jamais modifié. Tout changement produit un nouvel
   instantané.
 

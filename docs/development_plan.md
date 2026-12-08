@@ -247,6 +247,11 @@ famille, l'individu concerné, l'empreinte calculée et l'action de confirmation
 
 ## Lot 5 — compilation et validation des entrées V2
 
+**Terminé et vérifié le 8 décembre 2026 :** les étapes 6 et 7 fournissent la
+compilation déterministe, les diagnostics, le stockage privé du candidat, le
+manifest, la validation locale simulée et l’approbation immuable. La validation
+autoritative par le moteur reste explicitement réservée au lot 7.
+
 ### Livrables
 
 - compilateur déterministe pour `samples.tsv`, `variant.yaml`, `genotypes.tsv`
@@ -278,8 +283,9 @@ réel, mais l'exécution asynchrone arrive au lot 6.
 
 ### Critère de sortie
 
-Un snapshot synthétique approuvé est immuable et validé par les contrats publics
-épinglés ; aucune commande scientifique n'est lancée.
+Un snapshot synthétique approuvé est immuable, ses fichiers et sources sont
+épinglés par empreinte et sa validation locale est explicitement marquée comme
+simulée ; aucune commande scientifique n'est lancée.
 
 La revue reprend la figure 10 : elle distingue clairement les objets métier,
 les fichiers générés, les limites et les blocages avant gel.
@@ -422,8 +428,6 @@ aux données synthétiques, même si les lots fonctionnels sont terminés.
 
 ## Prochaine action recommandée
 
-Le lot 1 étant clos, préparer le lot 2 en validant la bibliothèque MFA et le
-parcours d'invitation. La première livraison visible doit couvrir l'accueil
-public, l'activation du compte, le MFA, la sélection d'organisation et le cadre
-applicatif avec tableau de bord vide. Le choix du stockage peut rester ouvert
-jusqu'avant le lot 4 et celui de la file jusqu'au lot 6.
+Le lot 5 étant clos, préparer le lot 6 en choisissant la file de tâches et le
+protocole idempotent du worker applicatif simulé avant d'activer l'action de
+lancement depuis un instantané approuvé.

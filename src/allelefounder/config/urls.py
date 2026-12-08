@@ -15,6 +15,7 @@ urlpatterns = [
     path("aide/", include("allelefounder.guides.public_urls")),
     path("account/", include("allauth.urls")),
     path("", include("allelefounder.accounts.urls")),
+    path("app/studies/", include("allelefounder.snapshots.urls")),
     path("app/studies/", include("allelefounder.evidence.urls")),
     path("app/studies/", include("allelefounder.studies.urls")),
     path("app/aide/", include("allelefounder.guides.app_urls")),

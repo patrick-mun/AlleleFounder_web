@@ -16,6 +16,8 @@ from allelefounder.evidence.tests.test_services import EvidenceServiceTests
 from allelefounder.evidence.tests.test_storage import EvidenceStorageTests
 from allelefounder.evidence.tests.test_views import EvidenceViewTests
 from allelefounder.guides.tests.test_views import GuideViewTests
+from allelefounder.snapshots.tests.test_compiler import SnapshotCompilerTests
+from allelefounder.snapshots.tests.test_services import SnapshotServiceTests
 from allelefounder.studies.tests.test_models import StudyModelTests
 from allelefounder.studies.tests.test_services import StudyServiceTests
 from allelefounder.studies.tests.test_views import StudyViewTests
@@ -35,6 +37,8 @@ __all__ = [
     "EvidenceStorageTests",
     "EvidenceViewTests",
     "GuideViewTests",
+    "SnapshotCompilerTests",
+    "SnapshotServiceTests",
     "StudyModelTests",
     "StudyServiceTests",
     "StudyViewTests",

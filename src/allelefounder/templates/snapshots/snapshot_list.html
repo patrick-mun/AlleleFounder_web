@@ -1,0 +1,47 @@
+{% extends "base_app.html" %}
+{% block title %}Instantanés — AlleleFounder{% endblock %}
+{% block content %}
+<!-- ── LISTE DES INSTANTANÉS ── -->
+<header class="page-heading">
+  <div>
+    <p class="eyebrow">{{ organization.name }}</p>
+    <h1>Instantanés</h1>
+    <p>Consultez les candidats et les versions approuvées sans exposer leur emplacement physique.</p>
+  </div>
+  <a class="button button-secondary" href="{% url 'studies:list' %}">Revenir aux études</a>
+</header>
+{% if snapshots %}
+<div class="table-wrap list-section">
+  <table>
+    <caption>Instantanés de l’organisation</caption>
+    <thead>
+      <tr>
+        <th scope="col">Étude</th>
+        <th scope="col">Version</th>
+        <th scope="col">Révision</th>
+        <th scope="col">État</th>
+        <th scope="col">Créé par</th>
+        <th scope="col">Date</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for snapshot in snapshots %}
+      <tr>
+        <td>{{ snapshot.study.code }}</td>
+        <td><a href="{% url 'snapshots:detail' snapshot.public_id %}">Version {{ snapshot.version }}</a></td>
+        <td>{{ snapshot.study_revision }}</td>
+        <td><span class="status">{{ snapshot.get_status_display }}</span></td>
+        <td>{{ snapshot.created_by.email }}</td>
+        <td>{{ snapshot.created_at|date:"d/m/Y H:i" }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<section class="empty-panel list-section">
+  <h2>Aucun instantané</h2>
+  <p>Un candidat apparaîtra ici après la vérification complète d’une étude.</p>
+</section>
+{% endif %}
+{% endblock %}

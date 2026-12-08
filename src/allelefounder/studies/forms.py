@@ -86,8 +86,21 @@ class FamilyForm(RevisionFormMixin, forms.ModelForm):
         fields = ("family_code", "label")
 
 
+class FamilyDeleteForm(RevisionFormMixin):
+    """Confirme la révision avant la suppression d'une famille vide."""
+
+
 class IndividualForm(RevisionFormMixin, forms.ModelForm):
     """Déclare un individu et ses parents dans une famille."""
+
+    source_file = forms.FileField(
+        label="Fichier ACPA de l’individu",
+        widget=forms.ClearableFileInput(attrs={"accept": ".csv,.tsv,.txt"}),
+        help_text=(
+            "Sélectionnez un fichier .txt, .tsv ou .csv sur votre ordinateur. "
+            "Il sera copié vers le stockage sécurisé configuré pour AlleleFounder."
+        ),
+    )
 
     class Meta:
         model = Individual
@@ -109,6 +122,7 @@ class IndividualForm(RevisionFormMixin, forms.ModelForm):
         self,
         *args: object,
         family: Family,
+        has_active_source: bool = False,
         **kwargs: object,
     ) -> None:
         super().__init__(*args, **kwargs)
@@ -117,3 +131,9 @@ class IndividualForm(RevisionFormMixin, forms.ModelForm):
             candidates = candidates.exclude(pk=self.instance.pk)
         self.fields["father"].queryset = candidates
         self.fields["mother"].queryset = candidates
+        self.fields["source_file"].required = not has_active_source
+        if has_active_source:
+            self.fields["source_file"].help_text = (
+                "Laissez ce champ vide pour conserver le fichier actuel, ou "
+                "sélectionnez un autre fichier pour le remplacer."
+            )

@@ -104,6 +104,35 @@ def create_family(
 
 
 @transaction.atomic
+def delete_empty_family(
+    *,
+    organization: Organization,
+    study: Study,
+    family: Family,
+    actor: User,
+    expected_revision: int,
+) -> None:
+    """Supprime une famille vide sans cascader vers des données métier."""
+    locked = lock_study_revision(
+        organization=organization,
+        study=study,
+        expected_revision=expected_revision,
+    )
+    current = (
+        Family.objects.select_for_update().filter(pk=family.pk, study=locked).first()
+    )
+    if current is None:
+        raise ValidationError("La famille n’appartient pas à cette étude.")
+    if current.individuals.exists():
+        raise ValidationError(
+            "Cette famille contient des individus et ne peut pas être "
+            "supprimée en bloc."
+        )
+    current.delete()
+    advance_study_revision(locked, actor=actor, action="study.family_deleted")
+
+
+@transaction.atomic
 def create_individual(
     *,
     organization: Organization,

@@ -1,7 +1,10 @@
 """Tests des rôles et de l'isolation HTTP des études."""
 
+import tempfile
+
 from allauth.account.models import EmailAddress
 from allauth.mfa.models import Authenticator
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
@@ -163,6 +166,83 @@ class StudyViewTests(TestCase):
             target_status_code=403,
         )
 
+    def test_analyst_can_confirm_and_delete_an_empty_family(self) -> None:
+        study = Study.objects.create(
+            organization=self.organization,
+            created_by=self.analyst,
+            code="SYNTH-DELETE",
+            name="Étude avec erreur de famille",
+            assembly=Study.Assembly.GRCH38,
+        )
+        family = Family.objects.create(study=study, family_code="FAM-ERROR")
+        self._activate(self.analyst, self.organization)
+        url = reverse("studies:family-delete", args=(study.public_id, family.public_id))
+
+        confirmation = self.client.get(url)
+        response = self.client.post(url, {"revision": study.revision})
+
+        self.assertContains(confirmation, "Confirmer la suppression")
+        self.assertRedirects(
+            response, reverse("studies:families", args=(study.public_id,))
+        )
+        self.assertFalse(Family.objects.filter(pk=family.pk).exists())
+
+    def test_reader_cannot_open_family_deletion(self) -> None:
+        study = Study.objects.create(
+            organization=self.organization,
+            created_by=self.analyst,
+            code="SYNTH-READONLY",
+            name="Étude en lecture seule",
+            assembly=Study.Assembly.GRCH38,
+        )
+        family = Family.objects.create(study=study, family_code="FAM-01")
+        self._activate(self.reader, self.organization)
+
+        response = self.client.get(
+            reverse("studies:family-delete", args=(study.public_id, family.public_id))
+        )
+
+        self.assertRedirects(
+            response, reverse("permission-denied"), target_status_code=403
+        )
+
+    def test_family_delete_refuses_members_and_another_organization(self) -> None:
+        study = Study.objects.create(
+            organization=self.organization,
+            created_by=self.analyst,
+            code="SYNTH-PROTECT",
+            name="Étude protégée",
+            assembly=Study.Assembly.GRCH38,
+        )
+        family = Family.objects.create(study=study, family_code="FAM-01")
+        Individual.objects.create(
+            study=study,
+            family=family,
+            individual_code="IND-01",
+            sample_id="SAMPLE-01",
+            group_label="GROUP-A",
+        )
+        hidden_family = Family.objects.create(
+            study=self.other_study, family_code="HIDDEN-FAM"
+        )
+        self._activate(self.analyst, self.organization)
+
+        protected = self.client.post(
+            reverse("studies:family-delete", args=(study.public_id, family.public_id)),
+            {"revision": study.revision},
+        )
+        hidden = self.client.get(
+            reverse(
+                "studies:family-delete",
+                args=(self.other_study.public_id, hidden_family.public_id),
+            )
+        )
+
+        self.assertEqual(protected.status_code, 409)
+        self.assertContains(protected, "contient déjà des individus", status_code=409)
+        self.assertTrue(Family.objects.filter(pk=family.pk).exists())
+        self.assertEqual(hidden.status_code, 404)
+
     @override_settings(
         DEVELOPER_PREVIEW_ENABLED=True,
         DEVELOPER_PREVIEW_WRITE_ENABLED=True,
@@ -244,6 +324,50 @@ class StudyViewTests(TestCase):
         self.assertEqual(response.status_code, 409)
         self.assertContains(response, "modifié dans une autre session", status_code=409)
 
+    def test_context_update_continues_to_target_step(self) -> None:
+        study = Study.objects.create(
+            organization=self.organization,
+            created_by=self.analyst,
+            code="SYNTH-FLOW",
+            name="Étude au parcours linéaire",
+            assembly=Study.Assembly.GRCH38,
+        )
+        self._activate(self.analyst, self.organization)
+
+        response = self.client.post(
+            reverse("studies:context", args=(study.public_id,)),
+            {
+                "revision": study.revision,
+                "code": study.code,
+                "name": study.name,
+                "assembly": study.assembly,
+                "description": "Préparation synthétique.",
+                "internal_reference": "",
+                "functional_owner": "",
+            },
+        )
+
+        self.assertRedirects(
+            response, reverse("studies:target", args=(study.public_id,))
+        )
+
+    def test_families_page_continues_to_sources_step(self) -> None:
+        study = Study.objects.create(
+            organization=self.organization,
+            created_by=self.analyst,
+            code="SYNTH-NEXT",
+            name="Étude avec étape suivante",
+            assembly=Study.Assembly.GRCH38,
+        )
+        self._activate(self.reader, self.organization)
+
+        response = self.client.get(reverse("studies:families", args=(study.public_id,)))
+
+        self.assertContains(
+            response, reverse("evidence:sources", args=(study.public_id,))
+        )
+        self.assertContains(response, "Continuer vers les sources")
+
     def test_analyst_prepares_target_two_families_and_individual(self) -> None:
         study = Study.objects.create(
             organization=self.organization,
@@ -286,26 +410,37 @@ class StudyViewTests(TestCase):
         )
         study.refresh_from_db()
         family = Family.objects.get(study=study, family_code="FAM-01")
-        individual_response = self.client.post(
-            reverse(
-                "studies:individual-create",
-                args=(study.public_id, family.public_id),
-            ),
-            {
-                "revision": study.revision,
-                "individual_code": "IND-01",
-                "sample_id": "SAMPLE-01",
-                "father": "",
-                "mother": "",
-                "sex": Individual.Sex.UNKNOWN,
-                "clinical_status": Individual.ClinicalStatus.NOT_REPORTED,
-                "group_label": "GROUP-A",
-                "array_batch": "",
-                "notes_code": "",
-                "include_genomewide": "on",
-                "include_target_chromosome": "on",
-            },
-        )
+        with tempfile.TemporaryDirectory() as root:
+            upload = SimpleUploadedFile(
+                "SAMPLE-01.tsv",
+                b"sample\tmarker\nSAMPLE-01\trs1\n",
+                content_type="text/tab-separated-values",
+            )
+            with override_settings(
+                EVIDENCE_STORAGE_ROOT=root,
+                EVIDENCE_SCANNER_MODE="simulated-clean",
+            ):
+                individual_response = self.client.post(
+                    reverse(
+                        "studies:individual-create",
+                        args=(study.public_id, family.public_id),
+                    ),
+                    {
+                        "revision": study.revision,
+                        "individual_code": "IND-01",
+                        "sample_id": "SAMPLE-01",
+                        "father": "",
+                        "mother": "",
+                        "sex": Individual.Sex.UNKNOWN,
+                        "clinical_status": Individual.ClinicalStatus.NOT_REPORTED,
+                        "group_label": "GROUP-A",
+                        "array_batch": "",
+                        "notes_code": "",
+                        "include_genomewide": "on",
+                        "include_target_chromosome": "on",
+                        "source_file": upload,
+                    },
+                )
 
         self.assertRedirects(
             target_response, reverse("studies:families", args=(study.public_id,))

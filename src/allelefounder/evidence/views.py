@@ -2,7 +2,6 @@
 
 from typing import Any
 
-from django.conf import settings
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.http import Http404, HttpRequest, HttpResponse
@@ -14,21 +13,19 @@ from allelefounder.studies.models import Study, TargetVariant
 from allelefounder.studies.selectors import study_for_organization
 from allelefounder.studies.services import StudyRevisionConflict
 
-from .forms import GenotypeEvidenceForm, SourceAssignmentForm, SourceUploadForm
+from .forms import GenotypeEvidenceForm
+from .models import SourceFile
 from .selectors import (
     active_evidence_for_individual,
     active_source_for_individual,
     individual_for_evidence,
     individuals_with_evidence,
-    source_for_study,
     source_link_for_study,
     sources_for_study,
 )
 from .services import (
-    assign_source,
     deactivate_source_link,
     save_genotype_evidence,
-    upload_source_files,
 )
 
 WRITE_ROLES = (Membership.Role.ADMIN, Membership.Role.ANALYST)
@@ -44,73 +41,8 @@ def sources(request: HttpRequest, public_id: str) -> HttpResponse:
         {
             **_study_context(request, study),
             "sources": sources_for_study(study),
-            "upload_form": SourceUploadForm(initial={"revision": study.revision}),
-            "assignment_form": SourceAssignmentForm(
-                study=study, initial={"revision": study.revision}
-            ),
-            "upload_enabled": settings.EVIDENCE_UPLOAD_ENABLED,
-            "scanner_simulated": settings.EVIDENCE_SCANNER_MODE == "simulated-clean",
         },
     )
-
-
-@app_access_required(roles=WRITE_ROLES)
-def source_upload(request: HttpRequest, public_id: str) -> HttpResponse:
-    if request.method != "POST":
-        raise Http404
-    study = _study_or_404(request, public_id)
-    if not settings.EVIDENCE_UPLOAD_ENABLED:
-        messages.error(request, "Les dépôts sont désactivés dans cet environnement.")
-        return redirect("evidence:sources", public_id=study.public_id)
-    form = SourceUploadForm(request.POST, request.FILES)
-    if form.is_valid():
-        try:
-            outcomes = upload_source_files(
-                organization=request.organization,  # type: ignore[attr-defined]
-                study=study,
-                actor=request.user,
-                expected_revision=form.cleaned_data["revision"],
-                uploads=form.cleaned_data["files"],
-            )
-        except StudyRevisionConflict:
-            messages.error(request, CONFLICT_MESSAGE)
-        else:
-            for outcome in outcomes:
-                reporter = messages.success if outcome.accepted else messages.error
-                reporter(request, f"{outcome.display_name} — {outcome.message}")
-    else:
-        _form_messages(request, form)
-    return redirect("evidence:sources", public_id=study.public_id)
-
-
-@app_access_required(roles=WRITE_ROLES)
-def source_assign(request: HttpRequest, public_id: str, source_id: str) -> HttpResponse:
-    if request.method != "POST":
-        raise Http404
-    study = _study_or_404(request, public_id)
-    source = source_for_study(study, source_id)
-    if source is None:
-        raise Http404
-    form = SourceAssignmentForm(request.POST, study=study)
-    if form.is_valid():
-        try:
-            assign_source(
-                organization=request.organization,  # type: ignore[attr-defined]
-                study=study,
-                source=source,
-                individual=form.cleaned_data["individual"],
-                actor=request.user,
-                expected_revision=form.cleaned_data["revision"],
-            )
-        except StudyRevisionConflict:
-            messages.error(request, CONFLICT_MESSAGE)
-        except ValidationError as error:
-            messages.error(request, "; ".join(error.messages))
-        else:
-            messages.success(request, "Le rattachement explicite a été enregistré.")
-    else:
-        _form_messages(request, form)
-    return redirect("evidence:sources", public_id=study.public_id)
 
 
 @app_access_required(roles=WRITE_ROLES)
@@ -241,7 +173,9 @@ def _study_context(request: HttpRequest, study: Study) -> dict[str, Any]:
         "has_target": TargetVariant.objects.filter(study=study).exists(),
         "family_count": study.families.count(),
         "individual_count": study.individuals.count(),
-        "source_count": study.source_files.filter(status="VALIDATED").count(),
+        "source_count": study.source_files.filter(
+            status__in=(SourceFile.Status.REFERENCED, SourceFile.Status.VALIDATED)
+        ).count(),
         "assigned_source_count": study.individual_sources.filter(
             is_active=True
         ).count(),
@@ -254,12 +188,6 @@ def _can_write(request: HttpRequest) -> bool:
     return (
         not getattr(request, "developer_preview", False) or preview_allows_writes
     ) and request.membership.role in WRITE_ROLES  # type: ignore[attr-defined]
-
-
-def _form_messages(request: HttpRequest, form: Any) -> None:
-    for errors in form.errors.values():
-        for error in errors:
-            messages.error(request, error)
 
 
 def _add_validation_error(form: Any, error: ValidationError) -> None:

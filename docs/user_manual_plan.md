@@ -14,7 +14,7 @@ utilise exclusivement des exemples et captures synthétiques.
 | 2 | Demande d’accès, activation, MFA, connexion et récupération | Terminé |
 | 3 | Aides contextuelles des étapes Contexte à Génotypes | Terminé |
 | 4 | Captures explicatives issues d’un jeu de démonstration stable | Terminé |
-| 5 | Relecture, accessibilité, liens, rôles et procédure de maintenance | À faire |
+| 5 | Relecture, accessibilité, liens, rôles et procédure de maintenance | Terminé |
 
 ## Décidé
 

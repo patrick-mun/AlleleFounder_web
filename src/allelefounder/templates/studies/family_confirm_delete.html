@@ -1,0 +1,35 @@
+{% extends "base_app.html" %}
+{% block title %}Supprimer {{ family.family_code }} — AlleleFounder{% endblock %}
+{% block content %}
+<!-- ── CONFIRMATION DE SUPPRESSION ── -->
+<header class="page-heading">
+  <div>
+    <p class="eyebrow">{{ study.code }} · FID {{ family.family_code }}</p>
+    <h1>Supprimer cette famille ?</h1>
+    <p>Cette action est réservée aux familles vides créées par erreur.</p>
+  </div>
+  <a class="button button-secondary" href="{% url 'studies:families' study.public_id %}">Annuler et revenir aux familles</a>
+</header>
+
+<!-- ── DÉCISION ── -->
+<section class="settings-card list-section">
+  <h2>{{ family.label|default:family.family_code }}</h2>
+  {% if has_individuals %}
+  <p class="message">
+    Cette famille contient déjà des individus. Elle ne peut pas être supprimée
+    en bloc, afin de protéger leurs sources et leurs preuves.
+  </p>
+  {% else %}
+  <p>
+    La famille ne contient aucun individu. Sa suppression retirera uniquement
+    son FID et son libellé du brouillon de l’étude.
+  </p>
+  <form method="post">
+    {% csrf_token %}
+    {{ delete_form.revision }}
+    {{ delete_form.non_field_errors }}
+    <button type="submit">Confirmer la suppression</button>
+  </form>
+  {% endif %}
+</section>
+{% endblock %}

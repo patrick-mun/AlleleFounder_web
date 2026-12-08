@@ -43,19 +43,26 @@
       <dt>Libellé</dt>
       <dd>Nom d’affichage facultatif, sans identité directement identifiable.</dd>
     </dl>
+    <h2>Corriger une famille créée par erreur</h2>
+    <p>
+      Utilisez « Supprimer la famille », puis confirmez l’action. La suppression
+      est autorisée uniquement si la famille ne contient encore aucun individu.
+      Une famille renseignée ne peut pas être effacée en bloc, afin de protéger
+      ses individus, leurs sources et leurs preuves.
+    </p>
     <h2>Ajouter un individu</h2>
     <!-- ── CRÉATION D’UN INDIVIDU ── -->
     <figure class="guide-figure">
       <img
         src="{% static 'allelefounder/images/guides/individual-create.png' %}"
-        alt="Formulaire synthétique de création d’un individu avec les identifiants, les parents, le sexe, le statut clinique et les options d’inclusion."
+        alt="Formulaire synthétique de création d’un individu avec ses identifiants, ses relations et la sélection de sa source ACPA."
         width="1440"
-        height="1400"
+        height="2400"
       />
       <figcaption>
         Exemple synthétique : l’IID et le SAMPLE_ID identifient l’individu ;
-        les parents proposés appartiennent uniquement à la famille sélectionnée.
-        Aucun génotype n’est saisi sur cet écran.
+        les parents proposés appartiennent uniquement à la famille sélectionnée
+        et la source ACPA est choisie sur l’ordinateur puis copiée vers le stockage géré. Aucun génotype n’est saisi sur cet écran.
       </figcaption>
     </figure>
     <p class="guide-image-link">
@@ -67,7 +74,7 @@
       <dt>IID</dt>
       <dd>Identifiant de l’individu, unique dans sa famille.</dd>
       <dt>SAMPLE_ID</dt>
-      <dd>Identifiant technique unique dans toute l’étude. Il servira à proposer un rattachement de source.</dd>
+      <dd>Identifiant technique unique dans toute l’étude. Il reliera l’individu à sa source dans les futurs fichiers INPUT.</dd>
       <dt>Père et mère</dt>
       <dd>Individus déjà déclarés dans la même famille. Une personne ne peut être son propre parent et les cycles sont refusés.</dd>
       <dt>Sexe</dt>

@@ -56,4 +56,12 @@
   <p class="empty-state">Aucun individu n’est déclaré.</p>
   {% endif %}
 </section>
+
+<!-- ── ÉTAPE SUIVANTE ── -->
+<section class="settings-card list-section">
+  <p class="eyebrow">Étape suivante · lot 5</p>
+  <h2>Vérification et instantané</h2>
+  <p>Cette étape sera activée avec la compilation et la validation des fichiers d’entrée. En attendant, consultez la synthèse de la préparation.</p>
+  <a class="button button-secondary" href="{% url 'studies:detail' study.public_id %}">Voir la synthèse</a>
+</section>
 {% endblock %}

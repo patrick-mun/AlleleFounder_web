@@ -1,169 +1,183 @@
-"""Services transactionnels pour les sources et preuves explicites."""
+"""Services transactionnels pour les références ACPA et preuves explicites."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from pathlib import PurePath
+from collections.abc import Mapping
+from typing import Any
 
 from django.core.exceptions import ValidationError
-from django.db import IntegrityError, transaction
+from django.db import transaction
 from django.utils import timezone
 
 from allelefounder.accounts.models import Organization, User
-from allelefounder.studies.models import Individual, Study, TargetVariant
+from allelefounder.studies.models import Family, Individual, Study, TargetVariant
 from allelefounder.studies.services import (
     advance_study_revision,
     lock_study_revision,
 )
 
-from .inspection import EvidenceInspectionError, inspect_uploaded_evidence
+from .inspection import inspect_uploaded_evidence
 from .models import IndividualSource, SourceFile, TargetGenotypeEvidence
 from .scanning import ScanResult, get_evidence_scanner
-from .storage import EvidenceStorageError, get_evidence_storage
+from .storage import EvidenceStorageError, StorageReceipt, get_evidence_storage
 
 FORBIDDEN_GENOTYPE_PROVENANCE = frozenset(
     {"clinical", "clinical_status", "family", "group", "group_label", "phenotype"}
 )
 
 
-@dataclass(frozen=True)
-class UploadOutcome:
-    accepted: bool
-    display_name: str
-    message: str
-
-
-@transaction.atomic
-def upload_source_files(
+def save_individual_with_upload(
     *,
     organization: Organization,
     study: Study,
+    family: Family,
+    individual: Individual | None,
     actor: User,
     expected_revision: int,
-    uploads: list[object],
-) -> list[UploadOutcome]:
-    """Inspecte, stocke et trace un dépôt multiple sans analyser son génotype."""
-    locked = lock_study_revision(
-        organization=organization, study=study, expected_revision=expected_revision
-    )
-    outcomes: list[UploadOutcome] = []
-    accepted_count = 0
-    for upload in uploads:
-        original_name = getattr(upload, "name", "")
-        try:
-            inspection = inspect_uploaded_evidence(upload)  # type: ignore[arg-type]
-        except EvidenceInspectionError as error:
-            SourceFile.objects.create(
+    values: Mapping[str, Any],
+    source_upload: Any | None,
+) -> Individual:
+    """Enregistre l'individu et copie sa source dans le stockage géré."""
+    receipt: StorageReceipt | None = None
+    storage = None
+    try:
+        with transaction.atomic():
+            locked = lock_study_revision(
                 organization=organization,
-                study=locked,
-                original_name=_safe_rejected_name(original_name),
-                status=SourceFile.Status.REJECTED,
-                error_code=error.code,
-                uploaded_by=actor,
+                study=study,
+                expected_revision=expected_revision,
             )
-            outcomes.append(
-                UploadOutcome(False, _safe_rejected_name(original_name), error.message)
+            locked_family = (
+                Family.objects.select_for_update()
+                .filter(pk=family.pk, study=locked)
+                .first()
             )
-            continue
-
-        source = SourceFile(
-            organization=organization,
-            study=locked,
-            original_name=inspection.display_name,
-            declared_content_type=inspection.declared_content_type,
-            detected_format=inspection.detected_format,
-            uploaded_by=actor,
-        )
-        source.full_clean(exclude=("storage_key",))
-        source.save()
-        receipt = None
-        try:
-            receipt = get_evidence_storage().store(
-                upload=upload,  # type: ignore[arg-type]
-                organization_id=organization.public_id,
-                study_id=locked.public_id,
-                source_id=source.public_id,
-            )
-            scan_result = get_evidence_scanner().scan(receipt)
-            source.storage_key = receipt.storage_key
-            source.sha256 = receipt.sha256
-            source.size_bytes = receipt.size_bytes
-            source.scan_status = scan_result.value
-            source.suggested_individual = _suggest_individual(
-                locked, inspection.display_name
-            )
-            if scan_result is ScanResult.SIMULATED_CLEAN:
-                source.status = SourceFile.Status.VALIDATED
-                source.validated_at = timezone.now()
-                accepted = True
-                message = "Dépôt technique accepté (scan local simulé)."
-                accepted_count += 1
+            if locked_family is None:
+                raise ValidationError("La famille n’appartient pas à cette étude.")
+            if individual is None:
+                current = Individual(study=locked, family=locked_family, **values)
+                action = "study.individual_and_source_added"
             else:
-                source.status = SourceFile.Status.REJECTED
-                source.error_code = "SCAN_UNAVAILABLE"
-                accepted = False
-                message = "Le contrôle antimalware n’est pas disponible."
-            source.full_clean()
-            source.save()
-            outcomes.append(UploadOutcome(accepted, source.original_name, message))
-        except (EvidenceStorageError, OSError):
-            source.status = SourceFile.Status.REJECTED
-            source.error_code = "STORAGE_FAILURE"
-            source.save(update_fields=("status", "error_code"))
-            outcomes.append(
-                UploadOutcome(False, source.original_name, "Le stockage a échoué.")
+                current = (
+                    Individual.objects.select_for_update()
+                    .filter(pk=individual.pk, study=locked, family=locked_family)
+                    .first()
+                )
+                if current is None:
+                    raise ValidationError(
+                        "L’individu n’appartient pas à cette famille."
+                    )
+                for field, value in values.items():
+                    setattr(current, field, value)
+                action = "study.individual_and_source_updated"
+            current.full_clean()
+            current.save()
+            active_link = (
+                IndividualSource.objects.select_for_update()
+                .filter(individual=current, is_active=True)
+                .select_related("source_file")
+                .first()
             )
+            if source_upload is None and active_link is None:
+                raise ValidationError(
+                    {"source_file": "Sélectionnez le fichier ACPA de cet individu."}
+                )
+            if source_upload is not None:
+                inspection = inspect_uploaded_evidence(source_upload)
+                source = SourceFile(
+                    organization=organization,
+                    study=locked,
+                    original_name=inspection.display_name,
+                    storage_backend=SourceFile.StorageBackend.MANAGED_UPLOAD,
+                    declared_content_type=inspection.declared_content_type,
+                    detected_format=inspection.detected_format,
+                    registered_by=actor,
+                )
+                source.full_clean(exclude=("storage_key",))
+                source.save()
+                storage = get_evidence_storage()
+                receipt = storage.store(
+                    upload=source_upload,
+                    organization_id=organization.public_id,
+                    study_id=locked.public_id,
+                    source_id=source.public_id,
+                )
+                if (
+                    get_evidence_scanner().scan(receipt)
+                    is not ScanResult.SIMULATED_CLEAN
+                ):
+                    raise ValidationError(
+                        {
+                            "source_file": (
+                                "Le contrôle technique du fichier est indisponible."
+                            )
+                        }
+                    )
+                source.storage_key = receipt.storage_key
+                source.sha256 = receipt.sha256
+                source.size_bytes = receipt.size_bytes
+                source.status = SourceFile.Status.VALIDATED
+                source.scan_status = SourceFile.ScanStatus.SIMULATED_CLEAN
+                source.validated_at = timezone.now()
+                source.full_clean()
+                source.save()
+                _replace_managed_source(
+                    organization=organization,
+                    study=locked,
+                    individual=current,
+                    actor=actor,
+                    source=source,
+                    current_link=active_link,
+                )
+            advance_study_revision(locked, actor=actor, action=action)
+    except EvidenceStorageError as error:
+        raise ValidationError({"source_file": str(error)}) from error
+    except Exception:
+        if receipt is not None and storage is not None:
+            storage.delete(receipt.storage_key)
+        raise
+    return current
 
-    if accepted_count:
-        advance_study_revision(locked, actor=actor, action="study.sources_uploaded")
-    return outcomes
 
-
-@transaction.atomic
-def assign_source(
+def _replace_managed_source(
     *,
     organization: Organization,
     study: Study,
-    source: SourceFile,
     individual: Individual,
     actor: User,
-    expected_revision: int,
-) -> IndividualSource:
-    locked = lock_study_revision(
-        organization=organization, study=study, expected_revision=expected_revision
-    )
-    current_source = (
+    source: SourceFile,
+    current_link: IndividualSource | None,
+) -> None:
+    if (
         SourceFile.objects.select_for_update()
-        .filter(pk=source.pk, study=locked, status=SourceFile.Status.VALIDATED)
-        .first()
-    )
-    current_individual = (
-        Individual.objects.select_for_update()
-        .filter(pk=individual.pk, study=locked)
-        .first()
-    )
-    if current_source is None or current_individual is None:
-        raise ValidationError("La source ou l’individu n’est pas accessible.")
-    assignment_method = IndividualSource.AssignmentMethod.MANUAL
-    if current_source.suggested_individual_id == current_individual.pk:
-        assignment_method = IndividualSource.AssignmentMethod.SUGGESTION_CONFIRMED
+        .filter(
+            study=study,
+            sha256=source.sha256,
+            individual_links__is_active=True,
+        )
+        .exclude(individual_links__individual=individual)
+        .exists()
+    ):
+        raise ValidationError(
+            {"source_file": "Ce même fichier est déjà rattaché à un autre individu."}
+        )
+    if current_link is not None:
+        current_link.is_active = False
+        current_link.deactivated_at = timezone.now()
+        current_link.save(update_fields=("is_active", "deactivated_at"))
+        TargetGenotypeEvidence.objects.filter(
+            individual_source=current_link, is_active=True
+        ).update(is_active=False, deactivated_at=timezone.now())
     link = IndividualSource(
         organization=organization,
-        study=locked,
-        individual=current_individual,
-        source_file=current_source,
-        assignment_method=assignment_method,
+        study=study,
+        individual=individual,
+        source_file=source,
+        assignment_method=IndividualSource.AssignmentMethod.MANUAL,
         confirmed_by=actor,
     )
-    try:
-        link.full_clean()
-        link.save()
-    except IntegrityError as error:
-        raise ValidationError(
-            "Cette source ou cet individu possède déjà un rattachement actif."
-        ) from error
-    advance_study_revision(locked, actor=actor, action="study.source_assigned")
-    return link
+    link.full_clean()
+    link.save()
 
 
 @transaction.atomic
@@ -221,7 +235,7 @@ def save_genotype_evidence(
         .first()
     )
     if link is None:
-        raise ValidationError("Rattachez d’abord une source validée à cet individu.")
+        raise ValidationError("Rattachez d’abord une source vérifiée à cet individu.")
     genotype = values["genotype"].upper().replace("|", "/")
     if values["genotype_source"].casefold() in FORBIDDEN_GENOTYPE_PROVENANCE:
         raise ValidationError(
@@ -264,19 +278,3 @@ def save_genotype_evidence(
     evidence.save()
     advance_study_revision(locked, actor=actor, action="study.genotype_recorded")
     return evidence
-
-
-def _suggest_individual(study: Study, display_name: str) -> Individual | None:
-    stem = PurePath(display_name).stem.casefold()
-    matches = list(study.individuals.filter(sample_id__iexact=stem)[:2])
-    return matches[0] if len(matches) == 1 else None
-
-
-def _safe_rejected_name(name: str) -> str:
-    if (
-        name
-        and len(name) <= 180
-        and not any(token in name for token in ("/", "\\", ".."))
-    ):
-        return name
-    return "Dépôt rejeté"

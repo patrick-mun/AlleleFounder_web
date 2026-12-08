@@ -10,7 +10,7 @@ from .models import IndividualSource, SourceFile, TargetGenotypeEvidence
 
 def sources_for_study(study: Study) -> QuerySet[SourceFile]:
     return study.source_files.select_related(
-        "suggested_individual", "suggested_individual__family", "uploaded_by"
+        "suggested_individual", "suggested_individual__family", "registered_by"
     ).prefetch_related(
         Prefetch(
             "individual_links",
@@ -20,10 +20,6 @@ def sources_for_study(study: Study) -> QuerySet[SourceFile]:
             to_attr="active_links",
         )
     )
-
-
-def source_for_study(study: Study, public_id: str) -> SourceFile | None:
-    return SourceFile.objects.filter(study=study, public_id=public_id).first()
 
 
 def source_link_for_study(study: Study, public_id: str) -> IndividualSource | None:

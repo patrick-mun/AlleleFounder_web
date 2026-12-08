@@ -58,7 +58,7 @@ def families_help(request: HttpRequest) -> HttpResponse:
 
 @app_access_required()
 def sources_help(request: HttpRequest) -> HttpResponse:
-    """Explique le dépôt technique et le rattachement manuel des sources."""
+    """Explique la sélection locale et le rattachement des sources gérées."""
     return render(request, "guides/sources.html", _app_context(request))
 
 

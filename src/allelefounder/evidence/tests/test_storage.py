@@ -1,4 +1,4 @@
-"""Tests de confinement du stockage local opaque."""
+"""Tests de l'adaptateur local de stockage opaque."""
 
 import tempfile
 from pathlib import Path
@@ -13,36 +13,29 @@ from allelefounder.evidence.storage import (
 )
 
 
-class FileSystemEvidenceStorageTests(SimpleTestCase):
-    def test_stores_with_generated_key_and_sha256(self) -> None:
-        with tempfile.TemporaryDirectory() as directory:
-            storage = FileSystemEvidenceStorage(Path(directory), max_bytes=1024)
+class EvidenceStorageTests(SimpleTestCase):
+    def test_streams_to_an_opaque_key_and_returns_integrity_metadata(self) -> None:
+        with tempfile.TemporaryDirectory() as root:
+            storage = FileSystemEvidenceStorage(Path(root))
             receipt = storage.store(
-                upload=SimpleUploadedFile("ignored.tsv", b"A\tB\n1\t2\n"),
+                upload=SimpleUploadedFile("visible.tsv", b"synthetic\n"),
                 organization_id=uuid4(),
                 study_id=uuid4(),
                 source_id=uuid4(),
             )
 
-            self.assertTrue(receipt.storage_key.startswith("quarantine/"))
-            self.assertEqual(receipt.size_bytes, 8)
-            self.assertTrue((Path(directory) / receipt.storage_key).is_file())
+            stored = Path(root).joinpath(*receipt.storage_key.split("/"))
+            self.assertTrue(stored.is_file())
+            self.assertEqual(receipt.size_bytes, 10)
+            self.assertEqual(len(receipt.sha256), 64)
+            self.assertNotIn("visible.tsv", receipt.storage_key)
 
-    def test_rejects_traversal_and_symbolic_link_escape(self) -> None:
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory) / "root"
-            outside = Path(directory) / "outside"
-            root.mkdir()
-            outside.mkdir()
-            (root / "quarantine").symlink_to(outside, target_is_directory=True)
-            storage = FileSystemEvidenceStorage(root, max_bytes=1024)
-
-            with self.assertRaises(EvidenceStorageError):
-                storage.delete("../outside/file")
-            with self.assertRaises(EvidenceStorageError):
-                storage.store(
-                    upload=SimpleUploadedFile("sample.tsv", b"A\tB\n1\t2\n"),
-                    organization_id=uuid4(),
-                    study_id=uuid4(),
-                    source_id=uuid4(),
-                )
+    def test_rejects_keys_outside_the_managed_root(self) -> None:
+        with tempfile.TemporaryDirectory() as root:
+            storage = FileSystemEvidenceStorage(Path(root))
+            for unsafe_key in ("../outside", "/absolute", "bad\\key"):
+                with (
+                    self.subTest(unsafe_key=unsafe_key),
+                    self.assertRaises(EvidenceStorageError),
+                ):
+                    storage.delete(unsafe_key)

@@ -98,7 +98,11 @@ class GuideViewTests(TestCase):
                 "Le statut clinique n’est jamais",
                 "families.png",
             ),
-            ("guides-app:sources", "Les fichiers ACPA réels", "sources.png"),
+            (
+                "guides-app:sources",
+                "Aucun nom standardisé",
+                "sources.png",
+            ),
             (
                 "guides-app:genotypes",
                 "Une preuve explicite n’est pas",

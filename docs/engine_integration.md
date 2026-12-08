@@ -55,7 +55,7 @@ Un `StudySnapshot` compile dans un espace isolé :
 
 | Sortie | Source métier | Contrôle attendu |
 |---|---|---|
-| Répertoire de sources ACPA | `IndividualSource` + `SourceFile` | Une source par individu, noms sûrs et déterministes, empreintes conservées. |
+| Répertoire de sources ACPA | `IndividualSource` + `SourceFile` | Résolution des clés du stockage géré, empreinte recalculée, une source par individu et noms internes déterministes. |
 | `samples.tsv` | `Family`, `Individual`, affectations de source | Colonnes et vocabulaire du schéma `samples_master`; aucun génotype déduit. |
 | `variant.yaml` | `TargetVariant` | Assemblage, coordonnée `bp`, REF/ALT et confirmations obligatoires. |
 | `genotypes.tsv` | `TargetGenotypeEvidence` | Une ligne par individu, génotype explicite, source et méthode. |
@@ -66,6 +66,11 @@ Le compilateur ne copie pas les données dans le dépôt Git. Il matérialise un
 espace de travail temporaire ou un préfixe de stockage propre au snapshot. Les
 noms de fichiers internes sont générés par l'application et ne proviennent pas
 directement d'une entrée navigateur.
+
+La clé d'une source est générée par le backend géré et bornée à l'espace de
+l'organisation. Au gel, le worker la résout côté serveur et vérifie que le
+SHA-256 correspond à celui approuvé. Le chemin du poste client n'est jamais
+conservé et le nom visible n'est jamais utilisé pour déduire l'individu.
 
 ## 5. Validation en deux niveaux
 

@@ -8,7 +8,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 
 RUN groupadd --gid 10001 allelefounder \
-    && useradd --uid 10001 --gid allelefounder --create-home allelefounder
+    && useradd --uid 10001 --gid allelefounder --create-home allelefounder \
+    && install -d -m 0700 -o allelefounder -g allelefounder /var/lib/allelefounder/evidence
 
 COPY requirements/production.txt requirements/production.txt
 RUN pip install --no-cache-dir --require-hashes -r requirements/production.txt
@@ -23,8 +24,7 @@ RUN pip install --no-cache-dir --no-deps . \
        POSTGRES_PASSWORD=unused \
        POSTGRES_HOST=localhost \
        python manage.py collectstatic --noinput \
-    && mkdir -p /var/lib/allelefounder/evidence \
-    && chown -R allelefounder:allelefounder /app /var/lib/allelefounder
+    && chown -R allelefounder:allelefounder /app
 
 USER 10001:10001
 EXPOSE 8000

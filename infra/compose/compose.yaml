@@ -38,9 +38,8 @@ services:
       DJANGO_EMAIL_PORT: 1025
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?DJANGO_SECRET_KEY is required}
       DJANGO_SETTINGS_MODULE: allelefounder.config.settings.local
-      ALLELEFOUNDER_EVIDENCE_UPLOAD_ENABLED: "true"
-      ALLELEFOUNDER_EVIDENCE_STORAGE_ROOT: /var/lib/allelefounder/evidence
       ALLELEFOUNDER_EVIDENCE_SCANNER_MODE: simulated-clean
+      ALLELEFOUNDER_EVIDENCE_STORAGE_ROOT: /var/lib/allelefounder/evidence
       POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB is required}
       POSTGRES_HOST: db
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
@@ -49,8 +48,8 @@ services:
     ports:
       - "127.0.0.1:8000:8000"
     volumes:
-      - evidence_storage:/var/lib/allelefounder/evidence
+      - evidence_data:/var/lib/allelefounder/evidence
 
 volumes:
-  evidence_storage:
+  evidence_data:
   postgres_data:

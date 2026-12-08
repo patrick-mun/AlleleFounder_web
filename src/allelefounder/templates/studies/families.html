@@ -37,7 +37,10 @@
       <h2>{{ family.label|default:family.family_code }}</h2>
     </div>
     {% if can_write_studies %}
-    <a class="button button-small" href="{% url 'studies:individual-create' study.public_id family.public_id %}">Ajouter un individu</a>
+    <div class="action-group">
+      <a class="button button-small" href="{% url 'studies:individual-create' study.public_id family.public_id %}">Ajouter un individu</a>
+      <a class="button button-secondary button-small" href="{% url 'studies:family-delete' study.public_id family.public_id %}">Supprimer la famille</a>
+    </div>
     {% endif %}
   </header>
   {% if family.individuals.all %}
@@ -83,4 +86,12 @@
   <p>Ajoutez d’abord une famille, puis ses individus et leurs relations.</p>
 </section>
 {% endfor %}
+
+<!-- ── ÉTAPE SUIVANTE ── -->
+<nav class="settings-card list-section" aria-label="Continuer la préparation de l’étude">
+  <p class="eyebrow">Étape suivante</p>
+  <h2>Sources des individus</h2>
+  <p>Lorsque les familles et leurs individus sont prêts, vérifiez les fichiers ACPA qui leur sont rattachés.</p>
+  <a class="button" href="{% url 'evidence:sources' study.public_id %}">Continuer vers les sources</a>
+</nav>
 {% endblock %}

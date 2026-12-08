@@ -24,15 +24,17 @@
     <li><a href="{% url 'guides-app:families' %}">Familles et individus</a><span class="status">Disponible</span></li>
     <li><a href="{% url 'guides-app:sources' %}">Sources et rattachements</a><span class="status">Disponible</span></li>
     <li><a href="{% url 'guides-app:genotypes' %}">Preuves du génotype cible</a><span class="status">Disponible</span></li>
+    <li><a href="{% url 'guides-app:review' %}">Vérification avant gel</a><span class="status">Disponible</span></li>
+    <li><a href="{% url 'guides-app:freeze' %}">Gel et approbation</a><span class="status">Disponible</span></li>
   </ol>
 </section>
 
 <!-- ── LIMITES ACTUELLES ── -->
 <aside class="message" aria-label="Limites de la documentation actuelle">
-  <strong>Centre d’aide en construction</strong>
+  <strong>Documentation évolutive</strong>
   <p>
-    Les guides détaillés sont disponibles. Leurs captures explicatives seront
-    ajoutées à l’étape 4 du plan documentaire.
+    Les guides suivent le fonctionnement actuel de l’application et seront
+    complétés avec les futurs écrans d’analyse.
   </p>
 </aside>
 {% endblock %}

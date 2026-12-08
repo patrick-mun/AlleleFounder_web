@@ -1,12 +1,14 @@
 """Tests des services transactionnels et révisions."""
 
+from django.core.exceptions import ValidationError
 from django.test import TestCase
 
 from allelefounder.accounts.models import Organization, User
-from allelefounder.studies.models import Study, StudyRevisionEvent
+from allelefounder.studies.models import Family, Individual, Study, StudyRevisionEvent
 from allelefounder.studies.services import (
     StudyRevisionConflict,
     create_study,
+    delete_empty_family,
     update_study_context,
 )
 
@@ -69,3 +71,60 @@ class StudyServiceTests(TestCase):
         study.refresh_from_db()
         self.assertEqual(study.description, "Première modification")
         self.assertEqual(study.revision, 2)
+
+    def test_delete_empty_family_advances_revision_and_records_audit(self) -> None:
+        study = create_study(
+            organization=self.organization,
+            actor=self.user,
+            values={
+                "code": "SYNTH-01",
+                "name": "Étude synthétique",
+                "assembly": Study.Assembly.GRCH38,
+            },
+        )
+        family = Family.objects.create(study=study, family_code="FAM-ERROR")
+
+        delete_empty_family(
+            organization=self.organization,
+            study=study,
+            family=family,
+            actor=self.user,
+            expected_revision=study.revision,
+        )
+
+        study.refresh_from_db()
+        self.assertFalse(Family.objects.filter(pk=family.pk).exists())
+        self.assertEqual(study.revision, 2)
+        self.assertTrue(
+            study.revision_events.filter(action="study.family_deleted").exists()
+        )
+
+    def test_delete_family_refuses_to_cascade_to_individuals(self) -> None:
+        study = create_study(
+            organization=self.organization,
+            actor=self.user,
+            values={
+                "code": "SYNTH-01",
+                "name": "Étude synthétique",
+                "assembly": Study.Assembly.GRCH38,
+            },
+        )
+        family = Family.objects.create(study=study, family_code="FAM-01")
+        Individual.objects.create(
+            study=study,
+            family=family,
+            individual_code="IND-01",
+            sample_id="SAMPLE-01",
+            group_label="GROUP-A",
+        )
+
+        with self.assertRaisesMessage(ValidationError, "contient des individus"):
+            delete_empty_family(
+                organization=self.organization,
+                study=study,
+                family=family,
+                actor=self.user,
+                expected_revision=study.revision,
+            )
+
+        self.assertTrue(Family.objects.filter(pk=family.pk).exists())

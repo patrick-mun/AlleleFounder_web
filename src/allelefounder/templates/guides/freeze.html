@@ -1,0 +1,33 @@
+{% extends "base_app.html" %}
+{% block title %}Gel des entrées — Aide AlleleFounder{% endblock %}
+{% block content %}
+<!-- ── PRÉSENTATION DU GUIDE ── -->
+<header class="page-heading">
+  <div>
+    <p class="eyebrow">Étape 7</p>
+    <h1>Geler et approuver les entrées</h1>
+    <p>Cette étape transforme l’aperçu vérifié en version immuable, sans lancer le moteur scientifique.</p>
+  </div>
+  {% if return_url %}
+  <a class="button button-secondary" href="{{ return_url }}">Revenir à l’étape</a>
+  {% else %}
+  <a class="button button-secondary" href="{% url 'studies:list' %}">Revenir aux études</a>
+  {% endif %}
+</header>
+
+<!-- ── PRÉPARATION ET APPROBATION ── -->
+<article class="guide-content settings-card list-section">
+  <h2>Préparer le candidat</h2>
+  <p>Depuis l’étape 6, « Préparer le gel » stocke les quatre fichiers affichés, leur manifest et les références exactes des sources ACPA.</p>
+  <h2>Relire le manifest</h2>
+  <p>Contrôlez la révision, l’empreinte de revue, les tailles, les SHA-256 et les noms internes. Aucun chemin physique du serveur ou du poste utilisateur n’est affiché.</p>
+  <h2>Approuver</h2>
+  <p>L’application recompile l’étude et vérifie chaque fichier stocké. Toute modification de l’étude, remplacement de source ou altération bloque l’approbation.</p>
+  <aside class="message" aria-label="Effet de l’approbation">
+    <strong>L’approbation est définitive</strong>
+    <p>L’instantané devient immuable. Une correction ultérieure crée une nouvelle révision et un nouvel instantané.</p>
+  </aside>
+  <h2>Limite actuelle</h2>
+  <p>La validation contractuelle est locale et simulée. Aucune commande scientifique n’est exécutée pendant le gel.</p>
+</article>
+{% endblock %}

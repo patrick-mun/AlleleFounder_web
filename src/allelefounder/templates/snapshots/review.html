@@ -1,0 +1,65 @@
+{% extends "base_app.html" %}
+{% block title %}Vérification · {{ study.code }} — AlleleFounder{% endblock %}
+{% block content %}
+<!-- ── VÉRIFICATION AVANT GEL ── -->
+<header class="page-heading">
+  <div>
+    <p class="eyebrow">Étape 6 sur 7 · {{ study.code }}</p>
+    <h1>Vérifier l’étude</h1>
+    <p>Relisez les diagnostics et les quatre entrées V2 compilées sans lancer le moteur scientifique.</p>
+  </div>
+  <div class="action-group">
+    <a class="button button-secondary" href="{% url 'guides-app:review' %}?next={{ request.get_full_path|urlencode }}">Aide sur cette étape</a>
+    <a class="button button-secondary" href="{% url 'studies:detail' study.public_id %}">Voir la synthèse</a>
+  </div>
+</header>
+
+<!-- ── ÉTAT DE PRÉPARATION ── -->
+{% if diagnostics %}
+<section class="settings-card list-section">
+  <p class="eyebrow">{{ diagnostics|length }} blocage{{ diagnostics|length|pluralize }}</p>
+  <h2>Corrections nécessaires</h2>
+  <ul class="simple-list">
+    {% for diagnostic in diagnostics %}
+    <li>
+      <span><strong>{{ diagnostic.code }}</strong> · {{ diagnostic.message }}</span>
+      <a href="{{ diagnostic.correction_url }}">Corriger</a>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% else %}
+<section class="message list-section">
+  <h2>Préparation complète</h2>
+  <p>Les entrées locales sont cohérentes. Empreinte de revue : <code>{{ result.review_digest }}</code></p>
+</section>
+
+<!-- ── APERÇUS COMPILÉS ── -->
+{% for preview in previews %}
+<section class="settings-card list-section">
+  <header class="page-heading">
+    <div><h2><code>{{ preview.name }}</code></h2></div>
+    <a class="button button-secondary button-small" href="{% url 'snapshots:download-preview' study.public_id preview.name %}">Télécharger</a>
+  </header>
+  <pre>{{ preview.content }}</pre>
+</section>
+{% endfor %}
+
+<!-- ── ÉTAPE SUIVANTE ── -->
+<section class="settings-card list-section">
+  <p class="eyebrow">Étape suivante</p>
+  <h2>Gel de l’instantané</h2>
+  <p>Préparez un candidat contenant exactement les fichiers affichés et leurs empreintes. L’approbation se fera après relecture du manifest.</p>
+  {% if can_write_snapshots %}
+  <form method="post" action="{% url 'snapshots:prepare' study.public_id %}">
+    {% csrf_token %}
+    <input type="hidden" name="revision" value="{{ study.revision }}" />
+    <input type="hidden" name="review_digest" value="{{ result.review_digest }}" />
+    <button type="submit">Préparer le gel</button>
+  </form>
+  {% else %}
+  <p>Votre rôle permet la consultation, mais pas la préparation d’un instantané.</p>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

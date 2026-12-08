@@ -14,16 +14,23 @@ from allelefounder.studies.models import Individual, Study, stable_identifier
 
 
 class SourceFile(models.Model):
-    """Métadonnée d'un objet en quarantaine dans le stockage externe."""
+    """Référence versionnée vers une source génétique stockée hors de Django."""
+
+    class StorageBackend(models.TextChoices):
+        LEGACY_UPLOAD = "LEGACY_UPLOAD", "Ancien dépôt local"
+        MANAGED_UPLOAD = "MANAGED_UPLOAD", "Stockage géré par AlleleFounder"
+        INSTITUTIONAL_ACPA = "INSTITUTIONAL_ACPA", "Ancienne référence institutionnelle"
 
     class Status(models.TextChoices):
         QUARANTINED = "QUARANTINED", "En quarantaine"
+        REFERENCED = "REFERENCED", "Référence vérifiée"
         VALIDATED = "VALIDATED", "Validé techniquement"
         REJECTED = "REJECTED", "Rejeté"
         UNAVAILABLE = "UNAVAILABLE", "Indisponible"
 
     class ScanStatus(models.TextChoices):
         PENDING = "PENDING", "En attente"
+        REFERENCE_VERIFIED = "REFERENCE_VERIFIED", "Référence et empreinte vérifiées"
         SIMULATED_CLEAN = "SIMULATED_CLEAN", "Scan simulé sans alerte"
         FAILED = "FAILED", "Échec du contrôle"
 
@@ -38,8 +45,14 @@ class SourceFile(models.Model):
         Study, on_delete=models.CASCADE, related_name="source_files"
     )
     original_name = models.CharField("nom affiché", max_length=180)
+    storage_backend = models.CharField(
+        "stockage",
+        max_length=32,
+        choices=StorageBackend.choices,
+        default=StorageBackend.MANAGED_UPLOAD,
+    )
     storage_key = models.CharField(
-        "clé de stockage", max_length=500, unique=True, blank=True, null=True
+        "clé de stockage", max_length=500, blank=True, null=True
     )
     sha256 = models.CharField(max_length=64, blank=True)
     size_bytes = models.PositiveBigIntegerField("taille en octets", default=0)
@@ -61,10 +74,10 @@ class SourceFile(models.Model):
         blank=True,
         null=True,
     )
-    uploaded_by = models.ForeignKey(
+    registered_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
-        related_name="uploaded_source_files",
+        related_name="registered_source_files",
     )
     created_at = models.DateTimeField(auto_now_add=True)
     validated_at = models.DateTimeField(blank=True, null=True)
@@ -72,6 +85,18 @@ class SourceFile(models.Model):
     class Meta:
         ordering = ("-created_at",)
         indexes = [models.Index(fields=("organization", "study", "status"))]
+        constraints = [
+            models.UniqueConstraint(
+                fields=(
+                    "organization",
+                    "study",
+                    "storage_backend",
+                    "storage_key",
+                    "sha256",
+                ),
+                name="unique_source_version_per_study",
+            )
+        ]
 
     def clean(self) -> None:
         errors: dict[str, str] = {}
@@ -84,7 +109,7 @@ class SourceFile(models.Model):
             errors["suggested_individual"] = (
                 "L’individu suggéré doit appartenir à cette étude."
             )
-        if self.status == self.Status.VALIDATED and (
+        if self.status in {self.Status.REFERENCED, self.Status.VALIDATED} and (
             not self.storage_key or not self.sha256 or self.size_bytes < 1
         ):
             errors["status"] = "Une source validée doit posséder son empreinte."
@@ -100,6 +125,10 @@ class IndividualSource(models.Model):
 
     class AssignmentMethod(models.TextChoices):
         MANUAL = "MANUAL", "Sélection manuelle"
+        CATALOG_SELECTION = (
+            "CATALOG_SELECTION",
+            "Sélection dans le stockage institutionnel",
+        )
         SUGGESTION_CONFIRMED = (
             "SUGGESTION_CONFIRMED",
             "Suggestion confirmée manuellement",
@@ -154,8 +183,11 @@ class IndividualSource(models.Model):
         if self.source_file_id:
             if self.source_file.study_id != self.study_id:
                 errors["source_file"] = "La source doit appartenir à cette étude."
-            elif self.source_file.status != SourceFile.Status.VALIDATED:
-                errors["source_file"] = "La source doit être validée techniquement."
+            elif self.source_file.status not in {
+                SourceFile.Status.REFERENCED,
+                SourceFile.Status.VALIDATED,
+            }:
+                errors["source_file"] = "La source doit être vérifiée techniquement."
         if errors:
             raise ValidationError(errors)
 

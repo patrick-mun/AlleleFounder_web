@@ -82,14 +82,17 @@ Les écarts à ne pas masquer sont :
 - révision optimiste explicite sur `Study` et historique ciblé
   `StudyRevisionEvent` ; toute écriture verrouille l’étude et refuse une
   révision obsolète sans écrasement.
-- application `evidence` séparant stockage, inspection technique, scan,
+- application `evidence` séparant stockage géré, références,
   services transactionnels, sélecteurs tenantés et vues ; PostgreSQL ne conserve
-  que les métadonnées et une clé de stockage opaque générée par le serveur.
-- pour le développement local du lot 4 seulement : volume Docker persistant,
-  fichiers synthétiques UTF-8 `.txt`, `.tsv` ou `.csv`, limite de 10 Mio et scan
-  antimalware simulé portant l’état explicite `SIMULATED_CLEAN`.
-- rattachement source–individu toujours confirmé par un humain ; la suggestion
-  exacte issue de `SAMPLE_ID` ne crée jamais une association active seule.
+  que les métadonnées, l'empreinte et une clé relative opaque résolue côté serveur.
+- sélection native depuis le poste utilisateur puis copie segmentée vers un
+  backend géré et partitionné par organisation ; le chemin absolu du poste
+  client n'est jamais transmis ni conservé.
+- rattachement source–individu effectué lors de la création ou modification de
+  l'individu ; la source est explicitement sélectionnée et son empreinte est
+  calculée avant l'enregistrement atomique.
+- remplacement d'une source par désactivation du lien précédent ; l'ancienne
+  version reste traçable selon la politique de rétention.
 - preuve de génotype cible explicitement liée à une source active, versionnée et
   limitée aux allèles REF/ALT déclarés ; aucune donnée clinique ou familiale ne
   participe à sa détermination.
@@ -129,7 +132,7 @@ par la migration initiale `accounts.0001_initial` avant toute migration métier.
 | Échéance | Décision bloquante |
 |---|---|
 | Lot 2 | stratégie d’intégration future au SSO CHU ; la bibliothèque MFA/invitation est désormais décidée |
-| Lot 4 | le backend local, la taille et les formats synthétiques sont décidés ; le backend institutionnel, son chiffrement et la rétention restent bloquants avant préproduction |
+| Lot 4 | le backend local, les formats synthétiques et l'absence de plafond applicatif arbitraire sont décidés ; les quotas d'infrastructure, le backend institutionnel, son chiffrement et la rétention restent bloquants avant préproduction |
 | Lot 5 | entrée publique supportée pour valider toutes les entrées V2 compilées |
 | Lot 6 | broker, sémantique de livraison, verrouillage et contrat de reprise |
 | Lot 7 | digest de l’image scientifique, manifeste de build et limites de ressources |
@@ -139,7 +142,7 @@ par la migration initiale `accounts.0001_initial` avant toute migration métier.
 ## 6. Ouvert mais non bloquant aujourd’hui
 
 - nom public et identité visuelle définitive ;
-- import familial en masse au-delà du dépôt multiple confirmé ;
+- import familial en masse et téléversement reprenable des très grands ACPA ;
 - SSO institutionnel exact ;
 - plateforme de conteneurs ou machines virtuelles du CHU ;
 - quotas commerciaux, facturation et inscription publique ;

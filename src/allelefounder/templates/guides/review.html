@@ -1,0 +1,36 @@
+{% extends "base_app.html" %}
+{% block title %}Vérification avant gel — Aide AlleleFounder{% endblock %}
+{% block content %}
+<!-- ── PRÉSENTATION DU GUIDE ── -->
+<header class="page-heading">
+  <div>
+    <p class="eyebrow">Étape 6</p>
+    <h1>Vérifier les entrées avant le gel</h1>
+    <p>Cette étape compile les objets du brouillon sans lancer d’analyse scientifique.</p>
+  </div>
+  {% if return_url %}
+  <a class="button button-secondary" href="{{ return_url }}">Revenir à l’étape</a>
+  {% else %}
+  <a class="button button-secondary" href="{% url 'studies:list' %}">Revenir aux études</a>
+  {% endif %}
+</header>
+
+<!-- ── DIAGNOSTICS ET FICHIERS ── -->
+<article class="guide-content settings-card list-section">
+  <h2>Blocages</h2>
+  <p>Chaque blocage indique l’étape à corriger. Une source ou une preuve manquante n’est jamais interprétée comme un résultat négatif.</p>
+  <h2>Fichiers présentés</h2>
+  <dl>
+    <dt><code>samples.tsv</code></dt>
+    <dd>Registre déterministe des familles, individus, filiations et sources.</dd>
+    <dt><code>variant.yaml</code></dt>
+    <dd>Cible moléculaire et confirmations explicites.</dd>
+    <dt><code>genotypes.tsv</code></dt>
+    <dd>Preuves du génotype cible, sans déduction clinique ou familiale.</dd>
+    <dt><code>pipeline.yaml</code></dt>
+    <dd>Configuration minimale et sûre ; les outils scientifiques ne sont pas exécutés ici.</dd>
+  </dl>
+  <h2>Empreinte de revue</h2>
+  <p>Les fichiers sont triés et encodés en UTF-8 avec des fins de ligne stables. Une même révision produit donc exactement la même empreinte.</p>
+</article>
+{% endblock %}

@@ -16,9 +16,9 @@ obligatoire. Le demandeur choisit une passkey ou un mot de passe complété par
 une application de codes. Les organisations restent isolées avec quatre rôles.
 
 Le lot 3 introduit les brouillons d’étude, la cible autosomale, les familles et
-les individus. Le lot 4 ajoute le dépôt de sources synthétiques en quarantaine,
-leur rattachement humain explicite aux individus et les preuves versionnées du
-génotype cible. Les Administrateurs et Analystes modifient ces objets ; les
+les individus. Le lot 4 permet de sélectionner les sources synthétiques depuis
+le poste utilisateur, les copie vers un stockage géré, les rattache explicitement
+aux individus et conserve les preuves versionnées du génotype cible. Les Administrateurs et Analystes modifient ces objets ; les
 Relecteurs et Lecteurs les consultent. Les révisions concurrentes sont refusées
 sans écrasement silencieux. Aucun calcul scientifique n’est exécuté par Django.
 
@@ -113,10 +113,13 @@ sur les données locales de démonstration ; le réglage de base les bloque. Cet
 fonction est désactivée par défaut hors du réglage local et n’est jamais activée
 par les réglages de production.
 
-Le compose local active aussi le stockage du lot 4 dans un volume Docker nommé.
-Seuls des fichiers synthétiques UTF-8 `.txt`, `.tsv` ou `.csv` de 10 Mio au plus
-sont acceptés. Le contrôle antimalware local est une simulation explicitement
-affichée et tracée comme telle ; il ne constitue pas un contrôle de production.
+Le compose local crée un volume `evidence_data` réservé aux sources. Depuis la
+fiche de l’individu, l’utilisateur choisit un fichier `.txt`, `.tsv` ou `.csv`
+n’importe où sur son ordinateur. Le navigateur le transmet par flux et Django
+le stocke sous une clé opaque, calcule son empreinte SHA-256 et ne conserve que
+ses métadonnées dans PostgreSQL. Il n’existe pas de limite applicative arbitraire
+de 10 Mio ; les quotas et limites de l’infrastructure de production restent à
+fixer avec la DSI. La validation ACPA autoritative reste prévue au lot 5.
 
 ### Demander et activer un compte utilisateur
 

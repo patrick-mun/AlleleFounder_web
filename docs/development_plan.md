@@ -211,39 +211,46 @@ source ni preuve de génotype.
 
 ### Livrables
 
-- interface de stockage, quarantaine, `SourceFile`, `IndividualSource` et
+- stockage géré interchangeable, `SourceFile`, `IndividualSource` et
   `TargetGenotypeEvidence`.
-- dépôt multiple avec confirmation explicite des affectations.
+- sélection d'une source externe pendant la création ou modification de l'individu.
 - parcours étapes 4 et 5, sans validation scientifique réelle.
 
 ### Pages et parcours visibles
 
-- assistant étape 4 « Sources » : dépôt simple ou multiple, quarantaine,
-  contrôle de format et association explicite fichier-individu ;
-- confirmation manuelle des associations proposées, sans validation silencieuse ;
+- assistant étape 4 « Sources » : inventaire des références et associations
+  explicites fichier-individu ;
+- sélection native d'un fichier sur le poste, copie segmentée vers le stockage
+  géré et rattachement explicite, sans déduction par le nom du fichier ;
 - assistant étape 5 « Génotypes » : saisie/import de la preuve cible, origine,
   statut et diagnostic par individu ;
-- vues Sources et Génotypes de l'étude avec états dépôt en cours, rejeté,
-  indisponible, à confirmer et validé techniquement.
+- vues Sources et Génotypes de l'étude avec empreinte, rattachement actif,
+  historique et correction depuis la fiche de l'individu.
 
 ### Tests
 
-- taille/extension/type/empreinte, fichier vide, contenu malformé synthétique.
-- chemins absolus, traversée, séparateurs interdits et liens symboliques.
+- extension, empreinte, fichier vide ou modifié pendant sa lecture.
+- clés opaques, traversée, séparateurs interdits et liens symboliques.
 - une source affectée à deux individus et remplacement concurrent refusés.
 - origine clinique/groupe rejetée comme preuve de génotype.
-- stockage et analyse antivirus simulés ; pannes et reprises contrôlées.
+- stockage indisponible, référence absente et lecture concurrente simulés.
 - aucune charge sensible dans logs, audit ou file.
 
 ### Critère de sortie
 
 Chaque individu possède au plus une source active et une preuve explicite
-traçable ; les blobs sont hors PostgreSQL et non accessibles par chemin direct.
+traçable ; les blobs restent dans le stockage géré, hors PostgreSQL, et ne sont
+jamais accessibles par un chemin physique fourni par le navigateur.
 
 L'association des sources reprend la figure 9 et rend toujours visibles la
 famille, l'individu concerné, l'empreinte calculée et l'action de confirmation.
 
 ## Lot 5 — compilation et validation des entrées V2
+
+**Terminé et vérifié le 8 décembre 2026 :** les étapes 6 et 7 fournissent la
+compilation déterministe, les diagnostics, le stockage privé du candidat, le
+manifest, la validation locale simulée et l’approbation immuable. La validation
+autoritative par le moteur reste explicitement réservée au lot 7.
 
 ### Livrables
 
@@ -276,8 +283,9 @@ réel, mais l'exécution asynchrone arrive au lot 6.
 
 ### Critère de sortie
 
-Un snapshot synthétique approuvé est immuable et validé par les contrats publics
-épinglés ; aucune commande scientifique n'est lancée.
+Un snapshot synthétique approuvé est immuable, ses fichiers et sources sont
+épinglés par empreinte et sa validation locale est explicitement marquée comme
+simulée ; aucune commande scientifique n'est lancée.
 
 La revue reprend la figure 10 : elle distingue clairement les objets métier,
 les fichiers générés, les limites et les blocages avant gel.
@@ -420,8 +428,6 @@ aux données synthétiques, même si les lots fonctionnels sont terminés.
 
 ## Prochaine action recommandée
 
-Le lot 1 étant clos, préparer le lot 2 en validant la bibliothèque MFA et le
-parcours d'invitation. La première livraison visible doit couvrir l'accueil
-public, l'activation du compte, le MFA, la sélection d'organisation et le cadre
-applicatif avec tableau de bord vide. Le choix du stockage peut rester ouvert
-jusqu'avant le lot 4 et celui de la file jusqu'au lot 6.
+Le lot 5 étant clos, préparer le lot 6 en choisissant la file de tâches et le
+protocole idempotent du worker applicatif simulé avant d'activer l'action de
+lancement depuis un instantané approuvé.

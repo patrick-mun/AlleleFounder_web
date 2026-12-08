@@ -1,4 +1,4 @@
-"""Port de scan antimalware, simulé explicitement dans le développement."""
+"""Port de scan antimalware, simulé explicitement en développement."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ class EvidenceScanner(Protocol):
 
 
 class SimulatedEvidenceScanner:
-    """Adaptateur local qui n'affirme jamais avoir réalisé un scan réel."""
+    """Adaptateur local réservé aux données synthétiques de développement."""
 
     def scan(self, receipt: StorageReceipt) -> ScanResult:
         del receipt
@@ -28,7 +28,7 @@ class SimulatedEvidenceScanner:
 
 
 class UnavailableEvidenceScanner:
-    """Adaptateur de panne utilisé pour vérifier les états de reprise."""
+    """Refuse l'acceptation lorsque le contrôle technique n'est pas configuré."""
 
     def scan(self, receipt: StorageReceipt) -> ScanResult:
         del receipt

@@ -58,7 +58,7 @@ def families_help(request: HttpRequest) -> HttpResponse:
 
 @app_access_required()
 def sources_help(request: HttpRequest) -> HttpResponse:
-    """Explique le dépôt technique et le rattachement manuel des sources."""
+    """Explique la sélection locale et le rattachement des sources gérées."""
     return render(request, "guides/sources.html", _app_context(request))
 
 
@@ -66,6 +66,18 @@ def sources_help(request: HttpRequest) -> HttpResponse:
 def genotypes_help(request: HttpRequest) -> HttpResponse:
     """Explique les preuves explicites et versionnées du génotype cible."""
     return render(request, "guides/genotypes.html", _app_context(request))
+
+
+@app_access_required()
+def review_help(request: HttpRequest) -> HttpResponse:
+    """Explique les diagnostics et aperçus compilés avant le gel."""
+    return render(request, "guides/review.html", _app_context(request))
+
+
+@app_access_required()
+def freeze_help(request: HttpRequest) -> HttpResponse:
+    """Explique le candidat, le manifest et l'approbation immuable."""
+    return render(request, "guides/freeze.html", _app_context(request))
 
 
 def _app_context(request: HttpRequest) -> dict[str, object]:

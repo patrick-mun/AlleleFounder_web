@@ -106,6 +106,16 @@ class StudyRevisionEvent(models.Model):
 class TargetVariant(models.Model):
     """Définition moléculaire autosomale mono-variant d'une étude."""
 
+    class ValidationStatus(models.TextChoices):
+        PENDING = "PENDING", "À confirmer"
+        CONFIRMED = "CONFIRMED", "Confirmée"
+
+    class ValidationMethod(models.TextChoices):
+        SANGER = "SANGER", "Séquençage Sanger"
+        TAQMAN = "TAQMAN", "Génotypage TaqMan"
+        TARGETED_ASSAY = "TARGETED_ASSAY", "Autre analyse ciblée"
+        OTHER = "OTHER", "Autre méthode documentée"
+
     study = models.OneToOneField(
         Study, on_delete=models.CASCADE, related_name="target_variant"
     )
@@ -126,17 +136,36 @@ class TargetVariant(models.Model):
     rsid = models.CharField(
         "rsID", max_length=40, validators=[rsid_validator], blank=True
     )
+    validation_status = models.CharField(
+        "validation interne de la cible",
+        max_length=16,
+        choices=ValidationStatus.choices,
+        default=ValidationStatus.PENDING,
+    )
+    validation_method = models.CharField(
+        "méthode de validation",
+        max_length=24,
+        choices=ValidationMethod.choices,
+        blank=True,
+    )
+    validation_method_details = models.CharField(
+        "précision sur la méthode", max_length=180, blank=True
+    )
+    validated_at = models.DateTimeField("cible validée le", blank=True, null=True)
+    validation_reference = models.CharField(
+        "référence interne de validation", max_length=180, blank=True
+    )
     reference_source = models.CharField(
-        "source de confirmation de la référence", max_length=180, blank=True
+        "source externe de référence (facultative)", max_length=180, blank=True
     )
     reference_confirmed_at = models.DateTimeField(
-        "référence confirmée le", blank=True, null=True
+        "source de référence consultée le", blank=True, null=True
     )
     annotation_source = models.CharField(
-        "source de confirmation de l’annotation", max_length=180, blank=True
+        "source externe d’annotation (facultative)", max_length=180, blank=True
     )
     annotation_confirmed_at = models.DateTimeField(
-        "annotation confirmée le", blank=True, null=True
+        "source d’annotation consultée le", blank=True, null=True
     )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -153,6 +182,18 @@ class TargetVariant(models.Model):
             ),
         ]
 
+    @property
+    def is_validation_complete(self) -> bool:
+        """Indique si la cible porte une validation interne exploitable."""
+        if self.validation_status != self.ValidationStatus.CONFIRMED:
+            return False
+        if not self.validation_method or not self.validated_at:
+            return False
+        return not (
+            self.validation_method == self.ValidationMethod.OTHER
+            and not self.validation_method_details
+        )
+
     def clean(self) -> None:
         errors: dict[str, str] = {}
         if self.study_id and self.assembly != self.study.assembly:
@@ -165,14 +206,28 @@ class TargetVariant(models.Model):
             errors["hgvs_c"] = "La notation doit commencer par « c. »."
         if self.hgvs_p and not self.hgvs_p.startswith("p."):
             errors["hgvs_p"] = "La notation doit commencer par « p. »."
+        if self.validation_status == self.ValidationStatus.CONFIRMED:
+            if not self.validation_method:
+                errors["validation_method"] = (
+                    "Indiquez la méthode utilisée pour confirmer la cible."
+                )
+            if not self.validated_at:
+                errors["validated_at"] = "Indiquez la date de la validation interne."
+            if (
+                self.validation_method == self.ValidationMethod.OTHER
+                and not self.validation_method_details
+            ):
+                errors["validation_method_details"] = (
+                    "Précisez la méthode de validation utilisée."
+                )
         if bool(self.reference_source) != bool(self.reference_confirmed_at):
             errors["reference_source"] = (
-                "La source et la date de confirmation doivent être "
+                "La source externe et sa date de consultation doivent être "
                 "renseignées ensemble."
             )
         if bool(self.annotation_source) != bool(self.annotation_confirmed_at):
             errors["annotation_source"] = (
-                "La source et la date de confirmation doivent être "
+                "La source externe et sa date de consultation doivent être "
                 "renseignées ensemble."
             )
         if errors:

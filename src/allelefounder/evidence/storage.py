@@ -1,4 +1,4 @@
-"""Port de stockage opaque pour les sources génétiques synthétiques."""
+"""Port de stockage opaque pour les sources génétiques sélectionnées."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from django.conf import settings
 
 
 class ChunkedUpload(Protocol):
-    """Flux segmenté accepté par l'adaptateur de stockage."""
+    """Flux segmenté fourni par le gestionnaire de téléversement Django."""
 
     def chunks(self, chunk_size: int | None = None): ...
 
@@ -35,7 +35,7 @@ class StorageReceipt:
 
 
 class EvidenceStorage(Protocol):
-    """Interface indépendante du backend physique."""
+    """Interface remplaçable par un disque, un NAS ou un stockage objet."""
 
     def store(
         self,
@@ -52,9 +52,8 @@ class EvidenceStorage(Protocol):
 class FileSystemEvidenceStorage:
     """Adaptateur local utilisant exclusivement des clés générées."""
 
-    def __init__(self, root: Path, max_bytes: int) -> None:
+    def __init__(self, root: Path) -> None:
         self.root = root
-        self.max_bytes = max_bytes
 
     def store(
         self,
@@ -64,7 +63,7 @@ class FileSystemEvidenceStorage:
         study_id: UUID,
         source_id: UUID,
     ) -> StorageReceipt:
-        key = f"quarantine/{organization_id}/{study_id}/{source_id}.blob"
+        key = f"managed/{organization_id}/{study_id}/{source_id}.blob"
         target = self._resolve_key(key)
         target.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
         self._assert_inside_root(target.parent.resolve())
@@ -80,8 +79,6 @@ class FileSystemEvidenceStorage:
             with os.fdopen(descriptor, "wb") as destination:
                 for chunk in upload.chunks():
                     size_bytes += len(chunk)
-                    if size_bytes > self.max_bytes:
-                        raise EvidenceStorageError("La limite de taille est dépassée.")
                     digest.update(chunk)
                     destination.write(chunk)
                 destination.flush()
@@ -131,6 +128,4 @@ def get_evidence_storage() -> EvidenceStorage:
     root = settings.EVIDENCE_STORAGE_ROOT
     if root is None:
         raise EvidenceStorageError("Le stockage des preuves n’est pas configuré.")
-    return FileSystemEvidenceStorage(
-        root=Path(root), max_bytes=settings.EVIDENCE_MAX_UPLOAD_BYTES
-    )
+    return FileSystemEvidenceStorage(root=Path(root))

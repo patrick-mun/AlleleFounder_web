@@ -19,6 +19,11 @@ urlpatterns = [
         name="family-create",
     ),
     path(
+        "<uuid:public_id>/families/<uuid:family_id>/delete/",
+        views.family_delete,
+        name="family-delete",
+    ),
+    path(
         "<uuid:public_id>/families/<uuid:family_id>/individuals/add/",
         views.individual_create,
         name="individual-create",

@@ -9,8 +9,18 @@ from django.shortcuts import redirect, render
 
 from allelefounder.accounts.access import app_access_required
 from allelefounder.accounts.models import Membership
+from allelefounder.evidence.inspection import EvidenceInspectionError
+from allelefounder.evidence.models import SourceFile
+from allelefounder.evidence.selectors import active_source_for_individual
+from allelefounder.evidence.services import save_individual_with_upload
 
-from .forms import FamilyForm, IndividualForm, StudyContextForm, TargetVariantForm
+from .forms import (
+    FamilyDeleteForm,
+    FamilyForm,
+    IndividualForm,
+    StudyContextForm,
+    TargetVariantForm,
+)
 from .models import Family, Individual, Study, TargetVariant
 from .selectors import (
     family_for_study,
@@ -21,10 +31,9 @@ from .selectors import (
 from .services import (
     StudyRevisionConflict,
     create_family,
-    create_individual,
     create_study,
+    delete_empty_family,
     save_target_variant,
-    update_individual,
     update_study_context,
 )
 
@@ -118,7 +127,7 @@ def study_context(request: HttpRequest, public_id: str) -> HttpResponse:
                 _add_validation_error(form, error)
             else:
                 messages.success(request, "Le contexte de l’étude a été enregistré.")
-                return redirect("studies:context", public_id=updated.public_id)
+                return redirect("studies:target", public_id=updated.public_id)
     return render(
         request,
         "studies/study_context.html",
@@ -213,6 +222,49 @@ def family_create(request: HttpRequest, public_id: str) -> HttpResponse:
 
 
 @app_access_required(roles=WRITE_ROLES)
+def family_delete(request: HttpRequest, public_id: str, family_id: str) -> HttpResponse:
+    """Confirme puis supprime une famille vide du brouillon."""
+    study = _study_or_404(request, public_id)
+    family = family_for_study(study, family_id)
+    if family is None:
+        raise Http404
+    form = FamilyDeleteForm(
+        request.POST or None,
+        initial={"revision": study.revision},
+    )
+    status_code = 200
+    if request.method == "POST" and form.is_valid():
+        try:
+            delete_empty_family(
+                organization=request.organization,  # type: ignore[attr-defined]
+                study=study,
+                family=family,
+                actor=request.user,
+                expected_revision=form.cleaned_data["revision"],
+            )
+        except StudyRevisionConflict:
+            form.add_error(None, CONFLICT_MESSAGE)
+            status_code = 409
+        except ValidationError as error:
+            _add_validation_error(form, error)
+            status_code = 409
+        else:
+            messages.success(request, "La famille vide a été supprimée.")
+            return redirect("studies:families", public_id=study.public_id)
+    return render(
+        request,
+        "studies/family_confirm_delete.html",
+        {
+            **_study_context(request, study),
+            "family": family,
+            "delete_form": form,
+            "has_individuals": family.individuals.exists(),
+        },
+        status=status_code,
+    )
+
+
+@app_access_required(roles=WRITE_ROLES)
 def individual_create(
     request: HttpRequest, public_id: str, family_id: str
 ) -> HttpResponse:
@@ -224,11 +276,18 @@ def individual_create(
     instance = Individual(study=study, family=family)
     form = IndividualForm(
         request.POST or None,
+        request.FILES or None,
         instance=instance,
         family=family,
         initial={"revision": study.revision},
     )
-    return _individual_form_response(request, study, family, form)
+    return _individual_form_response(
+        request,
+        study,
+        family,
+        form,
+        individual=None,
+    )
 
 
 @app_access_required(roles=WRITE_ROLES)
@@ -243,13 +302,22 @@ def individual_edit(
     individual = individual_for_family(family, individual_id)
     if individual is None:
         raise Http404
+    active_link = active_source_for_individual(individual)
     form = IndividualForm(
         request.POST or None,
+        request.FILES or None,
         instance=individual,
         family=family,
+        has_active_source=active_link is not None,
         initial={"revision": study.revision},
     )
-    return _individual_form_response(request, study, family, form)
+    return _individual_form_response(
+        request,
+        study,
+        family,
+        form,
+        individual=individual,
+    )
 
 
 def _individual_form_response(
@@ -257,31 +325,29 @@ def _individual_form_response(
     study: Study,
     family: Family,
     form: IndividualForm,
+    *,
+    individual: Individual | None,
 ) -> HttpResponse:
     status_code = 200
     if request.method == "POST" and form.is_valid():
         try:
-            if form.instance.pk:
-                update_individual(
-                    organization=request.organization,  # type: ignore[attr-defined]
-                    study=study,
-                    family=family,
-                    individual=form.instance,
-                    actor=request.user,
-                    expected_revision=form.cleaned_data["revision"],
-                    values=_cleaned_values(form),
-                )
-                message = "L’individu a été mis à jour."
-            else:
-                create_individual(
-                    organization=request.organization,  # type: ignore[attr-defined]
-                    study=study,
-                    family=family,
-                    actor=request.user,
-                    expected_revision=form.cleaned_data["revision"],
-                    values=_cleaned_values(form),
-                )
-                message = "L’individu a été ajouté."
+            save_individual_with_upload(
+                organization=request.organization,  # type: ignore[attr-defined]
+                study=study,
+                family=family,
+                individual=individual,
+                actor=request.user,
+                expected_revision=form.cleaned_data["revision"],
+                values=_cleaned_values(form, exclude={"source_file"}),
+                source_upload=form.cleaned_data.get("source_file"),
+            )
+            message = (
+                "L’individu et sa source ACPA ont été mis à jour."
+                if individual is not None
+                else "L’individu et sa source ACPA ont été ajoutés."
+            )
+        except EvidenceInspectionError as error:
+            form.add_error("source_file", error.message)
         except StudyRevisionConflict:
             form.add_error(None, CONFLICT_MESSAGE)
             status_code = 409
@@ -293,7 +359,14 @@ def _individual_form_response(
     return render(
         request,
         "studies/individual_form.html",
-        {**_study_context(request, study), "family": family, "form": form},
+        {
+            **_study_context(request, study),
+            "family": family,
+            "form": form,
+            "active_source": active_source_for_individual(individual)
+            if individual is not None
+            else None,
+        },
         status=status_code,
     )
 
@@ -328,7 +401,9 @@ def _study_context(request: HttpRequest, study: Study) -> dict[str, Any]:
             "has_target": TargetVariant.objects.filter(study=study).exists(),
             "family_count": study.families.count(),
             "individual_count": study.individuals.count(),
-            "source_count": study.source_files.filter(status="VALIDATED").count(),
+            "source_count": study.source_files.filter(
+                status__in=(SourceFile.Status.REFERENCED, SourceFile.Status.VALIDATED)
+            ).count(),
             "assigned_source_count": study.individual_sources.filter(
                 is_active=True
             ).count(),
@@ -345,8 +420,11 @@ def _can_write(request: HttpRequest) -> bool:
     ) and request.membership.role in WRITE_ROLES  # type: ignore[attr-defined]
 
 
-def _cleaned_values(form: Any) -> dict[str, Any]:
-    return {key: value for key, value in form.cleaned_data.items() if key != "revision"}
+def _cleaned_values(form: Any, *, exclude: set[str] | None = None) -> dict[str, Any]:
+    excluded = {"revision", *(exclude or set())}
+    return {
+        key: value for key, value in form.cleaned_data.items() if key not in excluded
+    }
 
 
 def _add_validation_error(form: Any, error: ValidationError) -> None:

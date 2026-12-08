@@ -1,12 +1,16 @@
-"""Tests des rôles et de l'isolation HTTP des sources."""
+"""Tests HTTP de la sélection d'une source depuis le poste utilisateur."""
+
+import tempfile
 
 from allauth.account.models import EmailAddress
 from allauth.mfa.models import Authenticator
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from allelefounder.accounts.models import Membership, Organization, User
-from allelefounder.studies.models import Study
+from allelefounder.evidence.models import IndividualSource
+from allelefounder.studies.models import Family, Study
 
 
 class EvidenceViewTests(TestCase):
@@ -45,6 +49,7 @@ class EvidenceViewTests(TestCase):
             name="Étude synthétique",
             assembly=Study.Assembly.GRCH38,
         )
+        self.family = Family.objects.create(study=self.study, family_code="FAM-01")
         self.hidden = Study.objects.create(
             organization=self.other_organization,
             created_by=self.analyst,
@@ -53,37 +58,95 @@ class EvidenceViewTests(TestCase):
             assembly=Study.Assembly.GRCH38,
         )
 
-    def test_sources_and_genotypes_hide_another_organization(self) -> None:
+    def test_evidence_pages_hide_another_organization(self) -> None:
         self._activate(self.analyst, self.organization)
 
-        source_response = self.client.get(
-            reverse("evidence:sources", args=(self.hidden.public_id,))
+        hidden_family = Family.objects.create(
+            study=self.hidden, family_code="HIDDEN-FAM"
         )
-        genotype_response = self.client.get(
-            reverse("evidence:genotypes", args=(self.hidden.public_id,))
+        hidden_individual = hidden_family.individuals.create(
+            study=self.hidden,
+            individual_code="HIDDEN-IND",
+            sample_id="HIDDEN-SAMPLE",
+            group_label="HIDDEN-GROUP",
+        )
+        hidden_urls = (
+            reverse("evidence:sources", args=(self.hidden.public_id,)),
+            reverse("evidence:genotypes", args=(self.hidden.public_id,)),
+            reverse(
+                "evidence:genotype-edit",
+                args=(self.hidden.public_id, hidden_individual.public_id),
+            ),
+            reverse(
+                "studies:individual-edit",
+                args=(
+                    self.hidden.public_id,
+                    hidden_family.public_id,
+                    hidden_individual.public_id,
+                ),
+            ),
         )
 
-        self.assertEqual(source_response.status_code, 404)
-        self.assertEqual(genotype_response.status_code, 404)
+        for url in hidden_urls:
+            with self.subTest(url=url):
+                self.assertEqual(self.client.get(url).status_code, 404)
 
-    @override_settings(EVIDENCE_UPLOAD_ENABLED=True)
-    def test_reader_can_view_but_cannot_upload(self) -> None:
+    def test_reader_can_view_source_inventory(self) -> None:
         self._activate(self.reader, self.organization)
 
-        page = self.client.get(
+        response = self.client.get(
             reverse("evidence:sources", args=(self.study.public_id,))
         )
-        genotype_page = self.client.get(
-            reverse("evidence:genotypes", args=(self.study.public_id,))
-        )
-        upload = self.client.post(
-            reverse("evidence:upload", args=(self.study.public_id,)),
-            {"revision": self.study.revision},
-        )
 
-        self.assertContains(page, "Sources des individus")
-        self.assertContains(page, reverse("guides-app:sources"))
-        self.assertContains(genotype_page, reverse("guides-app:genotypes"))
-        self.assertRedirects(
-            upload, reverse("permission-denied"), target_status_code=403
+        self.assertContains(response, "Sources des individus")
+        self.assertContains(response, reverse("guides-app:sources"))
+        self.assertContains(response, "Sélection depuis l’ordinateur")
+        self.assertContains(
+            response, reverse("evidence:genotypes", args=(self.study.public_id,))
         )
+        self.assertContains(response, "Continuer vers les génotypes")
+
+    def test_analyst_selects_source_while_creating_individual(self) -> None:
+        self._activate(self.analyst, self.organization)
+        url = reverse(
+            "studies:individual-create",
+            args=(self.study.public_id, self.family.public_id),
+        )
+        upload = SimpleUploadedFile(
+            "large-acpa.tsv",
+            b"sample\tmarker\nSYNTH-01\trs1\n",
+            content_type="text/tab-separated-values",
+        )
+        with (
+            tempfile.TemporaryDirectory() as root,
+            override_settings(
+                EVIDENCE_STORAGE_ROOT=root,
+                EVIDENCE_SCANNER_MODE="simulated-clean",
+            ),
+        ):
+            page = self.client.get(url)
+            response = self.client.post(
+                url,
+                {
+                    "revision": self.study.revision,
+                    "individual_code": "IND-01",
+                    "sample_id": "SAMPLE-01",
+                    "father": "",
+                    "mother": "",
+                    "sex": "UNKNOWN",
+                    "clinical_status": "NOT_REPORTED",
+                    "group_label": "GROUP-A",
+                    "array_batch": "",
+                    "notes_code": "",
+                    "include_genomewide": "on",
+                    "include_target_chromosome": "on",
+                    "source_file": upload,
+                },
+            )
+
+        self.assertContains(page, 'type="file"')
+        self.assertRedirects(
+            response, reverse("studies:families", args=(self.study.public_id,))
+        )
+        link = IndividualSource.objects.select_related("individual").get(is_active=True)
+        self.assertEqual(link.individual.sample_id, "SAMPLE-01")

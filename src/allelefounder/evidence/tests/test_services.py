@@ -1,25 +1,29 @@
-"""Tests des invariants métier de rattachement et de preuve."""
+"""Tests des dépôts gérés, rattachements et preuves explicites."""
 
 import tempfile
+from pathlib import Path
 
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 
 from allelefounder.accounts.models import Organization, User
-from allelefounder.evidence.models import IndividualSource, SourceFile
+from allelefounder.evidence.models import (
+    IndividualSource,
+    SourceFile,
+    TargetGenotypeEvidence,
+)
 from allelefounder.evidence.services import (
-    assign_source,
     save_genotype_evidence,
-    upload_source_files,
+    save_individual_with_upload,
 )
 from allelefounder.studies.models import Family, Individual, Study, TargetVariant
+from allelefounder.studies.services import StudyRevisionConflict
 
 
 class EvidenceServiceTests(TestCase):
     def setUp(self) -> None:
         self.organization = Organization.objects.create(name="Laboratoire Alpha")
-        self.other_organization = Organization.objects.create(name="Laboratoire Beta")
         self.user = User.objects.create_user(
             "analyst@example.test", "long-test-password-2026"
         )
@@ -31,13 +35,6 @@ class EvidenceServiceTests(TestCase):
             assembly=Study.Assembly.GRCH38,
         )
         self.family = Family.objects.create(study=self.study, family_code="FAM-01")
-        self.individual = Individual.objects.create(
-            study=self.study,
-            family=self.family,
-            individual_code="IND-01",
-            sample_id="SAMPLE-01",
-            clinical_status=Individual.ClinicalStatus.AFFECTED,
-        )
         TargetVariant.objects.create(
             study=self.study,
             assembly=self.study.assembly,
@@ -51,190 +48,350 @@ class EvidenceServiceTests(TestCase):
             project_variant_id="VAR-01",
         )
 
-    def _upload(self, root: str) -> SourceFile:
+    def _upload(
+        self,
+        name: str = "source.tsv",
+        content: bytes = b"sample\tmarker\nSYNTH-01\trs1\n",
+    ) -> SimpleUploadedFile:
+        return SimpleUploadedFile(
+            name,
+            content,
+            content_type="text/tab-separated-values",
+        )
+
+    def _create_individual(self, root: str, *, code: str = "IND-01") -> Individual:
         with override_settings(
             EVIDENCE_STORAGE_ROOT=root,
-            EVIDENCE_MAX_UPLOAD_BYTES=1024,
-            EVIDENCE_ALLOWED_EXTENSIONS=frozenset({".tsv"}),
             EVIDENCE_SCANNER_MODE="simulated-clean",
         ):
-            outcomes = upload_source_files(
+            individual = save_individual_with_upload(
                 organization=self.organization,
                 study=self.study,
+                family=self.family,
+                individual=None,
                 actor=self.user,
                 expected_revision=self.study.revision,
-                uploads=[
-                    SimpleUploadedFile(
-                        "SAMPLE-01.tsv",
-                        b"SAMPLE_ID\tGENOTYPE\nSAMPLE-01\tA/G\n",
-                    )
-                ],
+                values={
+                    "individual_code": code,
+                    "sample_id": f"SAMPLE-{code}",
+                    "group_label": "GROUP-A",
+                },
+                source_upload=self._upload(f"{code}.tsv"),
             )
-        self.assertTrue(outcomes[0].accepted)
         self.study.refresh_from_db()
-        return SourceFile.objects.get(study=self.study)
+        return individual
 
-    def test_upload_suggests_but_does_not_assign_individual(self) -> None:
+    def test_creation_records_managed_source_and_fingerprint_together(self) -> None:
         with tempfile.TemporaryDirectory() as root:
-            source = self._upload(root)
+            individual = self._create_individual(root)
 
-        self.assertEqual(source.suggested_individual, self.individual)
-        self.assertFalse(IndividualSource.objects.exists())
-        self.assertEqual(source.scan_status, SourceFile.ScanStatus.SIMULATED_CLEAN)
+        link = IndividualSource.objects.select_related("source_file").get(
+            individual=individual, is_active=True
+        )
+        self.assertEqual(
+            link.assignment_method, IndividualSource.AssignmentMethod.MANUAL
+        )
+        self.assertEqual(link.source_file.status, SourceFile.Status.VALIDATED)
+        self.assertEqual(
+            link.source_file.storage_backend, SourceFile.StorageBackend.MANAGED_UPLOAD
+        )
+        self.assertEqual(link.source_file.registered_by, self.user)
+        self.assertEqual(len(link.source_file.sha256), 64)
+        self.assertNotIn("IND-01.tsv", link.source_file.storage_key)
 
-    def test_manual_assignment_then_versioned_target_evidence(self) -> None:
+    def test_same_file_cannot_be_attached_to_two_individuals(self) -> None:
         with tempfile.TemporaryDirectory() as root:
-            source = self._upload(root)
-            link = assign_source(
+            self._create_individual(root)
+            with (
+                override_settings(
+                    EVIDENCE_STORAGE_ROOT=root,
+                    EVIDENCE_SCANNER_MODE="simulated-clean",
+                ),
+                self.assertRaisesMessage(ValidationError, "déjà rattaché"),
+            ):
+                save_individual_with_upload(
+                    organization=self.organization,
+                    study=self.study,
+                    family=self.family,
+                    individual=None,
+                    actor=self.user,
+                    expected_revision=self.study.revision,
+                    values={
+                        "individual_code": "IND-02",
+                        "sample_id": "SAMPLE-02",
+                        "group_label": "GROUP-A",
+                    },
+                    source_upload=self._upload("second-name.tsv"),
+                )
+
+        self.assertFalse(Individual.objects.filter(individual_code="IND-02").exists())
+
+    def test_edit_without_new_file_keeps_current_source(self) -> None:
+        with tempfile.TemporaryDirectory() as root:
+            individual = self._create_individual(root)
+            source_id = individual.source_links.get(is_active=True).source_file_id
+            save_individual_with_upload(
                 organization=self.organization,
                 study=self.study,
-                source=source,
-                individual=self.individual,
+                family=self.family,
+                individual=individual,
                 actor=self.user,
                 expected_revision=self.study.revision,
+                values={
+                    "individual_code": individual.individual_code,
+                    "sample_id": individual.sample_id,
+                    "group_label": "GROUP-B",
+                },
+                source_upload=None,
             )
-        self.study.refresh_from_db()
 
-        first = save_genotype_evidence(
+        self.assertEqual(
+            individual.source_links.get(is_active=True).source_file_id, source_id
+        )
+
+    def test_storage_unavailable_rolls_back_individual_and_source(self) -> None:
+        with (
+            override_settings(
+                EVIDENCE_STORAGE_ROOT=None,
+                EVIDENCE_SCANNER_MODE="simulated-clean",
+            ),
+            self.assertRaisesMessage(ValidationError, "n’est pas configuré"),
+        ):
+            save_individual_with_upload(
+                organization=self.organization,
+                study=self.study,
+                family=self.family,
+                individual=None,
+                actor=self.user,
+                expected_revision=self.study.revision,
+                values={
+                    "individual_code": "IND-STORAGE",
+                    "sample_id": "SAMPLE-STORAGE",
+                    "group_label": "GROUP-A",
+                },
+                source_upload=self._upload(),
+            )
+
+        self.study.refresh_from_db()
+        self.assertEqual(self.study.revision, 1)
+        self.assertFalse(Individual.objects.filter(sample_id="SAMPLE-STORAGE").exists())
+        self.assertFalse(SourceFile.objects.exists())
+
+    def test_unavailable_scanner_rolls_back_and_removes_rejected_blob(self) -> None:
+        with tempfile.TemporaryDirectory() as root:
+            with (
+                override_settings(
+                    EVIDENCE_STORAGE_ROOT=root,
+                    EVIDENCE_SCANNER_MODE="unavailable",
+                ),
+                self.assertRaisesMessage(ValidationError, "contrôle technique"),
+            ):
+                save_individual_with_upload(
+                    organization=self.organization,
+                    study=self.study,
+                    family=self.family,
+                    individual=None,
+                    actor=self.user,
+                    expected_revision=self.study.revision,
+                    values={
+                        "individual_code": "IND-SCAN",
+                        "sample_id": "SAMPLE-SCAN",
+                        "group_label": "GROUP-A",
+                    },
+                    source_upload=self._upload(),
+                )
+
+            stored_files = [path for path in Path(root).rglob("*") if path.is_file()]
+
+        self.study.refresh_from_db()
+        self.assertEqual(self.study.revision, 1)
+        self.assertEqual(stored_files, [])
+        self.assertFalse(Individual.objects.filter(sample_id="SAMPLE-SCAN").exists())
+        self.assertFalse(SourceFile.objects.exists())
+
+    def test_replacing_source_deactivates_old_link_and_target_evidence(self) -> None:
+        with tempfile.TemporaryDirectory() as root:
+            individual = self._create_individual(root)
+            old_link = individual.source_links.get(is_active=True)
+            evidence = save_genotype_evidence(
+                organization=self.organization,
+                study=self.study,
+                individual=individual,
+                actor=self.user,
+                expected_revision=self.study.revision,
+                values={
+                    "genotype": "A/G",
+                    "genotype_source": "synthetic-panel",
+                    "measurement_method": "manual-review",
+                    "verification_status": "CONFIRMED",
+                },
+            )
+            self.study.refresh_from_db()
+
+            with override_settings(
+                EVIDENCE_STORAGE_ROOT=root,
+                EVIDENCE_SCANNER_MODE="simulated-clean",
+            ):
+                save_individual_with_upload(
+                    organization=self.organization,
+                    study=self.study,
+                    family=self.family,
+                    individual=individual,
+                    actor=self.user,
+                    expected_revision=self.study.revision,
+                    values={
+                        "individual_code": individual.individual_code,
+                        "sample_id": individual.sample_id,
+                        "group_label": individual.group_label,
+                    },
+                    source_upload=self._upload(
+                        "replacement.tsv",
+                        b"sample\tmarker\nSYNTH-01\trs2\n",
+                    ),
+                )
+
+        old_link.refresh_from_db()
+        evidence.refresh_from_db()
+        active_link = individual.source_links.get(is_active=True)
+        self.assertNotEqual(active_link.pk, old_link.pk)
+        self.assertFalse(old_link.is_active)
+        self.assertIsNotNone(old_link.deactivated_at)
+        self.assertFalse(evidence.is_active)
+        self.assertIsNotNone(evidence.deactivated_at)
+        self.assertFalse(
+            TargetGenotypeEvidence.objects.filter(
+                individual=individual, is_active=True
+            ).exists()
+        )
+
+    def test_stale_second_user_update_is_rejected_without_side_effect(self) -> None:
+        second_user = User.objects.create_user(
+            "second-analyst@example.test", "long-test-password-2026"
+        )
+        with tempfile.TemporaryDirectory() as root:
+            individual = self._create_individual(root)
+            shared_revision = self.study.revision
+            save_individual_with_upload(
+                organization=self.organization,
+                study=self.study,
+                family=self.family,
+                individual=individual,
+                actor=self.user,
+                expected_revision=shared_revision,
+                values={
+                    "individual_code": individual.individual_code,
+                    "sample_id": individual.sample_id,
+                    "group_label": "FIRST-UPDATE",
+                },
+                source_upload=None,
+            )
+
+            with self.assertRaises(StudyRevisionConflict):
+                save_individual_with_upload(
+                    organization=self.organization,
+                    study=self.study,
+                    family=self.family,
+                    individual=individual,
+                    actor=second_user,
+                    expected_revision=shared_revision,
+                    values={
+                        "individual_code": individual.individual_code,
+                        "sample_id": individual.sample_id,
+                        "group_label": "STALE-UPDATE",
+                    },
+                    source_upload=self._upload(
+                        "stale.tsv",
+                        b"sample\tmarker\nSYNTH-01\trs3\n",
+                    ),
+                )
+
+        individual.refresh_from_db()
+        self.assertEqual(individual.group_label, "FIRST-UPDATE")
+        self.assertEqual(individual.source_links.filter(is_active=True).count(), 1)
+        self.assertEqual(SourceFile.objects.count(), 1)
+
+    def test_services_reject_study_from_another_organization(self) -> None:
+        other_organization = Organization.objects.create(name="Laboratoire Beta")
+        other_study = Study.objects.create(
+            organization=other_organization,
+            created_by=self.user,
+            code="HIDDEN-01",
+            name="Étude isolée",
+            assembly=Study.Assembly.GRCH38,
+        )
+        other_family = Family.objects.create(
+            study=other_study, family_code="HIDDEN-FAM"
+        )
+
+        with (
+            tempfile.TemporaryDirectory() as root,
+            override_settings(
+                EVIDENCE_STORAGE_ROOT=root,
+                EVIDENCE_SCANNER_MODE="simulated-clean",
+            ),
+            self.assertRaisesMessage(ValidationError, "n’est pas accessible"),
+        ):
+            save_individual_with_upload(
+                organization=self.organization,
+                study=other_study,
+                family=other_family,
+                individual=None,
+                actor=self.user,
+                expected_revision=other_study.revision,
+                values={
+                    "individual_code": "HIDDEN-IND",
+                    "sample_id": "HIDDEN-SAMPLE",
+                    "group_label": "HIDDEN-GROUP",
+                },
+                source_upload=self._upload("hidden.tsv"),
+            )
+
+        self.assertFalse(other_study.individuals.exists())
+        self.assertFalse(other_study.source_files.exists())
+
+    def test_explicit_target_evidence_uses_the_active_source(self) -> None:
+        with tempfile.TemporaryDirectory() as root:
+            individual = self._create_individual(root)
+
+        evidence = save_genotype_evidence(
             organization=self.organization,
             study=self.study,
-            individual=self.individual,
+            individual=individual,
             actor=self.user,
             expected_revision=self.study.revision,
             values={
                 "genotype": "A/G",
                 "genotype_source": "synthetic-panel",
                 "measurement_method": "manual-review",
-                "verification_status": "DECLARED",
-            },
-        )
-        self.study.refresh_from_db()
-        second = save_genotype_evidence(
-            organization=self.organization,
-            study=self.study,
-            individual=self.individual,
-            actor=self.user,
-            expected_revision=self.study.revision,
-            values={
-                "genotype": "G/G",
-                "genotype_source": "synthetic-panel",
-                "measurement_method": "manual-review",
                 "verification_status": "CONFIRMED",
             },
         )
 
-        first.refresh_from_db()
-        self.assertEqual(link.assignment_method, "SUGGESTION_CONFIRMED")
-        self.assertFalse(first.is_active)
-        self.assertEqual(second.version, 2)
+        self.assertTrue(evidence.individual_source.is_active)
+        self.assertEqual(evidence.genotype, "A/G")
 
-    def test_rejects_genotype_outside_explicit_target_alleles(self) -> None:
+    def test_rejects_clinical_provenance_and_unknown_allele(self) -> None:
         with tempfile.TemporaryDirectory() as root:
-            source = self._upload(root)
-            assign_source(
-                organization=self.organization,
-                study=self.study,
-                source=source,
-                individual=self.individual,
-                actor=self.user,
-                expected_revision=self.study.revision,
-            )
-        self.study.refresh_from_db()
+            individual = self._create_individual(root)
 
-        with self.assertRaises(ValidationError):
-            save_genotype_evidence(
-                organization=self.organization,
-                study=self.study,
-                individual=self.individual,
-                actor=self.user,
-                expected_revision=self.study.revision,
-                values={
-                    "genotype": "T/T",
-                    "genotype_source": "synthetic-panel",
-                    "measurement_method": "manual-review",
-                    "verification_status": "DECLARED",
-                },
-            )
-
-    def test_rejects_clinical_or_group_provenance(self) -> None:
-        with tempfile.TemporaryDirectory() as root:
-            source = self._upload(root)
-            assign_source(
-                organization=self.organization,
-                study=self.study,
-                source=source,
-                individual=self.individual,
-                actor=self.user,
-                expected_revision=self.study.revision,
-            )
-        self.study.refresh_from_db()
-
-        with self.assertRaises(ValidationError):
-            save_genotype_evidence(
-                organization=self.organization,
-                study=self.study,
-                individual=self.individual,
-                actor=self.user,
-                expected_revision=self.study.revision,
-                values={
-                    "genotype": "A/G",
-                    "genotype_source": "clinical_status",
-                    "measurement_method": "manual-review",
-                    "verification_status": "DECLARED",
-                },
-            )
-
-    def test_source_cannot_be_assigned_to_two_individuals(self) -> None:
-        second = Individual.objects.create(
-            study=self.study,
-            family=self.family,
-            individual_code="IND-02",
-            sample_id="SAMPLE-02",
-        )
-        with tempfile.TemporaryDirectory() as root:
-            source = self._upload(root)
-            assign_source(
-                organization=self.organization,
-                study=self.study,
-                source=source,
-                individual=self.individual,
-                actor=self.user,
-                expected_revision=self.study.revision,
-            )
-            self.study.refresh_from_db()
-            with self.assertRaises(ValidationError):
-                assign_source(
+        for genotype, provenance in (
+            ("A/G", "clinical_status"),
+            ("T/T", "synthetic-panel"),
+        ):
+            with (
+                self.subTest(genotype=genotype, provenance=provenance),
+                self.assertRaises(ValidationError),
+            ):
+                save_genotype_evidence(
                     organization=self.organization,
                     study=self.study,
-                    source=source,
-                    individual=second,
+                    individual=individual,
                     actor=self.user,
                     expected_revision=self.study.revision,
+                    values={
+                        "genotype": genotype,
+                        "genotype_source": provenance,
+                        "measurement_method": "manual-review",
+                        "verification_status": "DECLARED",
+                    },
                 )
-
-    def test_unavailable_scanner_rejects_without_false_validation(self) -> None:
-        with (
-            tempfile.TemporaryDirectory() as root,
-            override_settings(
-                EVIDENCE_STORAGE_ROOT=root,
-                EVIDENCE_MAX_UPLOAD_BYTES=1024,
-                EVIDENCE_ALLOWED_EXTENSIONS=frozenset({".tsv"}),
-                EVIDENCE_SCANNER_MODE="unavailable",
-            ),
-        ):
-            outcomes = upload_source_files(
-                organization=self.organization,
-                study=self.study,
-                actor=self.user,
-                expected_revision=self.study.revision,
-                uploads=[
-                    SimpleUploadedFile(
-                        "SAMPLE-01.tsv", b"SAMPLE_ID\tVALUE\nSAMPLE-01\tA/G\n"
-                    )
-                ],
-            )
-
-        source = SourceFile.objects.get(study=self.study)
-        self.assertFalse(outcomes[0].accepted)
-        self.assertEqual(source.status, SourceFile.Status.REJECTED)
-        self.assertEqual(source.scan_status, SourceFile.ScanStatus.FAILED)

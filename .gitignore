@@ -25,6 +25,7 @@ staticfiles/
 *.log
 
 # Données et artefacts générés
+.local/
 data/
 uploads/
 artifacts/

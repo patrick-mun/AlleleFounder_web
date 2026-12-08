@@ -72,7 +72,12 @@ par une autre relation.
 
 - Relation un-à-un avec `Study` pour le périmètre autosomique mono-variant V2.
 - Conserve gène, chromosome, position en `bp`, REF, ALT, assemblage, transcrit,
-  HGVS optionnels, identifiants et confirmations de référence/annotation.
+  HGVS optionnels et identifiants.
+- Conserve séparément la validation interne de la cible : statut, méthode
+  (Sanger, TaqMan ou analyse équivalente), date et référence interne
+  facultative. Cette validation est obligatoire avant compilation.
+- Les sources externes de référence ou d'annotation sont facultatives. Une
+  variante nouvelle, privée ou non répertoriée reste une cible valide.
 - Aucune valeur de cible n'est codée dans le logiciel.
 - Les études multi-variants, mitochondriales, X/Y ou structurales exigent un
   nouveau contrat ; elles ne seront pas introduites par des champs ambigus.
@@ -109,20 +114,22 @@ métier.
 
 ### SourceFile
 
-- Représente un fichier génétique dans un stockage externe : clé opaque,
+- Représente un fichier génétique copié vers un stockage géré : backend, clé opaque,
   empreinte SHA-256, taille, type déclaré/détecté, état de validation et niveau
   de sensibilité.
 - Ne contient ni chemin absolu fourni par l'utilisateur, ni blob en base.
-- Un fichier téléversé est d'abord en quarantaine ; il n'est affectable qu'après
-  validation technique minimale.
+- Le navigateur sélectionne le fichier sur le poste utilisateur et transmet son
+  contenu par flux ; le chemin local n'est jamais fourni au serveur.
+- Le stockage calcule la taille et l’empreinte SHA-256 pendant la copie.
+  La validation ACPA autoritative reste une opération du worker au lot 5.
 
 ### IndividualSource
 
 - Association explicite entre un `Individual` et un `SourceFile`.
 - Cardinalité initiale : zéro ou une source active par individu, et une source
   active affectée à au plus un individu dans une étude.
-- Conserve l'acteur, la date et le mode d'affectation. Une suggestion issue d'un
-  dépôt multiple n'est active qu'après confirmation humaine.
+- Conserve l'acteur, la date et le mode d'affectation. Le rattachement est créé
+  dans la même transaction que l'individu ou sa modification.
 - Un remplacement désactive l'association antérieure sans modifier le fichier
   ou l'historique.
 
@@ -138,11 +145,11 @@ métier.
 
 **Décidé au lot 4 :** ces trois objets sont implémentés dans l’application
 `evidence` avec une relation directe vers l’organisation et l’étude. Le blob
-reste hors de PostgreSQL, sous une clé générée opaque. Une correspondance exacte
-entre le nom du fichier et `SAMPLE_ID` n’est qu’une suggestion : seule la
-confirmation d’un Analyste ou Administrateur crée `IndividualSource`. Une preuve
-cible référence obligatoirement cette association active et n’accepte que les
-deux allèles de la cible définie pour l’étude.
+reste dans le stockage géré et hors de PostgreSQL. L'utilisateur choisit la
+source depuis la fiche de l'individu ; le serveur génère une clé opaque bornée
+à l'espace de l'organisation et enregistre l'empreinte. Une preuve cible référence obligatoirement cette
+association active et n’accepte que les deux allèles de la cible définie pour
+l’étude.
 
 ## 5. Gel et analyses
 
@@ -153,8 +160,12 @@ deux allèles de la cible définie pour l’étude.
   artefacts compilés, le résultat de validation et l'approbation de gel.
 - Une seule charge canonique produit toujours les mêmes octets compilés ; les
   fichiers texte imposent encodage UTF-8, ordre des lignes et fin de ligne.
-- États proposés : `COMPILING`, `INVALID`, `READY_FOR_REVIEW`, `APPROVED`,
-  `SUPERSEDED`.
+- États décidés au lot 5 : `CANDIDATE` puis `APPROVED`. Une modification après
+  l'aperçu empêche l'approbation et impose la préparation d'un nouveau candidat.
+- PostgreSQL ne conserve que les métadonnées, références opaques, tailles et
+  empreintes. Les fichiers compilés et le manifest restent dans le stockage
+  privé ; les sources ACPA sont épinglées par individu, identifiant opaque et
+  SHA-256 sans recopier leur contenu en base.
 - Un instantané approuvé n'est jamais modifié. Tout changement produit un nouvel
   instantané.
 

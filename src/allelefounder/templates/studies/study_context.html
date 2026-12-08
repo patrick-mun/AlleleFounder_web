@@ -20,7 +20,7 @@
     {% csrf_token %}
     {% if not can_write_studies %}<fieldset disabled><legend>Contexte en lecture seule</legend>{% endif %}
     {% include "studies/_form_fields.html" %}
-    {% if can_write_studies %}<button type="submit">Enregistrer le contexte</button>{% endif %}
+    {% if can_write_studies %}<button type="submit">Enregistrer et continuer</button>{% endif %}
     {% if not can_write_studies %}</fieldset>{% endif %}
   </form>
 </div>

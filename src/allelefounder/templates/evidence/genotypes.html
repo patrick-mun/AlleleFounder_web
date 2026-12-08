@@ -56,4 +56,12 @@
   <p class="empty-state">Aucun individu n’est déclaré.</p>
   {% endif %}
 </section>
+
+<!-- ── ÉTAPE SUIVANTE ── -->
+<section class="settings-card list-section">
+  <p class="eyebrow">Étape suivante</p>
+  <h2>Vérification et instantané</h2>
+  <p>Contrôlez la complétude et relisez les quatre fichiers d’entrée compilés avant le gel.</p>
+  <a class="button" href="{% url 'snapshots:review' study.public_id %}">Continuer vers la vérification</a>
+</section>
 {% endblock %}

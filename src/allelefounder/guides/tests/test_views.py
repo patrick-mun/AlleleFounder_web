@@ -84,6 +84,16 @@ class GuideViewTests(TestCase):
         self.assertContains(response, organization.name)
         self.assertContains(response, "Utiliser AlleleFounder")
 
+    def test_ready_member_can_open_review_and_freeze_guides(self) -> None:
+        self._activate_ready_member()
+
+        review = self.client.get(reverse("guides-app:review"))
+        freeze = self.client.get(reverse("guides-app:freeze"))
+
+        self.assertContains(review, "Vérifier les entrées avant le gel")
+        self.assertContains(freeze, "Geler et approuver les entrées")
+        self.assertContains(freeze, "L’approbation est définitive")
+
     def test_ready_member_can_open_each_study_guide(self) -> None:
         self._activate_ready_member()
         guides = (
@@ -98,7 +108,11 @@ class GuideViewTests(TestCase):
                 "Le statut clinique n’est jamais",
                 "families.png",
             ),
-            ("guides-app:sources", "Les fichiers ACPA réels", "sources.png"),
+            (
+                "guides-app:sources",
+                "Aucun nom standardisé",
+                "sources.png",
+            ),
             (
                 "guides-app:genotypes",
                 "Une preuve explicite n’est pas",

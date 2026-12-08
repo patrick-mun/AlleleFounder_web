@@ -6,8 +6,8 @@
 <header class="page-heading">
   <div>
     <p class="eyebrow">Étape 4</p>
-    <h1>Déposer et rattacher les sources</h1>
-    <p>Un fichier validé techniquement doit toujours être rattaché manuellement à son individu.</p>
+    <h1>Choisir la source ACPA de chaque individu</h1>
+    <p>Sélectionnez le fichier sur votre ordinateur ; AlleleFounder le copie vers le stockage géré et enregistre son empreinte.</p>
   </div>
   {% if return_url %}
   <a class="button button-secondary" href="{{ return_url }}">Revenir à l’étape</a>
@@ -16,62 +16,63 @@
   {% endif %}
 </header>
 
-<!-- ── DÉPÔT ET CONFIRMATION ── -->
+<!-- ── SÉLECTION ET TRAÇABILITÉ ── -->
 <article class="guide-content settings-card list-section">
-    <!-- ── CAPTURE EXPLICATIVE ── -->
-    <figure class="guide-figure">
-      <img
-        src="{% static 'allelefounder/images/guides/sources.png' %}"
-        alt="Écran synthétique des sources montrant le dépôt technique et un rattachement confirmé à un individu fictif."
-        width="1440"
-        height="1400"
-      />
-      <figcaption>
-        Exemple synthétique : le dépôt et l’inventaire technique sont distincts ;
-        le rattachement à l’individu reste une confirmation humaine.
-      </figcaption>
-    </figure>
-    <p class="guide-image-link">
-      <a href="{% static 'allelefounder/images/guides/sources.png' %}"
-        >Ouvrir la capture des sources en taille réelle</a
-      >
-    </p>
-    <h2>Limites de la version actuelle</h2>
-    <ul>
-      <li>Données synthétiques uniquement.</li>
-      <li>Formats texte UTF-8 `.txt`, `.tsv` ou `.csv`.</li>
-      <li>Dix fichiers au maximum par dépôt et 10 Mio par fichier.</li>
-      <li>Un en-tête délimité et au moins une ligne de données.</li>
-      <li>Les fichiers ACPA réels et volumineux ne sont pas encore pris en charge.</li>
-    </ul>
-    <h2>États techniques</h2>
-    <dl>
-      <dt>En quarantaine</dt>
-      <dd>Le fichier est isolé en attente des contrôles techniques.</dd>
-      <dt>Validé techniquement</dt>
-      <dd>Le format minimal, la taille, l’empreinte et le scan configuré ont été traités. Cet état ne valide pas le contenu scientifique.</dd>
-      <dt>Rejeté ou indisponible</dt>
-      <dd>Le dépôt n’est pas utilisable ; consultez le message technique et corrigez le fichier ou l’environnement.</dd>
-    </dl>
-    <h2>Confirmer le rattachement</h2>
-    <ol>
-      <li>Vérifiez le nom, la taille et le début de l’empreinte SHA-256.</li>
-      <li>Contrôlez la famille, l’IID et le SAMPLE_ID de l’individu.</li>
-      <li>Sélectionnez l’individu puis confirmez explicitement.</li>
-    </ol>
+  <figure class="guide-figure">
+    <img
+      src="{% static 'allelefounder/images/guides/sources.png' %}"
+      alt="Formulaire synthétique d’un individu avec sélection de son fichier ACPA sur l’ordinateur."
+      width="1440"
+      height="2400"
+    />
+    <figcaption>
+      Exemple synthétique : le fichier choisi sur l’ordinateur est enregistré
+      et rattaché explicitement à l’individu.
+    </figcaption>
+  </figure>
+  <p class="guide-image-link">
+    <a href="{% static 'allelefounder/images/guides/sources.png' %}">Ouvrir la capture de sélection en taille réelle</a>
+  </p>
+  <h2>Choisir le fichier</h2>
+  <p>
+    Le bouton de sélection ouvre le navigateur de fichiers de votre ordinateur.
+    Vous pouvez parcourir les dossiers auxquels votre poste donne accès. Le
+    chemin local n’est ni envoyé ni enregistré par AlleleFounder.
+  </p>
+  <h2>Rattacher la source</h2>
+  <ol>
+    <li>Ouvrez une famille puis ajoutez ou modifiez un individu.</li>
+    <li>Activez « Choisir un fichier » et parcourez les dossiers de votre poste.</li>
+    <li>Sélectionnez le fichier ACPA correspondant à cet individu.</li>
+    <li>Vérifiez les identifiants FID, IID et SAMPLE_ID avant d’enregistrer.</li>
+  </ol>
+  <p>
+    Aucun nom standardisé n’est imposé. La sélection humaine explicite crée le
+    lien ; le nom du fichier n’est jamais interprété comme une preuve d’identité.
+  </p>
+  <h2>Contrôles effectués</h2>
+  <dl>
+    <dt>Stockage isolé</dt>
+    <dd>Le serveur crée une clé opaque dans l’espace de l’organisation active.</dd>
+    <dt>Chemin confidentiel</dt>
+    <dd>Le chemin local du poste n’est jamais conservé ni affiché.</dd>
+    <dt>Intégrité</dt>
+    <dd>La taille et le SHA-256 sont calculés avant l’enregistrement du rattachement.</dd>
+    <dt>Cardinalité</dt>
+    <dd>Un individu possède au plus une source active et une source ne peut être active que pour un individu de l’étude.</dd>
+  </dl>
+  <h2>Changer ou retirer la source</h2>
+  <p>
+    Modifier l’individu permet de sélectionner un autre fichier. L’ancien lien
+    devient historique et toute preuve de génotype qui en dépendait est
+    désactivée. L’ancienne version reste historique selon la politique de rétention.
+  </p>
+  <aside class="message" aria-label="Limite de la validation">
+    <strong>Validation scientifique ultérieure</strong>
     <p>
-      Un nom de fichier identique au SAMPLE_ID crée seulement une suggestion.
-      Une source ne peut avoir qu’un individu actif et un individu ne peut avoir
-      qu’une source active.
+      L’empreinte prouve l’intégrité du fichier sélectionné, pas sa conformité
+      ACPA. La validation autoritative du moteur et le gel arrivent au lot 5.
     </p>
-    <h2>Retirer un rattachement</h2>
-    <p>
-      Le retrait désactive aussi la preuve de génotype active liée à cette
-      source. Il ne transforme pas une absence de preuve en résultat négatif.
-    </p>
-    <aside class="message" aria-label="Scan de développement">
-      <strong>Environnement local</strong>
-      <p>La mention « scan simulé sans alerte » décrit une simulation de développement, pas un contrôle antimalware réel.</p>
-    </aside>
+  </aside>
 </article>
 {% endblock %}

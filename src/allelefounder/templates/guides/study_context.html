@@ -1,0 +1,64 @@
+{% extends "base_app.html" %}
+{% load static %}
+{% block title %}Contexte de l’étude — Aide AlleleFounder{% endblock %}
+{% block content %}
+<!-- ── PRÉSENTATION DU GUIDE ── -->
+<header class="page-heading">
+  <div>
+    <p class="eyebrow">Étape 1</p>
+    <h1>Définir le contexte de l’étude</h1>
+    <p>Cette étape crée l’identité stable du projet et fixe son assemblage de référence.</p>
+  </div>
+  {% if return_url %}
+  <a class="button button-secondary" href="{{ return_url }}">Revenir à l’étape</a>
+  {% else %}
+  <a class="button button-secondary" href="{% url 'studies:list' %}">Revenir aux études</a>
+  {% endif %}
+</header>
+
+<!-- ── CHAMPS DU CONTEXTE ── -->
+<article class="guide-content settings-card list-section">
+    <!-- ── CAPTURE EXPLICATIVE ── -->
+    <figure class="guide-figure">
+      <img
+        src="{% static 'allelefounder/images/guides/study-context.png' %}"
+        alt="Écran synthétique de saisie du contexte avec la progression à gauche et le formulaire à droite."
+        width="1440"
+        height="1400"
+      />
+      <figcaption>
+        Exemple synthétique : contrôlez la progression, puis renseignez l’identité
+        stable et l’assemblage de l’étude.
+      </figcaption>
+    </figure>
+    <p class="guide-image-link">
+      <a href="{% static 'allelefounder/images/guides/study-context.png' %}"
+        >Ouvrir la capture du contexte en taille réelle</a
+      >
+    </p>
+    <h2>Champs à renseigner</h2>
+    <dl>
+      <dt>Code projet</dt>
+      <dd>Identifiant stable et unique dans l’organisation, sans espace. Utilisez des lettres, chiffres, points, tirets ou tirets bas.</dd>
+      <dt>Nom affiché</dt>
+      <dd>Nom lisible présenté dans les listes et synthèses.</dd>
+      <dt>Assemblage</dt>
+      <dd>Référentiel génomique GRCh37 ou GRCh38 utilisé par la cible et les futures entrées scientifiques.</dd>
+      <dt>Description courte</dt>
+      <dd>Objectif fonctionnel de l’étude, sans identité de participant ni donnée génétique.</dd>
+      <dt>Référence interne</dt>
+      <dd>Code institutionnel facultatif permettant de retrouver le dossier autorisé.</dd>
+      <dt>Responsable fonctionnel</dt>
+      <dd>Référence organisationnelle facultative du responsable du suivi.</dd>
+    </dl>
+    <h2>Points de vigilance</h2>
+    <ul>
+      <li>Choisissez l’assemblage avant de définir la variante cible.</li>
+      <li>Après un changement d’assemblage, vérifiez et enregistrez de nouveau la cible.</li>
+      <li>Ne placez aucun secret ou contenu génétique dans les champs descriptifs.</li>
+      <li>Une modification concurrente est refusée : rechargez la page avant de recommencer.</li>
+    </ul>
+    <h2>Rôles</h2>
+    <p>Les Administrateurs et Analystes modifient le brouillon. Les Relecteurs et Lecteurs le consultent en lecture seule.</p>
+</article>
+{% endblock %}

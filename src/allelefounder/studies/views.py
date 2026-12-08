@@ -328,6 +328,11 @@ def _study_context(request: HttpRequest, study: Study) -> dict[str, Any]:
             "has_target": TargetVariant.objects.filter(study=study).exists(),
             "family_count": study.families.count(),
             "individual_count": study.individuals.count(),
+            "source_count": study.source_files.filter(status="VALIDATED").count(),
+            "assigned_source_count": study.individual_sources.filter(
+                is_active=True
+            ).count(),
+            "genotype_count": study.genotype_evidence.filter(is_active=True).count(),
         }
     )
     return context

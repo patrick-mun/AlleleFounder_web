@@ -1,0 +1,39 @@
+{% extends "base_app.html" %}
+{% block title %}Preuve de {{ individual.individual_code }} — AlleleFounder{% endblock %}
+{% block content %}
+<!-- ── SAISIE D’UNE PREUVE CIBLE ── -->
+<header class="page-heading">
+  <div>
+    <p class="eyebrow">{{ individual.family.family_code }} · {{ individual.sample_id }}</p>
+    <h1>Preuve de {{ individual.individual_code }}</h1>
+    <p>La saisie doit provenir de la source confirmée ; elle n’est jamais déduite du statut clinique.</p>
+  </div>
+  <div class="action-group">
+    <a class="button button-secondary" href="{% url 'guides-app:genotypes' %}?next={{ request.get_full_path|urlencode }}">Aide sur la preuve</a>
+    <a class="button button-secondary" href="{% url 'evidence:genotypes' study.public_id %}">Retour aux preuves</a>
+  </div>
+</header>
+<div class="settings-grid">
+  {% include "studies/_study_steps.html" %}
+  <section class="form-card">
+    <p class="eyebrow">Source explicite</p>
+    {% if source_link %}
+    <h2>{{ source_link.source_file.original_name }}</h2>
+    {% if active_evidence %}<p>Version active : {{ active_evidence.version }} · enregistrée le {{ active_evidence.recorded_at|date:"d/m/Y H:i" }}</p>{% endif %}
+    {% if can_write_studies %}
+    <form method="post">
+      {% csrf_token %}
+      {% include "studies/_form_fields.html" with form=form %}
+      <button type="submit">Enregistrer une nouvelle version</button>
+    </form>
+    {% else %}
+    <p>Votre rôle permet uniquement la consultation.</p>
+    {% endif %}
+    {% else %}
+    <h2>Aucune source confirmée</h2>
+    <p>Revenez à l’étape Sources et confirmez d’abord le rattachement de cet individu.</p>
+    <a class="button" href="{% url 'evidence:sources' study.public_id %}">Rattacher une source</a>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

@@ -8,7 +8,10 @@
     <h1>{% if study %}Contexte de {{ study.code }}{% else %}Nouvelle étude{% endif %}</h1>
     <p>Définissez l’identité stable du projet et son assemblage de référence.</p>
   </div>
-  {% if study %}<a class="button button-secondary" href="{% url 'studies:detail' study.public_id %}">Voir la synthèse</a>{% endif %}
+  <div class="action-group">
+    <a class="button button-secondary" href="{% url 'guides-app:study-context' %}?next={{ request.get_full_path|urlencode }}">Aide sur cette étape</a>
+    {% if study %}<a class="button button-secondary" href="{% url 'studies:detail' study.public_id %}">Voir la synthèse</a>{% endif %}
+  </div>
 </header>
 {% if study %}
 <div class="settings-grid">

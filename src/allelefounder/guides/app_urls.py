@@ -1,0 +1,16 @@
+"""Routes du Centre d’aide dans l’espace authentifié."""
+
+from django.urls import path
+
+from . import views
+
+app_name = "guides-app"
+
+urlpatterns = [
+    path("", views.app_help, name="index"),
+    path("etudes/contexte/", views.study_context_help, name="study-context"),
+    path("etudes/cible/", views.target_variant_help, name="target-variant"),
+    path("etudes/familles/", views.families_help, name="families"),
+    path("etudes/sources/", views.sources_help, name="sources"),
+    path("etudes/genotypes/", views.genotypes_help, name="genotypes"),
+]

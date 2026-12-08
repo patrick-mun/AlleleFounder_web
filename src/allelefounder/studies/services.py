@@ -37,7 +37,7 @@ def update_study_context(
     values: Mapping[str, Any],
 ) -> Study:
     """Met à jour le contexte en contrôlant la révision du navigateur."""
-    locked = _locked_study(
+    locked = lock_study_revision(
         organization=organization,
         study=study,
         expected_revision=expected_revision,
@@ -45,7 +45,7 @@ def update_study_context(
     for field, value in values.items():
         setattr(locked, field, value)
     locked.full_clean()
-    _advance_revision(
+    advance_study_revision(
         locked,
         actor=actor,
         action="study.context_updated",
@@ -64,7 +64,7 @@ def save_target_variant(
     values: Mapping[str, Any],
 ) -> TargetVariant:
     """Crée ou remplace la définition structurée de la cible."""
-    locked = _locked_study(
+    locked = lock_study_revision(
         organization=organization,
         study=study,
         expected_revision=expected_revision,
@@ -77,7 +77,7 @@ def save_target_variant(
     target.assembly = locked.assembly
     target.full_clean()
     target.save()
-    _advance_revision(locked, actor=actor, action="study.target_updated")
+    advance_study_revision(locked, actor=actor, action="study.target_updated")
     return target
 
 
@@ -91,7 +91,7 @@ def create_family(
     values: Mapping[str, Any],
 ) -> Family:
     """Ajoute une famille au brouillon courant."""
-    locked = _locked_study(
+    locked = lock_study_revision(
         organization=organization,
         study=study,
         expected_revision=expected_revision,
@@ -99,7 +99,7 @@ def create_family(
     family = Family(study=locked, **values)
     family.full_clean()
     family.save()
-    _advance_revision(locked, actor=actor, action="study.family_added")
+    advance_study_revision(locked, actor=actor, action="study.family_added")
     return family
 
 
@@ -114,7 +114,7 @@ def create_individual(
     values: Mapping[str, Any],
 ) -> Individual:
     """Ajoute un individu sans donnée génétique."""
-    locked = _locked_study(
+    locked = lock_study_revision(
         organization=organization,
         study=study,
         expected_revision=expected_revision,
@@ -127,7 +127,7 @@ def create_individual(
     individual = Individual(study=locked, family=locked_family, **values)
     individual.full_clean()
     individual.save()
-    _advance_revision(locked, actor=actor, action="study.individual_added")
+    advance_study_revision(locked, actor=actor, action="study.individual_added")
     return individual
 
 
@@ -143,7 +143,7 @@ def update_individual(
     values: Mapping[str, Any],
 ) -> Individual:
     """Modifie un individu existant avec contrôle des liens familiaux."""
-    locked = _locked_study(
+    locked = lock_study_revision(
         organization=organization,
         study=study,
         expected_revision=expected_revision,
@@ -163,11 +163,11 @@ def update_individual(
         setattr(current, field, value)
     current.full_clean()
     current.save()
-    _advance_revision(locked, actor=actor, action="study.individual_updated")
+    advance_study_revision(locked, actor=actor, action="study.individual_updated")
     return current
 
 
-def _locked_study(
+def lock_study_revision(
     *, organization: Organization, study: Study, expected_revision: int
 ) -> Study:
     locked = (
@@ -182,7 +182,7 @@ def _locked_study(
     return locked
 
 
-def _advance_revision(
+def advance_study_revision(
     study: Study, *, actor: User, action: str, save_all_fields: bool = False
 ) -> None:
     study.revision += 1

@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Se connecter — Aide AlleleFounder{% endblock %}
+{% block content %}
+<!-- ── PRÉSENTATION DU GUIDE ── -->
+<header class="page-heading page-heading-public">
+  <div>
+    <p class="eyebrow">Aide à l’accès</p>
+    <h1>Se connecter</h1>
+    <p>Utilisez la méthode choisie pendant l’activation de votre compte.</p>
+  </div>
+  <a class="button" href="{% url 'account_login' %}">Ouvrir la connexion</a>
+</header>
+
+<div class="settings-grid">
+  {% include "guides/_public_help_nav.html" %}
+  <!-- ── MÉTHODES DE CONNEXION ── -->
+  <article class="form-card">
+    <h2>Avec une clé d’accès</h2>
+    <ol>
+      <li>Sélectionnez « Se connecter avec une clé d’accès ».</li>
+      <li>Validez la demande présentée par votre navigateur ou votre système.</li>
+      <li>Choisissez la clé correspondant à votre compte professionnel.</li>
+    </ol>
+    <h2>Avec un mot de passe et une application de codes</h2>
+    <ol>
+      <li>Saisissez votre adresse professionnelle et votre mot de passe.</li>
+      <li>Ouvrez l’entrée AlleleFounder correspondant à cette même adresse dans votre application TOTP.</li>
+      <li>Saisissez le code temporaire affiché avant son renouvellement.</li>
+    </ol>
+    <p>
+      Un même téléphone peut contenir plusieurs comptes AlleleFounder. Vérifiez
+      toujours l’adresse associée au code choisi.
+    </p>
+    <h2>Après l’authentification</h2>
+    <p>
+      Un utilisateur membre d’une seule organisation arrive dans son espace. Si
+      plusieurs organisations sont disponibles, AlleleFounder demande laquelle
+      ouvrir. Un administrateur de plateforme est dirigé vers l’administration
+      globale, sans accès automatique aux données d’une organisation.
+    </p>
+    <h2>En cas d’échec</h2>
+    <ul>
+      <li>Vérifiez l’adresse utilisée et l’heure du téléphone.</li>
+      <li>N’utilisez pas le code TOTP d’un autre compte enregistré sur le même appareil.</li>
+      <li>Après plusieurs échecs, revenez à la page de connexion avant de recommencer.</li>
+    </ul>
+    <a href="{% url 'guides-public:recover-access' %}">Consulter les solutions de récupération</a>
+  </article>
+</div>
+{% endblock %}

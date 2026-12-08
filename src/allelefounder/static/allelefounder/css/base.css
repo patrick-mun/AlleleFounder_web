@@ -198,6 +198,119 @@ button:focus-visible {
   border-radius: var(--radius-sm);
 }
 
+/* ── GUIDES CONTEXTUELS ───────────────────
+   Limite la longueur des lignes et distingue visuellement exemples, champs
+   et points de vigilance sans ajouter de navigation concurrente.
+*/
+.guide-content {
+  width: 100%;
+  min-width: 0;
+  max-width: var(--content-copy);
+  margin-right: auto;
+  margin-left: auto;
+  padding: var(--space-6);
+}
+
+@media (max-width: 48rem) {
+  .guide-content {
+    padding: var(--space-4);
+  }
+}
+
+.guide-content h2 {
+  margin-top: var(--space-7);
+  margin-bottom: var(--space-4);
+  padding-bottom: var(--space-2);
+  border-bottom: var(--border-thick) solid var(--color-brand-soft);
+}
+
+.guide-content dl {
+  display: grid;
+  grid-template-columns: minmax(0, 0.4fr) minmax(0, 1fr);
+  margin: 0;
+  overflow: hidden;
+  border: var(--border-thin) solid var(--color-line);
+  border-radius: var(--radius-md);
+  border-bottom: 0;
+}
+
+@media (max-width: 44rem) {
+  .guide-content dl {
+    grid-template-columns: 1fr;
+  }
+}
+
+.guide-content dt,
+.guide-content dd {
+  padding: var(--space-3) var(--space-4);
+  border-bottom: var(--border-thin) solid var(--color-line);
+}
+
+.guide-content dt {
+  font-weight: 800;
+  color: var(--color-brand-dark);
+  background: var(--color-brand-soft);
+}
+
+.guide-content dd {
+  margin: 0;
+}
+
+.guide-content > ul,
+.guide-content > ol {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding-left: var(--space-5);
+}
+
+.guide-content > ul {
+  list-style: disc;
+}
+
+.guide-content > ol {
+  list-style: decimal;
+}
+
+.guide-content .message {
+  margin: var(--space-6) 0 0;
+  border-left: var(--border-thick) solid var(--color-accent);
+}
+
+.guide-figure {
+  min-width: 0;
+  margin: 0 0 var(--space-4);
+  padding: var(--space-3);
+  background: var(--color-canvas);
+  border: var(--border-thin) solid var(--color-line);
+  border-radius: var(--radius-md);
+}
+
+.guide-figure img {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  border: var(--border-thin) solid var(--color-line);
+  border-radius: var(--radius-md);
+}
+
+.guide-figure figcaption {
+  margin-top: var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+}
+
+.guide-image-link {
+  margin: 0 0 var(--space-6);
+  font-size: var(--text-sm);
+  text-align: right;
+}
+
+.guide-image-link a {
+  font-weight: 700;
+}
+
 /* ── CADRE PUBLIC ──────────────────────────
    Navigation et pied de page des écrans publics.
    La largeur suit la même grille que le contenu principal.
@@ -639,12 +752,21 @@ textarea:focus-visible {
   background: var(--color-brand-dark);
 }
 
+@media (max-width: 48rem) {
+  .app-header {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: var(--space-4);
+  }
+}
+
 .brand-app {
   color: var(--color-surface);
 }
 
 .app-organization {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-3);
 }
 
@@ -676,6 +798,8 @@ textarea:focus-visible {
 
 @media (max-width: 48rem) {
   .app-nav {
+    gap: var(--space-3);
+    padding: var(--space-3);
     border-right: 0;
     border-bottom: var(--border-thin) solid var(--color-line);
   }
@@ -684,6 +808,13 @@ textarea:focus-visible {
 .app-nav ul {
   display: grid;
   gap: var(--space-2);
+}
+
+@media (max-width: 48rem) {
+  .app-nav ul {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-1);
+  }
 }
 
 .app-nav a,
@@ -714,6 +845,7 @@ textarea:focus-visible {
 
 .app-main {
   width: 100%;
+  min-width: 0;
   max-width: var(--content-wide);
   padding: var(--space-6);
 }
@@ -741,9 +873,23 @@ textarea:focus-visible {
   margin-bottom: var(--space-6);
 }
 
+.page-heading > div {
+  width: 100%;
+  min-width: 0;
+}
+
+.page-heading h1 {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
 @media (max-width: 44rem) {
   .page-heading {
     flex-direction: column;
+  }
+
+  .page-heading h1 {
+    font-size: var(--text-xl);
   }
 }
 

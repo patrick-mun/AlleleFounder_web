@@ -94,6 +94,51 @@ class StudyViewTests(TestCase):
         visible.refresh_from_db()
         self.assertEqual(visible.name, "Étude synthétique")
 
+    def test_study_steps_link_to_their_contextual_guides(self) -> None:
+        study = Study.objects.create(
+            organization=self.organization,
+            created_by=self.analyst,
+            code="SYNTH-HELP",
+            name="Étude d’aide synthétique",
+            assembly=Study.Assembly.GRCH38,
+        )
+        self._activate(self.reader, self.organization)
+
+        pages_and_guides = (
+            (
+                reverse("studies:context", args=(study.public_id,)),
+                reverse("guides-app:study-context"),
+            ),
+            (
+                reverse("studies:target", args=(study.public_id,)),
+                reverse("guides-app:target-variant"),
+            ),
+            (
+                reverse("studies:families", args=(study.public_id,)),
+                reverse("guides-app:families"),
+            ),
+        )
+
+        for page_url, guide_url in pages_and_guides:
+            with self.subTest(page_url=page_url):
+                response = self.client.get(page_url)
+                self.assertContains(response, guide_url)
+
+    def test_study_summary_links_to_help_before_a_step_is_opened(self) -> None:
+        study = Study.objects.create(
+            organization=self.organization,
+            created_by=self.analyst,
+            code="SYNTH-UPSTREAM-HELP",
+            name="Étude avec aide en amont",
+            assembly=Study.Assembly.GRCH38,
+        )
+        self._activate(self.reader, self.organization)
+
+        response = self.client.get(reverse("studies:detail", args=(study.public_id,)))
+
+        self.assertContains(response, reverse("guides-app:index"))
+        self.assertContains(response, "Aide pour préparer cette étude")
+
     def test_admin_can_create_while_reviewer_is_read_only(self) -> None:
         admin = self._ready_user(
             email="admin@example.test",

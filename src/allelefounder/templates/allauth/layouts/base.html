@@ -44,7 +44,10 @@
     </main>
     <!-- ── PIED DE PAGE ── -->
     <footer class="auth-footer">
-      <p>Ne communiquez jamais un code de vérification au support.</p>
+      <p>
+        Ne communiquez jamais un code de vérification au support ·
+        <a href="{% url 'guides-public:index' %}">Consulter l’aide</a>
+      </p>
     </footer>
     {% block extra_body %}{% endblock %}
   </body>

@@ -1,0 +1,91 @@
+{% extends "base_app.html" %}
+{% load static %}
+{% block title %}Familles et individus — Aide AlleleFounder{% endblock %}
+{% block content %}
+<!-- ── PRÉSENTATION DU GUIDE ── -->
+<header class="page-heading">
+  <div>
+    <p class="eyebrow">Étape 3</p>
+    <h1>Déclarer les familles et les individus</h1>
+    <p>Cette étape décrit la structure familiale sans importer de fichier ni déduire de génotype.</p>
+  </div>
+  {% if return_url %}
+  <a class="button button-secondary" href="{{ return_url }}">Revenir à l’étape</a>
+  {% else %}
+  <a class="button button-secondary" href="{% url 'studies:list' %}">Revenir aux études</a>
+  {% endif %}
+</header>
+
+<!-- ── FAMILLES ET INDIVIDUS ── -->
+<article class="guide-content settings-card list-section">
+    <!-- ── CAPTURE EXPLICATIVE ── -->
+    <figure class="guide-figure">
+      <img
+        src="{% static 'allelefounder/images/guides/families.png' %}"
+        alt="Écran synthétique des familles avec le formulaire d’ajout et trois individus fictifs reliés dans un tableau."
+        width="1440"
+        height="1400"
+      />
+      <figcaption>
+        Exemple synthétique : créez d’abord la famille, puis vérifiez les IID,
+        SAMPLE_ID et relations parentales dans le tableau.
+      </figcaption>
+    </figure>
+    <p class="guide-image-link">
+      <a href="{% static 'allelefounder/images/guides/families.png' %}"
+        >Ouvrir la capture des familles en taille réelle</a
+      >
+    </p>
+    <h2>Créer une famille</h2>
+    <dl>
+      <dt>FID</dt>
+      <dd>Code stable et unique de la famille dans l’étude.</dd>
+      <dt>Libellé</dt>
+      <dd>Nom d’affichage facultatif, sans identité directement identifiable.</dd>
+    </dl>
+    <h2>Ajouter un individu</h2>
+    <!-- ── CRÉATION D’UN INDIVIDU ── -->
+    <figure class="guide-figure">
+      <img
+        src="{% static 'allelefounder/images/guides/individual-create.png' %}"
+        alt="Formulaire synthétique de création d’un individu avec les identifiants, les parents, le sexe, le statut clinique et les options d’inclusion."
+        width="1440"
+        height="1400"
+      />
+      <figcaption>
+        Exemple synthétique : l’IID et le SAMPLE_ID identifient l’individu ;
+        les parents proposés appartiennent uniquement à la famille sélectionnée.
+        Aucun génotype n’est saisi sur cet écran.
+      </figcaption>
+    </figure>
+    <p class="guide-image-link">
+      <a href="{% static 'allelefounder/images/guides/individual-create.png' %}"
+        >Ouvrir la capture de création d’un individu en taille réelle</a
+      >
+    </p>
+    <dl>
+      <dt>IID</dt>
+      <dd>Identifiant de l’individu, unique dans sa famille.</dd>
+      <dt>SAMPLE_ID</dt>
+      <dd>Identifiant technique unique dans toute l’étude. Il servira à proposer un rattachement de source.</dd>
+      <dt>Père et mère</dt>
+      <dd>Individus déjà déclarés dans la même famille. Une personne ne peut être son propre parent et les cycles sont refusés.</dd>
+      <dt>Sexe</dt>
+      <dd>Masculin, féminin, inconnu ou non applicable. « Inconnu » reste autorisé.</dd>
+      <dt>Statut clinique</dt>
+      <dd>Atteint, non atteint, inconnu ou non renseigné.</dd>
+      <dt>Groupe</dt>
+      <dd>Code de regroupement fonctionnel obligatoire.</dd>
+      <dt>Lot de puce et code de note</dt>
+      <dd>Identifiants techniques facultatifs ; ne saisissez pas une note clinique libre.</dd>
+      <dt>Inclure au génome entier</dt>
+      <dd>Indique si l’individu doit être retenu dans les futures entrées génome entier.</dd>
+      <dt>Inclure au chromosome cible</dt>
+      <dd>Indique si l’individu doit être retenu pour les futures entrées du chromosome de la cible.</dd>
+    </dl>
+    <aside class="message" aria-label="Séparation clinique et génétique">
+      <strong>Le statut clinique n’est jamais une preuve génétique</strong>
+      <p>AlleleFounder ne déduit aucun génotype du statut, du groupe, de la famille ou du génotype d’un apparenté.</p>
+    </aside>
+</article>
+{% endblock %}

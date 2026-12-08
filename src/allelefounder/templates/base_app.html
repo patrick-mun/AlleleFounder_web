@@ -49,6 +49,7 @@
           </li>
           <li><a href="{% url 'accounts:team' %}">Équipe</a></li>
           <li><a href="{% url 'accounts:profile' %}">Compte</a></li>
+          <li><a href="{% url 'guides-app:index' %}">Aide</a></li>
         </ul>
         <form method="post" action="{% url 'account_logout' %}">
           {% csrf_token %}<button class="nav-logout" type="submit">
@@ -97,7 +98,10 @@
     </div>
     <!-- ── PIED DE PAGE ── -->
     <footer class="app-footer">
-      <p>Environnement synthétique · validation scientifique requise</p>
+      <p>
+        Environnement synthétique · validation scientifique requise ·
+        <a href="{% url 'guides-app:index' %}">Centre d’aide</a>
+      </p>
     </footer>
   </body>
 </html>

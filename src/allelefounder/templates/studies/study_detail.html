@@ -8,7 +8,10 @@
     <h1>{{ study.name }}</h1>
     <p>{{ study.description|default:"Aucune description renseignée." }}</p>
   </div>
-  <span class="status">{{ study.get_status_display }}</span>
+  <div class="action-group">
+    <a class="button button-secondary" href="{% url 'guides-app:index' %}">Aide pour préparer cette étude</a>
+    <span class="status">{{ study.get_status_display }}</span>
+  </div>
 </header>
 <div class="settings-grid">
   {% include "studies/_study_steps.html" %}
@@ -20,6 +23,9 @@
       <li><span>Variante cible</span><strong>{% if has_target %}Renseignée{% else %}À faire{% endif %}</strong></li>
       <li><span>Familles</span><strong>{{ family_count }}</strong></li>
       <li><span>Individus</span><strong>{{ individual_count }}</strong></li>
+      <li><span>Sources validées</span><strong>{{ source_count }}</strong></li>
+      <li><span>Sources rattachées</span><strong>{{ assigned_source_count }}</strong></li>
+      <li><span>Preuves cibles</span><strong>{{ genotype_count }}</strong></li>
     </ul>
   </section>
 </div>

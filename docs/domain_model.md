@@ -136,6 +136,14 @@ métier.
 - Les anciennes preuves ne sont pas écrasées : une correction crée une nouvelle
   version et invalide les aperçus non gelés concernés.
 
+**Décidé au lot 4 :** ces trois objets sont implémentés dans l’application
+`evidence` avec une relation directe vers l’organisation et l’étude. Le blob
+reste hors de PostgreSQL, sous une clé générée opaque. Une correspondance exacte
+entre le nom du fichier et `SAMPLE_ID` n’est qu’une suggestion : seule la
+confirmation d’un Analyste ou Administrateur crée `IndividualSource`. Une preuve
+cible référence obligatoirement cette association active et n’accepte que les
+deux allèles de la cible définie pour l’étude.
+
 ## 5. Gel et analyses
 
 ### StudySnapshot

@@ -1,0 +1,71 @@
+{% extends "base_app.html" %}
+{% load static %}
+{% block title %}Variante cible — Aide AlleleFounder{% endblock %}
+{% block content %}
+<!-- ── PRÉSENTATION DU GUIDE ── -->
+<header class="page-heading">
+  <div>
+    <p class="eyebrow">Étape 2</p>
+    <h1>Définir la variante cible</h1>
+    <p>AlleleFounder accepte actuellement une cible autosomale unique par étude.</p>
+  </div>
+  {% if return_url %}
+  <a class="button button-secondary" href="{{ return_url }}">Revenir à l’étape</a>
+  {% else %}
+  <a class="button button-secondary" href="{% url 'studies:list' %}">Revenir aux études</a>
+  {% endif %}
+</header>
+
+<!-- ── DESCRIPTION DE LA CIBLE ── -->
+<article class="guide-content settings-card list-section">
+    <!-- ── CAPTURE EXPLICATIVE ── -->
+    <figure class="guide-figure">
+      <img
+        src="{% static 'allelefounder/images/guides/target-variant.png' %}"
+        alt="Écran synthétique de la variante cible montrant la progression et les champs moléculaires structurés."
+        width="1440"
+        height="1400"
+      />
+      <figcaption>
+        Exemple synthétique : l’assemblage vient du contexte et les coordonnées,
+        allèles et nomenclatures sont saisis sans validation scientifique automatique.
+      </figcaption>
+    </figure>
+    <p class="guide-image-link">
+      <a href="{% static 'allelefounder/images/guides/target-variant.png' %}"
+        >Ouvrir la capture de la variante en taille réelle</a
+      >
+    </p>
+    <h2>Localisation et allèles</h2>
+    <dl>
+      <dt>Gène</dt>
+      <dd>Symbole ou identifiant stable du gène.</dd>
+      <dt>Chromosome et position</dt>
+      <dd>Chromosome autosomal de 1 à 22 et coordonnée positive sur l’assemblage choisi.</dd>
+      <dt>Allèles REF et ALT</dt>
+      <dd>Séquences distinctes composées uniquement des bases A, C, G et T.</dd>
+    </dl>
+    <h2>Nomenclature</h2>
+    <dl>
+      <dt>Transcrit</dt>
+      <dd>Référence du transcrit utilisée pour les notations.</dd>
+      <dt>HGVS c.</dt>
+      <dd>Notation nucléotidique obligatoire commençant par « c. ».</dd>
+      <dt>HGVS p.</dt>
+      <dd>Notation protéique facultative commençant par « p. » lorsqu’elle est renseignée.</dd>
+      <dt>Identifiant projet et rsID</dt>
+      <dd>Identifiant interne stable obligatoire et identifiant dbSNP facultatif au format « rs » suivi de chiffres.</dd>
+    </dl>
+    <h2>Sources de confirmation</h2>
+    <p>
+      La source de référence et sa date doivent être renseignées ensemble. La
+      même règle s’applique à la source d’annotation et à sa date. Ces champs
+      tracent une vérification humaine ; ils ne déclenchent aucune recherche
+      automatique dans une base externe.
+    </p>
+    <aside class="message" aria-label="Limite scientifique">
+      <strong>Pas de validation scientifique automatique</strong>
+      <p>Cette étape contrôle la structure des données, pas la justesse biologique de la variante.</p>
+    </aside>
+</article>
+{% endblock %}

@@ -8,7 +8,10 @@
     <h1>Familles et individus</h1>
     <p>Déclarez les FID, IID, SAMPLE_ID et relations familiales sans génotype.</p>
   </div>
-  <a class="button button-secondary" href="{% url 'studies:detail' study.public_id %}">Voir la synthèse</a>
+  <div class="action-group">
+    <a class="button button-secondary" href="{% url 'guides-app:families' %}?next={{ request.get_full_path|urlencode }}">Aide sur cette étape</a>
+    <a class="button button-secondary" href="{% url 'studies:detail' study.public_id %}">Voir la synthèse</a>
+  </div>
 </header>
 <div class="settings-grid">
   {% include "studies/_study_steps.html" %}

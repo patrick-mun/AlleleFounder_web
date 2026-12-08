@@ -177,6 +177,7 @@ class AccountViewTests(TestCase):
         self.assertContains(response, 'name="first_name"')
         self.assertContains(response, 'name="last_name"')
         self.assertContains(response, 'name="authentication_method"', count=2)
+        self.assertContains(response, reverse("guides-public:activate-account"))
         self.assertNotContains(response, "{{ field }}")
 
     def test_authenticated_user_cannot_create_another_invited_account(self) -> None:
@@ -450,6 +451,7 @@ class AccountViewTests(TestCase):
         self.assertContains(response, f'action="{reverse("accounts:dashboard")}"')
         self.assertContains(response, 'name="codes_saved"')
         self.assertContains(response, "required")
+        self.assertContains(response, reverse("guides-public:recover-access"))
 
     def test_team_is_isolated_to_active_organization(self) -> None:
         alpha = Organization.objects.create(name="Laboratoire Alpha")

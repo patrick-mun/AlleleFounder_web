@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Demander un accès — Aide AlleleFounder{% endblock %}
+{% block content %}
+<!-- ── PRÉSENTATION DU GUIDE ── -->
+<header class="page-heading page-heading-public">
+  <div>
+    <p class="eyebrow">Aide à l’accès</p>
+    <h1>Demander un accès</h1>
+    <p>La demande permet à un administrateur d’examiner votre besoin avant toute création de compte.</p>
+  </div>
+  <a class="button" href="{% url 'accounts:access-request' %}">Ouvrir le formulaire</a>
+</header>
+
+<div class="settings-grid">
+  {% include "guides/_public_help_nav.html" %}
+  <!-- ── DÉMARCHE ── -->
+  <article class="form-card">
+    <h2>Comment procéder</h2>
+    <ol>
+      <li>Indiquez votre adresse professionnelle.</li>
+      <li>Renseignez le nom de votre établissement ou laboratoire.</li>
+      <li>Expliquez brièvement pourquoi vous avez besoin d’AlleleFounder.</li>
+      <li>Relisez la demande, puis envoyez-la.</li>
+    </ol>
+    <h2>Informations interdites dans la demande</h2>
+    <p>
+      Ne saisissez aucune identité de participant, donnée clinique, donnée
+      génétique, clé d’accès, mot de passe ou code de vérification.
+    </p>
+    <h2>Ce qui se passe ensuite</h2>
+    <p>
+      Aucun compte n’est créé immédiatement. Un administrateur examine la
+      demande, choisit l’organisation et le rôle, puis envoie sa décision par
+      courriel. Une acceptation contient un lien personnel valable sept jours.
+    </p>
+    <p>
+      Si la demande est refusée, le message ne contient pas de détail sensible.
+      Vous pouvez contacter l’administrateur de votre établissement si une
+      information doit être complétée.
+    </p>
+  </article>
+</div>
+{% endblock %}

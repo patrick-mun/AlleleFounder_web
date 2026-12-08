@@ -1,0 +1,19 @@
+"""Administration technique des brouillons d'étude."""
+
+from django.contrib import admin
+
+from .models import Family, Individual, Study, StudyRevisionEvent, TargetVariant
+
+
+@admin.register(Study)
+class StudyAdmin(admin.ModelAdmin):
+    list_display = ("code", "name", "organization", "status", "revision")
+    list_filter = ("status", "assembly", "organization")
+    search_fields = ("code", "name")
+    readonly_fields = ("public_id", "revision", "created_at", "updated_at")
+
+
+admin.site.register(TargetVariant)
+admin.site.register(Family)
+admin.site.register(Individual)
+admin.site.register(StudyRevisionEvent)

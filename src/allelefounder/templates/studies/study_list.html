@@ -1,0 +1,82 @@
+{% extends "base_app.html" %}
+{% block title %}Études — AlleleFounder{% endblock %}
+{% block content %}
+<!-- ── LISTE DES ÉTUDES ── -->
+<header class="page-heading">
+  <div>
+    <p class="eyebrow">{{ organization.name }}</p>
+    <h1>Études</h1>
+    <p>Préparez le contexte, la cible et les familles avant tout import.</p>
+  </div>
+  {% if can_write_studies %}
+  <a class="button" href="{% url 'studies:create' %}">Nouvelle étude</a>
+  {% endif %}
+</header>
+<form class="form-card" method="get" role="search">
+  <div class="form-field">
+    <label for="study-search">Rechercher</label>
+    <input
+      id="study-search"
+      name="q"
+      type="search"
+      value="{{ search }}"
+      placeholder="Code ou nom de l’étude"
+    />
+  </div>
+  <div class="form-field">
+    <label for="study-status">État</label>
+    <select id="study-status" name="status">
+      <option value="">Tous les états</option>
+      {% for value, label in status_choices %}
+      {% if selected_status == value %}
+      <option value="{{ value }}" selected>{{ label }}</option>
+      {% else %}
+      <option value="{{ value }}">{{ label }}</option>
+      {% endif %}
+      {% endfor %}
+    </select>
+  </div>
+  <div class="action-group">
+    <button type="submit">Filtrer</button>
+    <a class="button button-secondary" href="{% url 'studies:list' %}">Réinitialiser</a>
+  </div>
+</form>
+{% if studies %}
+<div class="table-wrap list-section">
+  <table>
+    <caption>Études de l’organisation</caption>
+    <thead>
+      <tr>
+        <th scope="col">Code</th>
+        <th scope="col">Nom</th>
+        <th scope="col">Assemblage</th>
+        <th scope="col">État</th>
+        <th scope="col">Révision</th>
+        <th scope="col">Dernière modification</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for study in studies %}
+      <tr>
+        <td><a href="{% url 'studies:detail' study.public_id %}">{{ study.code }}</a></td>
+        <td>{{ study.name }}</td>
+        <td>{{ study.assembly }}</td>
+        <td><span class="status">{{ study.get_status_display }}</span></td>
+        <td>{{ study.revision }}</td>
+        <td>{{ study.updated_at|date:"d/m/Y H:i" }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<section class="empty-panel list-section">
+  <p class="eyebrow">Aucun résultat</p>
+  <h2>Aucune étude ne correspond à cette vue</h2>
+  <p>Créez un brouillon ou modifiez les critères de recherche.</p>
+  {% if can_write_studies %}
+  <a class="button" href="{% url 'studies:create' %}">Créer une étude</a>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,101 @@
+{% extends "base_app.html" %}
+{% block title %}Sources · {{ study.code }} — AlleleFounder{% endblock %}
+{% block content %}
+<!-- ── SOURCES SYNTHÉTIQUES ── -->
+<header class="page-heading">
+  <div>
+    <p class="eyebrow">Étape 4 sur 7 · {{ study.code }}</p>
+    <h1>Sources des individus</h1>
+    <p>Déposez des fichiers synthétiques, puis confirmez chaque rattachement à un individu.</p>
+  </div>
+  <div class="action-group">
+    <a class="button button-secondary" href="{% url 'guides-app:sources' %}?next={{ request.get_full_path|urlencode }}">Aide sur cette étape</a>
+    <a class="button button-secondary" href="{% url 'studies:detail' study.public_id %}">Voir la synthèse</a>
+  </div>
+</header>
+<div class="settings-grid">
+  {% include "studies/_study_steps.html" %}
+  <section class="form-card">
+    <p class="eyebrow">Quarantaine technique</p>
+    <h2>Déposer des sources</h2>
+    {% if scanner_simulated %}
+    <p class="status">Développement local : le contrôle antimalware est simulé et clairement tracé.</p>
+    {% endif %}
+    {% if can_write_studies and upload_enabled %}
+    <form method="post" enctype="multipart/form-data" action="{% url 'evidence:upload' study.public_id %}">
+      {% csrf_token %}
+      {% include "studies/_form_fields.html" with form=upload_form %}
+      <button type="submit">Déposer les fichiers</button>
+    </form>
+    {% elif not upload_enabled %}
+    <p>Le stockage de dépôt n’est pas activé dans cet environnement.</p>
+    {% else %}
+    <p>Votre rôle permet uniquement de consulter les sources.</p>
+    {% endif %}
+  </section>
+</div>
+<!-- ── INVENTAIRE ET RATTACHEMENTS ── -->
+<section class="list-section settings-card">
+  <p class="eyebrow">{{ source_count }} source{{ source_count|pluralize }} validée{{ source_count|pluralize }}</p>
+  <h2>Inventaire technique</h2>
+  {% if sources %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Nom affiché</th>
+          <th scope="col">État</th>
+          <th scope="col">Intégrité</th>
+          <th scope="col">Rattachement confirmé</th>
+          {% if can_write_studies %}<th scope="col">Action</th>{% endif %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for source in sources %}
+        <tr>
+          <td>{{ source.original_name }}</td>
+          <td>
+            {{ source.get_status_display }}<br/>
+            <small>{{ source.get_scan_status_display }}</small>
+          </td>
+          <td>
+            {% if source.sha256 %}SHA-256 {{ source.sha256|slice:":12" }}… · {{ source.size_bytes|filesizeformat }}{% else %}—{% endif %}
+          </td>
+          <td>
+            {% for link in source.active_links %}
+              {{ link.individual.family.family_code }} / {{ link.individual.individual_code }}
+            {% empty %}
+              {% if source.suggested_individual %}Suggestion à confirmer : {{ source.suggested_individual.sample_id }}{% else %}Aucun{% endif %}
+            {% endfor %}
+          </td>
+          {% if can_write_studies %}
+          <td>
+            {% for link in source.active_links %}
+              <form method="post" action="{% url 'evidence:unassign' study.public_id link.public_id %}">
+                {% csrf_token %}
+                <input type="hidden" name="revision" value="{{ study.revision }}"/>
+                <button class="button button-secondary button-small" type="submit">Retirer</button>
+              </form>
+            {% empty %}
+              {% if source.status == "VALIDATED" %}
+              <form method="post" action="{% url 'evidence:assign' study.public_id source.public_id %}">
+                {% csrf_token %}
+                {{ assignment_form.revision }}
+                {{ assignment_form.individual.label_tag }}
+                {{ assignment_form.individual }}
+                <button class="button button-small" type="submit">Confirmer</button>
+              </form>
+              {% endif %}
+            {% endfor %}
+          </td>
+          {% endif %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="empty-state">Aucune source n’a encore été déposée.</p>
+  {% endif %}
+</section>
+{% endblock %}

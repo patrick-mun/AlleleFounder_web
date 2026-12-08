@@ -1,0 +1,21 @@
+{% extends "base_app.html" %}
+{% block title %}Individu · {{ study.code }} — AlleleFounder{% endblock %}
+{% block content %}
+<!-- ── INDIVIDU ── -->
+<header class="page-heading">
+  <div>
+    <p class="eyebrow">{{ study.code }} · FID {{ family.family_code }}</p>
+    <h1>{% if form.instance.pk %}Modifier {{ form.instance.individual_code }}{% else %}Ajouter un individu{% endif %}</h1>
+    <p>Les parents proposés sont limités à cette famille. Aucun génotype n’est demandé.</p>
+  </div>
+  <div class="action-group">
+    <a class="button button-secondary" href="{% url 'guides-app:families' %}?next={{ request.get_full_path|urlencode }}">Aide sur les individus</a>
+    <a class="button button-secondary" href="{% url 'studies:families' study.public_id %}">Retour aux familles</a>
+  </div>
+</header>
+<form class="form-card form-card-compact" method="post">
+  {% csrf_token %}
+  {% include "studies/_form_fields.html" %}
+  <button type="submit">Enregistrer l’individu</button>
+</form>
+{% endblock %}

@@ -14,6 +14,7 @@
       Ne transmettez aucune donnée génétique, clinique ou directement
       identifiable dans cette demande.
     </p>
+    <a href="{% url 'guides-public:request-access' %}">Aide pour remplir cette demande</a>
   </div>
   <form class="form-card" method="post">
     {% csrf_token %}{{ form.non_field_errors }} {% for field in form %}

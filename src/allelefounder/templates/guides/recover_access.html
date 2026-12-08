@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Récupérer son accès — Aide AlleleFounder{% endblock %}
+{% block content %}
+<!-- ── PRÉSENTATION DU GUIDE ── -->
+<header class="page-heading page-heading-public">
+  <div>
+    <p class="eyebrow">Aide à l’accès</p>
+    <h1>Récupérer son accès</h1>
+    <p>La solution dépend de l’élément indisponible : mot de passe, second facteur ou clé d’accès.</p>
+  </div>
+</header>
+
+<div class="settings-grid">
+  {% include "guides/_public_help_nav.html" %}
+  <!-- ── SOLUTIONS DISPONIBLES ── -->
+  <article class="form-card">
+    <h2>Mot de passe oublié</h2>
+    <p>
+      Demandez un lien de réinitialisation avec votre adresse professionnelle.
+      La réinitialisation du mot de passe ne supprime pas la double vérification.
+    </p>
+    <a class="button button-secondary" href="{% url 'account_reset_password' %}">Réinitialiser mon mot de passe</a>
+    <h2>Application de codes indisponible</h2>
+    <p>
+      Sur l’écran de double vérification, choisissez une option alternative puis
+      utilisez un code de récupération non encore consommé. Chaque code est à
+      usage unique.
+    </p>
+    <h2>Clé d’accès indisponible</h2>
+    <p>
+      Essayez une autre clé déjà enregistrée ou la méthode mot de passe et code
+      temporaire si elle existe pour votre compte. Une clé d’accès supprimée de
+      tous vos appareils ne peut pas être reconstituée.
+    </p>
+    <h2>Aucun moyen de récupération disponible</h2>
+    <p>
+      La réinitialisation autonome complète de la double authentification n’est
+      pas disponible actuellement. Contactez l’administrateur AlleleFounder de
+      votre établissement. Il vérifiera votre identité selon la procédure
+      institutionnelle avant toute intervention.
+    </p>
+    <aside class="message" aria-label="Consigne de sécurité">
+      <strong>Ne communiquez aucun secret</strong>
+      <p>
+        Un administrateur légitime ne vous demandera jamais votre mot de passe,
+        un code temporaire, un code de récupération ou le contenu d’une clé d’accès.
+      </p>
+    </aside>
+  </article>
+</div>
+{% endblock %}

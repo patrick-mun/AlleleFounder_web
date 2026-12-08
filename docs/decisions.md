@@ -72,18 +72,36 @@ Les écarts à ne pas masquer sont :
 - administration globale séparée des organisations : un superutilisateur
   supervise la plateforme sans adhésion métier ni accès implicite aux données
   d'un établissement.
-- prévisualisation développeur explicite, limitée au réglage local, sans
-  `Membership` persistée et en lecture seule ; elle ne constitue jamais une
-  autorisation de production.
+- simulation développeur explicite, limitée au réglage local et sans
+  `Membership` persistée ; les écritures restent bloquées par défaut et ne sont
+  permises que par un second réglage explicite du compose local. Elle ne
+  constitue jamais une autorisation de production.
+- application `studies` séparant modèles, formulaires, sélecteurs tenantés,
+  services transactionnels et vues ; Administrateur et Analyste modifient les
+  brouillons, Relecteur et Lecteur les consultent.
+- révision optimiste explicite sur `Study` et historique ciblé
+  `StudyRevisionEvent` ; toute écriture verrouille l’étude et refuse une
+  révision obsolète sans écrasement.
+- application `evidence` séparant stockage, inspection technique, scan,
+  services transactionnels, sélecteurs tenantés et vues ; PostgreSQL ne conserve
+  que les métadonnées et une clé de stockage opaque générée par le serveur.
+- pour le développement local du lot 4 seulement : volume Docker persistant,
+  fichiers synthétiques UTF-8 `.txt`, `.tsv` ou `.csv`, limite de 10 Mio et scan
+  antimalware simulé portant l’état explicite `SIMULATED_CLEAN`.
+- rattachement source–individu toujours confirmé par un humain ; la suggestion
+  exacte issue de `SAMPLE_ID` ne crée jamais une association active seule.
+- preuve de génotype cible explicitement liée à une source active, versionnée et
+  limitée aux allèles REF/ALT déclarés ; aucune donnée clinique ou familiale ne
+  participe à sa détermination.
 
 ## 4. Proposé
 
 - paquet source sous `src/allelefounder/` ;
-- applications Django séparées `studies`, `evidence`, `snapshots`, `analyses`,
-  `artifacts`, `audit` et `integration` ;
-- révision courante explicite sur `Study`, avec nouvel instantané immuable à
-  chaque gel ; une table de révision séparée sera introduite seulement si les
-  parcours du lot 3 en démontrent le besoin ;
+- applications Django séparées `evidence`, `snapshots`, `analyses`,
+  `artifacts`, `audit` et `integration` ; l’application `studies` est désormais
+  décidée et implémentée ;
+- nouvel instantané immuable à chaque gel, à confirmer au lot 5 sur la base de
+  la révision courante déjà implémentée ;
 - compilation déterministe dans des services purs, puis validation autoritative
   via l’adaptateur de la version épinglée du moteur ;
 - invitation privée, adresse vérifiée et MFA pour le premier pilote ;
@@ -111,7 +129,7 @@ par la migration initiale `accounts.0001_initial` avant toute migration métier.
 | Échéance | Décision bloquante |
 |---|---|
 | Lot 2 | stratégie d’intégration future au SSO CHU ; la bibliothèque MFA/invitation est désormais décidée |
-| Lot 4 | backend objet initial, chiffrement, tailles, formats et rétention des imports |
+| Lot 4 | le backend local, la taille et les formats synthétiques sont décidés ; le backend institutionnel, son chiffrement et la rétention restent bloquants avant préproduction |
 | Lot 5 | entrée publique supportée pour valider toutes les entrées V2 compilées |
 | Lot 6 | broker, sémantique de livraison, verrouillage et contrat de reprise |
 | Lot 7 | digest de l’image scientifique, manifeste de build et limites de ressources |
@@ -128,6 +146,11 @@ par la migration initiale `accounts.0001_initial` avant toute migration métier.
 - API publique ;
 - suppression définitive et durée de conservation ;
 - annulation d’un run scientifique.
+
+Le backend de stockage institutionnel (objet ou équivalent interne), le
+chiffrement au repos, le scan antimalware réel et la politique de rétention sont
+**ouverts**. Le stockage local du lot 4 est **interdit** pour des données réelles
+et ne vaut pas décision de production.
 
 ## 7. Interdit par l’architecture
 

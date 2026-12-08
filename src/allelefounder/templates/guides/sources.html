@@ -1,0 +1,77 @@
+{% extends "base_app.html" %}
+{% load static %}
+{% block title %}Sources et rattachements — Aide AlleleFounder{% endblock %}
+{% block content %}
+<!-- ── PRÉSENTATION DU GUIDE ── -->
+<header class="page-heading">
+  <div>
+    <p class="eyebrow">Étape 4</p>
+    <h1>Déposer et rattacher les sources</h1>
+    <p>Un fichier validé techniquement doit toujours être rattaché manuellement à son individu.</p>
+  </div>
+  {% if return_url %}
+  <a class="button button-secondary" href="{{ return_url }}">Revenir à l’étape</a>
+  {% else %}
+  <a class="button button-secondary" href="{% url 'studies:list' %}">Revenir aux études</a>
+  {% endif %}
+</header>
+
+<!-- ── DÉPÔT ET CONFIRMATION ── -->
+<article class="guide-content settings-card list-section">
+    <!-- ── CAPTURE EXPLICATIVE ── -->
+    <figure class="guide-figure">
+      <img
+        src="{% static 'allelefounder/images/guides/sources.png' %}"
+        alt="Écran synthétique des sources montrant le dépôt technique et un rattachement confirmé à un individu fictif."
+        width="1440"
+        height="1400"
+      />
+      <figcaption>
+        Exemple synthétique : le dépôt et l’inventaire technique sont distincts ;
+        le rattachement à l’individu reste une confirmation humaine.
+      </figcaption>
+    </figure>
+    <p class="guide-image-link">
+      <a href="{% static 'allelefounder/images/guides/sources.png' %}"
+        >Ouvrir la capture des sources en taille réelle</a
+      >
+    </p>
+    <h2>Limites de la version actuelle</h2>
+    <ul>
+      <li>Données synthétiques uniquement.</li>
+      <li>Formats texte UTF-8 `.txt`, `.tsv` ou `.csv`.</li>
+      <li>Dix fichiers au maximum par dépôt et 10 Mio par fichier.</li>
+      <li>Un en-tête délimité et au moins une ligne de données.</li>
+      <li>Les fichiers ACPA réels et volumineux ne sont pas encore pris en charge.</li>
+    </ul>
+    <h2>États techniques</h2>
+    <dl>
+      <dt>En quarantaine</dt>
+      <dd>Le fichier est isolé en attente des contrôles techniques.</dd>
+      <dt>Validé techniquement</dt>
+      <dd>Le format minimal, la taille, l’empreinte et le scan configuré ont été traités. Cet état ne valide pas le contenu scientifique.</dd>
+      <dt>Rejeté ou indisponible</dt>
+      <dd>Le dépôt n’est pas utilisable ; consultez le message technique et corrigez le fichier ou l’environnement.</dd>
+    </dl>
+    <h2>Confirmer le rattachement</h2>
+    <ol>
+      <li>Vérifiez le nom, la taille et le début de l’empreinte SHA-256.</li>
+      <li>Contrôlez la famille, l’IID et le SAMPLE_ID de l’individu.</li>
+      <li>Sélectionnez l’individu puis confirmez explicitement.</li>
+    </ol>
+    <p>
+      Un nom de fichier identique au SAMPLE_ID crée seulement une suggestion.
+      Une source ne peut avoir qu’un individu actif et un individu ne peut avoir
+      qu’une source active.
+    </p>
+    <h2>Retirer un rattachement</h2>
+    <p>
+      Le retrait désactive aussi la preuve de génotype active liée à cette
+      source. Il ne transforme pas une absence de preuve en résultat négatif.
+    </p>
+    <aside class="message" aria-label="Scan de développement">
+      <strong>Environnement local</strong>
+      <p>La mention « scan simulé sans alerte » décrit une simulation de développement, pas un contrôle antimalware réel.</p>
+    </aside>
+</article>
+{% endblock %}

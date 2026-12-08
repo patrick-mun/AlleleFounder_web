@@ -1,6 +1,7 @@
 # Modèle métier initial
 
-**Statut :** proposé pour validation avant migrations
+**Statut :** décidé et migré pour les entités des lots 1 à 3 ; proposé pour les
+entités des lots suivants
 
 **Principe :** le domaine web décrit la préparation et la traçabilité ; il ne
 reproduit pas le modèle scientifique interne du moteur.
@@ -96,6 +97,14 @@ par une autre relation.
   l'étude.
 - Le statut clinique et le groupe ne sont jamais une source de génotype.
 
+**Décidé au lot 3 :** `Study`, `TargetVariant`, `Family` et `Individual` sont
+implémentés dans l’application `studies`. `Individual` conserve aussi une
+relation directe vers `Study` afin que PostgreSQL garantisse l’unicité de
+`sample_id` dans l’étude ; le service vérifie systématiquement que cette étude
+est celle de la famille. Un `StudyRevisionEvent` minimal conserve l’auteur,
+l’action, la date et le numéro de chaque révision sans recopier la charge
+métier.
+
 ## 4. Sources et preuves
 
 ### SourceFile
@@ -126,6 +135,14 @@ par une autre relation.
 - La provenance clinique ou le groupe sont interdits comme origine.
 - Les anciennes preuves ne sont pas écrasées : une correction crée une nouvelle
   version et invalide les aperçus non gelés concernés.
+
+**Décidé au lot 4 :** ces trois objets sont implémentés dans l’application
+`evidence` avec une relation directe vers l’organisation et l’étude. Le blob
+reste hors de PostgreSQL, sous une clé générée opaque. Une correspondance exacte
+entre le nom du fichier et `SAMPLE_ID` n’est qu’une suggestion : seule la
+confirmation d’un Analyste ou Administrateur crée `IndividualSource`. Une preuve
+cible référence obligatoirement cette association active et n’accepte que les
+deux allèles de la cible définie pour l’étude.
 
 ## 5. Gel et analyses
 

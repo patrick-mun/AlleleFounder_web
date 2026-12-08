@@ -11,6 +11,14 @@ from allelefounder.accounts.tests.test_views import AccountViewTests
 from allelefounder.common.tests.test_logging import SafeJsonFormatterTests
 from allelefounder.config.tests.test_environment import EnvironmentTests
 from allelefounder.config.tests.test_health import HealthTests
+from allelefounder.evidence.tests.test_inspection import EvidenceInspectionTests
+from allelefounder.evidence.tests.test_services import EvidenceServiceTests
+from allelefounder.evidence.tests.test_storage import FileSystemEvidenceStorageTests
+from allelefounder.evidence.tests.test_views import EvidenceViewTests
+from allelefounder.guides.tests.test_views import GuideViewTests
+from allelefounder.studies.tests.test_models import StudyModelTests
+from allelefounder.studies.tests.test_services import StudyServiceTests
+from allelefounder.studies.tests.test_views import StudyViewTests
 
 __all__ = [
     "AccessRequestServiceTests",
@@ -22,4 +30,12 @@ __all__ = [
     "AccountViewTests",
     "SafeJsonFormatterTests",
     "UserManagerTests",
+    "EvidenceInspectionTests",
+    "EvidenceServiceTests",
+    "FileSystemEvidenceStorageTests",
+    "EvidenceViewTests",
+    "GuideViewTests",
+    "StudyModelTests",
+    "StudyServiceTests",
+    "StudyViewTests",
 ]

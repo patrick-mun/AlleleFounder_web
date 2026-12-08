@@ -1,0 +1,59 @@
+{% extends "base_app.html" %}
+{% block title %}Génotypes cibles · {{ study.code }} — AlleleFounder{% endblock %}
+{% block content %}
+<!-- ── PREUVES CIBLES ── -->
+<header class="page-heading">
+  <div>
+    <p class="eyebrow">Étape 5 sur 7 · {{ study.code }}</p>
+    <h1>Preuves du génotype cible</h1>
+    <p>Consignez une preuve explicite liée à la source confirmée, sans aucune inférence clinique ou familiale.</p>
+  </div>
+  <div class="action-group">
+    <a class="button button-secondary" href="{% url 'guides-app:genotypes' %}?next={{ request.get_full_path|urlencode }}">Aide sur cette étape</a>
+    <a class="button button-secondary" href="{% url 'studies:detail' study.public_id %}">Voir la synthèse</a>
+  </div>
+</header>
+<div class="settings-grid">
+  {% include "studies/_study_steps.html" %}
+  <section class="settings-card">
+    <p class="eyebrow">Progression</p>
+    <h2>{{ genotype_count }} preuve{{ genotype_count|pluralize }} active{{ genotype_count|pluralize }}</h2>
+    <p>Une modification crée une nouvelle version et conserve l’historique.</p>
+  </section>
+</div>
+<section class="list-section settings-card">
+  <h2>Individus déclarés</h2>
+  {% if individuals %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Famille / IID</th>
+          <th scope="col">SAMPLE_ID</th>
+          <th scope="col">Source active</th>
+          <th scope="col">Preuve active</th>
+          <th scope="col">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for individual in individuals %}
+        <tr>
+          <td>{{ individual.family.family_code }} / {{ individual.individual_code }}</td>
+          <td>{{ individual.sample_id }}</td>
+          <td>
+            {% for link in individual.active_source_links %}{{ link.source_file.original_name }}{% empty %}—{% endfor %}
+          </td>
+          <td>
+            {% for evidence in individual.active_genotype_evidence %}{{ evidence.genotype }} · v{{ evidence.version }}{% empty %}—{% endfor %}
+          </td>
+          <td><a href="{% url 'evidence:genotype-edit' study.public_id individual.public_id %}">{% if can_write_studies %}Renseigner ou modifier{% else %}Consulter{% endif %}</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="empty-state">Aucun individu n’est déclaré.</p>
+  {% endif %}
+</section>
+{% endblock %}

@@ -34,3 +34,5 @@ select = ["B", "E", "F", "I", "SIM", "UP"]
 
 [tool.ruff.lint.per-file-ignores]
 "src/allelefounder/accounts/migrations/*.py" = ["E501"]
+"src/allelefounder/studies/migrations/*.py" = ["E501", "I001"]
+"src/allelefounder/evidence/migrations/*.py" = ["E501", "I001"]

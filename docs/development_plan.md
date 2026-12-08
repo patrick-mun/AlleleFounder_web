@@ -169,6 +169,9 @@ utilisables sur ordinateur et mobile et reprennent la hiérarchie des figures 4
 
 ## Lot 3 — études, variants, familles et individus
 
+**Statut :** première tranche fonctionnelle implémentée le 7 décembre 2026 ;
+revue manuelle du parcours en cours avant clôture.
+
 ### Livrables
 
 - `Study`, `TargetVariant`, `Family`, `Individual` et parcours étapes 1 à 3.

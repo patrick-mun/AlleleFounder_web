@@ -1,0 +1,31 @@
+"""Routes du parcours de préparation des études."""
+
+from django.urls import path
+
+from . import views
+
+app_name = "studies"
+
+urlpatterns = [
+    path("", views.study_list, name="list"),
+    path("new/", views.study_create, name="create"),
+    path("<uuid:public_id>/", views.study_detail, name="detail"),
+    path("<uuid:public_id>/context/", views.study_context, name="context"),
+    path("<uuid:public_id>/target/", views.target_variant, name="target"),
+    path("<uuid:public_id>/families/", views.families, name="families"),
+    path(
+        "<uuid:public_id>/families/add/",
+        views.family_create,
+        name="family-create",
+    ),
+    path(
+        "<uuid:public_id>/families/<uuid:family_id>/individuals/add/",
+        views.individual_create,
+        name="individual-create",
+    ),
+    path(
+        "<uuid:public_id>/families/<uuid:family_id>/individuals/<uuid:individual_id>/",
+        views.individual_edit,
+        name="individual-edit",
+    ),
+]

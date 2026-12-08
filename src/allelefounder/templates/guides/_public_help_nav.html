@@ -1,0 +1,11 @@
+<!-- ── NAVIGATION DE L’AIDE ── -->
+<nav class="settings-card" aria-label="Rubriques d’aide à l’accès">
+  <p class="eyebrow">Aide à l’accès</p>
+  <ul class="link-list">
+    <li><a href="{% url 'guides-public:request-access' %}">Demander un accès</a></li>
+    <li><a href="{% url 'guides-public:activate-account' %}">Activer son compte</a></li>
+    <li><a href="{% url 'guides-public:login' %}">Se connecter</a></li>
+    <li><a href="{% url 'guides-public:recover-access' %}">Récupérer son accès</a></li>
+  </ul>
+  <a href="{% url 'guides-public:index' %}">Revenir au Centre d’aide</a>
+</nav>

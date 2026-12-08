@@ -1,0 +1,67 @@
+{% extends "base_app.html" %}
+{% load static %}
+{% block title %}Preuves du génotype cible — Aide AlleleFounder{% endblock %}
+{% block content %}
+<!-- ── PRÉSENTATION DU GUIDE ── -->
+<header class="page-heading">
+  <div>
+    <p class="eyebrow">Étape 5</p>
+    <h1>Consigner une preuve du génotype cible</h1>
+    <p>La preuve doit être explicite, sourcée et liée à la source active de l’individu.</p>
+  </div>
+  {% if return_url %}
+  <a class="button button-secondary" href="{{ return_url }}">Revenir à l’étape</a>
+  {% else %}
+  <a class="button button-secondary" href="{% url 'studies:list' %}">Revenir aux études</a>
+  {% endif %}
+</header>
+
+<!-- ── PREUVE CIBLE ── -->
+<article class="guide-content settings-card list-section">
+    <!-- ── CAPTURE EXPLICATIVE ── -->
+    <figure class="guide-figure">
+      <img
+        src="{% static 'allelefounder/images/guides/genotypes.png' %}"
+        alt="Écran synthétique des preuves cibles avec trois individus fictifs, une source active et une preuve versionnée."
+        width="1440"
+        height="1400"
+      />
+      <figcaption>
+        Exemple synthétique : une preuve apparaît seulement avec sa source active
+        et sa version ; les autres individus restent sans résultat.
+      </figcaption>
+    </figure>
+    <p class="guide-image-link">
+      <a href="{% static 'allelefounder/images/guides/genotypes.png' %}"
+        >Ouvrir la capture des preuves en taille réelle</a
+      >
+    </p>
+    <h2>Prérequis</h2>
+    <ul>
+      <li>La variante cible est renseignée.</li>
+      <li>L’individu possède une source validée et confirmée.</li>
+      <li>Le génotype provient réellement de cette source.</li>
+    </ul>
+    <h2>Champs de la preuve</h2>
+    <dl>
+      <dt>Génotype cible</dt>
+      <dd>Deux allèles séparés par `/` ou `|`. Chaque allèle doit être exactement REF ou ALT, par exemple `A/G`.</dd>
+      <dt>Identifiant de la source</dt>
+      <dd>Code stable décrivant la provenance de la mesure. Un statut clinique, un groupe, une famille ou un phénotype sont interdits.</dd>
+      <dt>Méthode de mesure</dt>
+      <dd>Code stable de la méthode ayant produit ou confirmé la mesure.</dd>
+      <dt>Niveau de vérification</dt>
+      <dd>« Déclaré » indique une saisie sourcée ; « Confirmé » indique qu’une vérification humaine supplémentaire a été réalisée.</dd>
+    </dl>
+    <h2>Versionnement</h2>
+    <p>
+      Une correction crée une nouvelle version et désactive la précédente sans
+      l’effacer. La liste présente uniquement la preuve active et son numéro de
+      version.
+    </p>
+    <aside class="message" aria-label="Limite de la preuve cible">
+      <strong>Une preuve explicite n’est pas une conclusion scientifique</strong>
+      <p>Elle trace une mesure cible. Elle ne démontre ni un effet fondateur ni une relation causale.</p>
+    </aside>
+</article>
+{% endblock %}

@@ -64,7 +64,8 @@ def app_access_required(*, roles: tuple[str, ...] = ()) -> Callable[[View], View
                 developer_context = _developer_preview_context(request)
                 if developer_context is None:
                     return redirect("accounts:platform-dashboard")
-                if request.method not in SAFE_PREVIEW_METHODS:
+                preview_writable = settings.DEVELOPER_PREVIEW_WRITE_ENABLED
+                if request.method not in SAFE_PREVIEW_METHODS and not preview_writable:
                     return redirect("permission-denied")
                 organization, membership = developer_context
                 if roles and membership.role not in roles:
@@ -72,6 +73,7 @@ def app_access_required(*, roles: tuple[str, ...] = ()) -> Callable[[View], View
                 request.organization = organization  # type: ignore[attr-defined]
                 request.membership = membership  # type: ignore[attr-defined]
                 request.developer_preview = True  # type: ignore[attr-defined]
+                request.developer_preview_writable = preview_writable  # type: ignore[attr-defined]
                 return view(request, *args, **kwargs)
             if not EmailAddress.objects.filter(
                 user=request.user, email=request.user.email, verified=True
@@ -98,6 +100,7 @@ def app_access_required(*, roles: tuple[str, ...] = ()) -> Callable[[View], View
             request.organization = membership.organization  # type: ignore[attr-defined]
             request.membership = membership  # type: ignore[attr-defined]
             request.developer_preview = False  # type: ignore[attr-defined]
+            request.developer_preview_writable = False  # type: ignore[attr-defined]
             return view(request, *args, **kwargs)
 
         return cast(View, wrapped)

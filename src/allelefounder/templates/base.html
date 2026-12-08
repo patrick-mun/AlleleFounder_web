@@ -22,6 +22,7 @@
         <ul class="public-nav-list">
           <li><a href="{% url 'home' %}#fonctionnement">Fonctionnement</a></li>
           <li><a href="{% url 'home' %}#securite">Sécurité</a></li>
+          <li><a href="{% url 'guides-public:index' %}">Aide</a></li>
           {% if user.is_authenticated %}
           {% if user.is_staff %}
           <li>
@@ -75,7 +76,10 @@
     <!-- ── PIED DE PAGE ── -->
     <footer class="public-footer">
       <p>Outil d’aide à l’analyse — validation scientifique requise.</p>
-      <p>Aucune donnée génétique réelle dans cette version de démonstration.</p>
+      <p>
+        Aucune donnée génétique réelle dans cette version de démonstration ·
+        <a href="{% url 'guides-public:index' %}">Consulter l’aide</a>
+      </p>
     </footer>
   </body>
 </html>

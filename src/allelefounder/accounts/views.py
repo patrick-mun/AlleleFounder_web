@@ -78,6 +78,7 @@ def platform_dashboard(request: HttpRequest) -> HttpResponse:
         ).count(),
         "active_accounts": User.objects.filter(is_active=True).count(),
         "developer_preview_enabled": settings.DEVELOPER_PREVIEW_ENABLED,
+        "developer_preview_write_enabled": (settings.DEVELOPER_PREVIEW_WRITE_ENABLED),
         "developer_preview_form": DeveloperPreviewForm(
             initial={"role": Membership.Role.ADMIN}
         ),
@@ -108,7 +109,15 @@ def start_developer_preview(request: HttpRequest) -> HttpResponse:
         target_type="organization",
         target_id=str(organization.public_id),
     )
-    messages.success(request, "Prévisualisation développeur activée en lecture seule.")
+    if settings.DEVELOPER_PREVIEW_WRITE_ENABLED:
+        messages.success(
+            request,
+            "Simulation développeur activée avec les écritures locales.",
+        )
+    else:
+        messages.success(
+            request, "Prévisualisation développeur activée en lecture seule."
+        )
     return redirect("accounts:dashboard")
 
 
@@ -319,8 +328,18 @@ def organization_select(request: HttpRequest) -> HttpResponse:
 
 @app_access_required()
 def dashboard(request: HttpRequest) -> HttpResponse:
-    """Affiche le tableau de bord vide du lot 2."""
-    return render(request, "accounts/dashboard.html", _app_context(request))
+    """Affiche la synthèse fonctionnelle de l'organisation active."""
+    context = _app_context(request)
+    context["study_count"] = request.organization.studies.filter(  # type: ignore[attr-defined]
+        status="DRAFT"
+    ).count()
+    context["can_write_studies"] = (
+        not context["developer_preview"] or context["developer_preview_writable"]
+    ) and request.membership.role in (  # type: ignore[attr-defined]
+        Membership.Role.ADMIN,
+        Membership.Role.ANALYST,
+    )
+    return render(request, "accounts/dashboard.html", context)
 
 
 @app_access_required()
@@ -420,4 +439,7 @@ def _app_context(request: HttpRequest) -> dict[str, object]:
         "organization": request.organization,  # type: ignore[attr-defined]
         "membership": request.membership,  # type: ignore[attr-defined]
         "developer_preview": getattr(request, "developer_preview", False),
+        "developer_preview_writable": getattr(
+            request, "developer_preview_writable", False
+        ),
     }

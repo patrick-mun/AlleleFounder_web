@@ -1,0 +1,62 @@
+{% extends "base_app.html" %}
+{% block title %}{{ study.code }} — AlleleFounder{% endblock %}
+{% block content %}
+<!-- ── SYNTHÈSE DE L’ÉTUDE ── -->
+<header class="page-heading">
+  <div>
+    <p class="eyebrow">{{ study.code }} · révision {{ study.revision }}</p>
+    <h1>{{ study.name }}</h1>
+    <p>{{ study.description|default:"Aucune description renseignée." }}</p>
+  </div>
+  <div class="action-group">
+    <a class="button button-secondary" href="{% url 'guides-app:index' %}">Aide pour préparer cette étude</a>
+    <span class="status">{{ study.get_status_display }}</span>
+  </div>
+</header>
+<div class="settings-grid">
+  {% include "studies/_study_steps.html" %}
+  <section class="settings-card">
+    <p class="eyebrow">Synthèse</p>
+    <h2>Préparation actuelle</h2>
+    <ul class="simple-list">
+      <li><span>Assemblage</span><strong>{{ study.assembly }}</strong></li>
+      <li><span>Variante cible</span><strong>{% if has_target %}Renseignée{% else %}À faire{% endif %}</strong></li>
+      <li><span>Familles</span><strong>{{ family_count }}</strong></li>
+      <li><span>Individus</span><strong>{{ individual_count }}</strong></li>
+      <li><span>Sources validées</span><strong>{{ source_count }}</strong></li>
+      <li><span>Sources rattachées</span><strong>{{ assigned_source_count }}</strong></li>
+      <li><span>Preuves cibles</span><strong>{{ genotype_count }}</strong></li>
+    </ul>
+  </section>
+</div>
+<section class="list-section">
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">Traçabilité</p>
+      <h2>Historique du brouillon</h2>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Révision</th>
+          <th scope="col">Action</th>
+          <th scope="col">Auteur</th>
+          <th scope="col">Date</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for event in revision_events %}
+        <tr>
+          <td>{{ event.revision }}</td>
+          <td>{{ event.action }}</td>
+          <td>{{ event.actor.email }}</td>
+          <td>{{ event.created_at|date:"d/m/Y H:i" }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

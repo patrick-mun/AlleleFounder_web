@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}Centre d’aide — AlleleFounder{% endblock %}
+{% block content %}
+<!-- ── PRÉSENTATION DE L’AIDE ── -->
+<header class="page-heading page-heading-public">
+  <div>
+    <p class="eyebrow">Documentation utilisateur</p>
+    <h1>Centre d’aide</h1>
+    <p>
+      Retrouvez les démarches d’accès, de connexion et les réponses aux
+      difficultés les plus fréquentes.
+    </p>
+  </div>
+</header>
+
+<!-- ── PARCOURS PUBLICS ── -->
+<section class="feature-section" aria-labelledby="aide-acces">
+  <div class="section-heading">
+    <p class="eyebrow">Accéder à AlleleFounder</p>
+    <h2 id="aide-acces">Choisissez la démarche qui correspond à votre situation</h2>
+  </div>
+  <ul class="feature-grid">
+    <li class="feature-card">
+      <span class="feature-number">01</span>
+      <h3>Demander et activer un accès</h3>
+      <p>Comprendre la demande, la validation et la création de votre compte.</p>
+      <ul class="link-list">
+        <li><a href="{% url 'guides-public:request-access' %}">Demander un accès</a></li>
+        <li><a href="{% url 'guides-public:activate-account' %}">Activer son compte</a></li>
+      </ul>
+    </li>
+    <li class="feature-card">
+      <span class="feature-number">02</span>
+      <h3>Se connecter</h3>
+      <p>Utiliser une clé d’accès ou un mot de passe avec un code temporaire.</p>
+      <a href="{% url 'guides-public:login' %}">Consulter le guide de connexion</a>
+    </li>
+    <li class="feature-card">
+      <span class="feature-number">03</span>
+      <h3>Retrouver son accès</h3>
+      <p>Identifier les solutions disponibles en cas de difficulté de connexion.</p>
+      <a href="{% url 'guides-public:recover-access' %}">Consulter les solutions de récupération</a>
+    </li>
+  </ul>
+</section>
+
+<!-- ── ACCÈS À L’APPLICATION ── -->
+<section class="security-section" aria-labelledby="aide-application">
+  <div>
+    <p class="eyebrow">Compte déjà activé</p>
+    <h2 id="aide-application">Aide sur l’utilisation de l’application</h2>
+  </div>
+  <div>
+    <p>
+      Connectez-vous pour consulter les explications relatives aux études,
+      sources et preuves de génotype.
+    </p>
+    {% if user.is_authenticated and not user.is_staff %}
+    <a class="button" href="{% url 'guides-app:index' %}">Ouvrir l’aide de l’application</a>
+    {% else %}
+    <a class="button" href="{% url 'account_login' %}">Se connecter</a>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

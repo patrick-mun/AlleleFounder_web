@@ -1,0 +1,348 @@
+"""Modèles de préparation d'une étude familiale synthétique."""
+
+from __future__ import annotations
+
+import uuid
+
+from django.conf import settings
+from django.core.exceptions import ValidationError
+from django.core.validators import MinValueValidator, RegexValidator
+from django.db import models
+
+from allelefounder.accounts.models import Organization
+
+stable_identifier = RegexValidator(
+    regex=r"^[A-Za-z0-9][A-Za-z0-9._-]*$",
+    message=(
+        "Utilisez uniquement des lettres, chiffres, points, tirets ou "
+        "tirets bas, sans espace."
+    ),
+)
+allele_validator = RegexValidator(
+    regex=r"^[ACGT]+$",
+    message="Utilisez uniquement les bases A, C, G et T.",
+)
+rsid_validator = RegexValidator(
+    regex=r"^rs[0-9]+$",
+    message="L’identifiant dbSNP doit commencer par « rs » suivi de chiffres.",
+)
+
+
+class Study(models.Model):
+    """Brouillon versionné appartenant à une organisation."""
+
+    class Assembly(models.TextChoices):
+        GRCH37 = "GRCh37", "GRCh37"
+        GRCH38 = "GRCh38", "GRCh38"
+
+    class Status(models.TextChoices):
+        DRAFT = "DRAFT", "Brouillon"
+
+    public_id = models.UUIDField(default=uuid.uuid4, editable=False, unique=True)
+    organization = models.ForeignKey(
+        Organization, on_delete=models.PROTECT, related_name="studies"
+    )
+    code = models.CharField(
+        "code projet", max_length=80, validators=[stable_identifier]
+    )
+    name = models.CharField("nom affiché", max_length=180)
+    description = models.TextField("description courte", max_length=1200, blank=True)
+    internal_reference = models.CharField(
+        "référence interne", max_length=120, blank=True
+    )
+    functional_owner = models.CharField(
+        "responsable fonctionnel", max_length=180, blank=True
+    )
+    assembly = models.CharField("assemblage", max_length=12, choices=Assembly.choices)
+    status = models.CharField(
+        "état", max_length=16, choices=Status.choices, default=Status.DRAFT
+    )
+    revision = models.PositiveIntegerField("révision", default=1)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="created_studies",
+    )
+    created_at = models.DateTimeField("créée le", auto_now_add=True)
+    updated_at = models.DateTimeField("modifiée le", auto_now=True)
+
+    class Meta:
+        ordering = ("-updated_at", "code")
+        constraints = [
+            models.UniqueConstraint(
+                fields=("organization", "code"), name="unique_study_code_per_org"
+            )
+        ]
+        indexes = [models.Index(fields=("organization", "status", "updated_at"))]
+
+    def __str__(self) -> str:
+        return f"{self.code} — {self.name}"
+
+
+class StudyRevisionEvent(models.Model):
+    """Historique minimal d'un brouillon, sans copie de donnée métier."""
+
+    study = models.ForeignKey(
+        Study, on_delete=models.CASCADE, related_name="revision_events"
+    )
+    revision = models.PositiveIntegerField()
+    action = models.CharField(max_length=80)
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="study_revision_events",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("-revision",)
+        constraints = [
+            models.UniqueConstraint(
+                fields=("study", "revision"), name="unique_event_per_study_revision"
+            )
+        ]
+
+
+class TargetVariant(models.Model):
+    """Définition moléculaire autosomale mono-variant d'une étude."""
+
+    study = models.OneToOneField(
+        Study, on_delete=models.CASCADE, related_name="target_variant"
+    )
+    assembly = models.CharField(
+        "assemblage", max_length=12, choices=Study.Assembly.choices
+    )
+    gene = models.CharField(max_length=80, validators=[stable_identifier])
+    chromosome = models.PositiveSmallIntegerField(validators=[MinValueValidator(1)])
+    position_bp = models.PositiveBigIntegerField(validators=[MinValueValidator(1)])
+    ref = models.CharField("allèle REF", max_length=200, validators=[allele_validator])
+    alt = models.CharField("allèle ALT", max_length=200, validators=[allele_validator])
+    transcript = models.CharField(max_length=120)
+    hgvs_c = models.CharField("HGVS c.", max_length=180)
+    hgvs_p = models.CharField("HGVS p.", max_length=180, blank=True)
+    project_variant_id = models.CharField(
+        "identifiant projet", max_length=120, validators=[stable_identifier]
+    )
+    rsid = models.CharField(
+        "rsID", max_length=40, validators=[rsid_validator], blank=True
+    )
+    reference_source = models.CharField(
+        "source de confirmation de la référence", max_length=180, blank=True
+    )
+    reference_confirmed_at = models.DateTimeField(
+        "référence confirmée le", blank=True, null=True
+    )
+    annotation_source = models.CharField(
+        "source de confirmation de l’annotation", max_length=180, blank=True
+    )
+    annotation_confirmed_at = models.DateTimeField(
+        "annotation confirmée le", blank=True, null=True
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(chromosome__gte=1, chromosome__lte=22),
+                name="target_chromosome_is_autosomal",
+            ),
+            models.CheckConstraint(
+                condition=~models.Q(ref=models.F("alt")),
+                name="target_ref_differs_from_alt",
+            ),
+        ]
+
+    def clean(self) -> None:
+        errors: dict[str, str] = {}
+        if self.study_id and self.assembly != self.study.assembly:
+            errors["assembly"] = "L’assemblage doit être celui de l’étude."
+        if self.chromosome and not 1 <= self.chromosome <= 22:
+            errors["chromosome"] = "Le chromosome doit être compris entre 1 et 22."
+        if self.ref and self.alt and self.ref == self.alt:
+            errors["alt"] = "Les allèles REF et ALT doivent être différents."
+        if self.hgvs_c and not self.hgvs_c.startswith("c."):
+            errors["hgvs_c"] = "La notation doit commencer par « c. »."
+        if self.hgvs_p and not self.hgvs_p.startswith("p."):
+            errors["hgvs_p"] = "La notation doit commencer par « p. »."
+        if bool(self.reference_source) != bool(self.reference_confirmed_at):
+            errors["reference_source"] = (
+                "La source et la date de confirmation doivent être "
+                "renseignées ensemble."
+            )
+        if bool(self.annotation_source) != bool(self.annotation_confirmed_at):
+            errors["annotation_source"] = (
+                "La source et la date de confirmation doivent être "
+                "renseignées ensemble."
+            )
+        if errors:
+            raise ValidationError(errors)
+
+
+class Family(models.Model):
+    """Famille identifiée par le futur FID du contrat moteur."""
+
+    public_id = models.UUIDField(default=uuid.uuid4, editable=False, unique=True)
+    study = models.ForeignKey(Study, on_delete=models.CASCADE, related_name="families")
+    family_code = models.CharField("FID", max_length=80, validators=[stable_identifier])
+    label = models.CharField("libellé", max_length=180, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("family_code",)
+        constraints = [
+            models.UniqueConstraint(
+                fields=("study", "family_code"),
+                name="unique_family_code_per_study",
+            )
+        ]
+
+    def __str__(self) -> str:
+        return self.family_code
+
+
+class Individual(models.Model):
+    """Individu déclaré sans donnée génétique ni inférence clinique."""
+
+    class Sex(models.TextChoices):
+        UNKNOWN = "UNKNOWN", "Inconnu"
+        MALE = "MALE", "Masculin"
+        FEMALE = "FEMALE", "Féminin"
+        NOT_APPLICABLE = "NOT_APPLICABLE", "Non applicable"
+
+    class ClinicalStatus(models.TextChoices):
+        AFFECTED = "AFFECTED", "Atteint"
+        UNAFFECTED = "UNAFFECTED", "Non atteint"
+        UNKNOWN = "UNKNOWN", "Inconnu"
+        NOT_REPORTED = "NOT_REPORTED", "Non renseigné"
+
+    public_id = models.UUIDField(default=uuid.uuid4, editable=False, unique=True)
+    study = models.ForeignKey(
+        Study, on_delete=models.CASCADE, related_name="individuals", editable=False
+    )
+    family = models.ForeignKey(
+        Family, on_delete=models.CASCADE, related_name="individuals"
+    )
+    individual_code = models.CharField(
+        "IID", max_length=80, validators=[stable_identifier]
+    )
+    sample_id = models.CharField(
+        "SAMPLE_ID", max_length=120, validators=[stable_identifier]
+    )
+    father = models.ForeignKey(
+        "self",
+        on_delete=models.PROTECT,
+        related_name="children_as_father",
+        blank=True,
+        null=True,
+    )
+    mother = models.ForeignKey(
+        "self",
+        on_delete=models.PROTECT,
+        related_name="children_as_mother",
+        blank=True,
+        null=True,
+    )
+    sex = models.CharField(max_length=20, choices=Sex.choices, default=Sex.UNKNOWN)
+    clinical_status = models.CharField(
+        max_length=20,
+        choices=ClinicalStatus.choices,
+        default=ClinicalStatus.NOT_REPORTED,
+    )
+    group_label = models.CharField(
+        "groupe", max_length=80, validators=[stable_identifier]
+    )
+    array_batch = models.CharField(
+        "lot de puce", max_length=80, validators=[stable_identifier], blank=True
+    )
+    notes_code = models.CharField(
+        "code de note", max_length=80, validators=[stable_identifier], blank=True
+    )
+    include_genomewide = models.BooleanField("inclure au génome entier", default=True)
+    include_target_chromosome = models.BooleanField(
+        "inclure au chromosome cible", default=True
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("family__family_code", "individual_code")
+        constraints = [
+            models.UniqueConstraint(
+                fields=("family", "individual_code"),
+                name="unique_individual_code_per_family",
+            ),
+            models.UniqueConstraint(
+                fields=("study", "sample_id"), name="unique_sample_id_per_study"
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(father__isnull=True) | ~models.Q(father=models.F("id"))
+                ),
+                name="individual_not_own_father",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(mother__isnull=True) | ~models.Q(mother=models.F("id"))
+                ),
+                name="individual_not_own_mother",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(father__isnull=True)
+                    | models.Q(mother__isnull=True)
+                    | ~models.Q(father=models.F("mother"))
+                ),
+                name="individual_parents_are_distinct",
+            ),
+        ]
+
+    def clean(self) -> None:
+        errors: dict[str, str] = {}
+        if self.family_id:
+            self.study = self.family.study
+        if self.pk and self.father_id == self.pk:
+            errors["father"] = "Un individu ne peut pas être son propre père."
+        if self.pk and self.mother_id == self.pk:
+            errors["mother"] = "Un individu ne peut pas être sa propre mère."
+        if self.father_id and self.mother_id == self.father_id:
+            errors["mother"] = "Le père et la mère doivent être distincts."
+        if self.father_id:
+            if self.father.family_id != self.family_id:
+                errors["father"] = "Le père doit appartenir à la même famille."
+            elif self.father.sex == self.Sex.FEMALE:
+                errors["father"] = "Un individu déclaré féminin ne peut pas être père."
+        if self.mother_id:
+            if self.mother.family_id != self.family_id:
+                errors["mother"] = "La mère doit appartenir à la même famille."
+            elif self.mother.sex == self.Sex.MALE:
+                errors["mother"] = "Un individu déclaré masculin ne peut pas être mère."
+        if self.father_id and self._is_descendant(self.father):
+            errors["father"] = "Cette relation créerait un cycle d’ascendance."
+        if self.mother_id and self._is_descendant(self.mother):
+            errors["mother"] = "Cette relation créerait un cycle d’ascendance."
+        if errors:
+            raise ValidationError(errors)
+
+    def _is_descendant(self, candidate: Individual | None) -> bool:
+        """Détecte si un parent proposé descend déjà de l'individu."""
+        if self.pk is None or candidate is None:
+            return False
+        pending = [candidate]
+        visited: set[int] = set()
+        while pending:
+            current = pending.pop()
+            if current.pk == self.pk:
+                return True
+            if current.pk is None or current.pk in visited:
+                continue
+            visited.add(current.pk)
+            if current.father_id:
+                pending.append(current.father)
+            if current.mother_id:
+                pending.append(current.mother)
+        return False
+
+    def __str__(self) -> str:
+        return f"{self.family.family_code}/{self.individual_code}"

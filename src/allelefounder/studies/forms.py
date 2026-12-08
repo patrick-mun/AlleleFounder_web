@@ -1,0 +1,119 @@
+"""Formulaires de saisie des brouillons d'étude."""
+
+from django import forms
+
+from .models import Family, Individual, Study, TargetVariant
+
+
+class RevisionFormMixin(forms.Form):
+    """Transporte la révision vue par le navigateur."""
+
+    revision = forms.IntegerField(min_value=1, widget=forms.HiddenInput)
+
+
+class StudyContextForm(RevisionFormMixin, forms.ModelForm):
+    """Contexte fonctionnel et assemblage d'une étude."""
+
+    class Meta:
+        model = Study
+        fields = (
+            "code",
+            "name",
+            "assembly",
+            "description",
+            "internal_reference",
+            "functional_owner",
+        )
+        widgets = {"description": forms.Textarea(attrs={"rows": 4})}
+
+    def __init__(self, *args: object, creating: bool = False, **kwargs: object) -> None:
+        super().__init__(*args, **kwargs)
+        self.fields["revision"].required = not creating
+        if creating:
+            self.fields["revision"].widget = forms.HiddenInput()
+
+    def clean_code(self) -> str:
+        return self.cleaned_data["code"].upper()
+
+
+class TargetVariantForm(RevisionFormMixin, forms.ModelForm):
+    """Définition moléculaire structurée de la cible."""
+
+    class Meta:
+        model = TargetVariant
+        fields = (
+            "gene",
+            "chromosome",
+            "position_bp",
+            "ref",
+            "alt",
+            "transcript",
+            "hgvs_c",
+            "hgvs_p",
+            "project_variant_id",
+            "rsid",
+            "reference_source",
+            "reference_confirmed_at",
+            "annotation_source",
+            "annotation_confirmed_at",
+        )
+        widgets = {
+            "reference_confirmed_at": forms.DateTimeInput(
+                attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M"
+            ),
+            "annotation_confirmed_at": forms.DateTimeInput(
+                attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M"
+            ),
+        }
+
+    def __init__(self, *args: object, **kwargs: object) -> None:
+        super().__init__(*args, **kwargs)
+        self.fields["reference_confirmed_at"].input_formats = ["%Y-%m-%dT%H:%M"]
+        self.fields["annotation_confirmed_at"].input_formats = ["%Y-%m-%dT%H:%M"]
+
+    def clean_ref(self) -> str:
+        return self.cleaned_data["ref"].upper()
+
+    def clean_alt(self) -> str:
+        return self.cleaned_data["alt"].upper()
+
+
+class FamilyForm(RevisionFormMixin, forms.ModelForm):
+    """Ajoute une famille au brouillon."""
+
+    class Meta:
+        model = Family
+        fields = ("family_code", "label")
+
+
+class IndividualForm(RevisionFormMixin, forms.ModelForm):
+    """Déclare un individu et ses parents dans une famille."""
+
+    class Meta:
+        model = Individual
+        fields = (
+            "individual_code",
+            "sample_id",
+            "father",
+            "mother",
+            "sex",
+            "clinical_status",
+            "group_label",
+            "array_batch",
+            "notes_code",
+            "include_genomewide",
+            "include_target_chromosome",
+        )
+
+    def __init__(
+        self,
+        *args: object,
+        family: Family,
+        **kwargs: object,
+    ) -> None:
+        super().__init__(*args, **kwargs)
+        candidates = family.individuals.order_by("individual_code")
+        if self.instance.pk:
+            candidates = candidates.exclude(pk=self.instance.pk)
+        self.fields["father"].queryset = candidates
+        self.fields["mother"].queryset = candidates

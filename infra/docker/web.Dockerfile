@@ -23,7 +23,8 @@ RUN pip install --no-cache-dir --no-deps . \
        POSTGRES_PASSWORD=unused \
        POSTGRES_HOST=localhost \
        python manage.py collectstatic --noinput \
-    && chown -R allelefounder:allelefounder /app
+    && mkdir -p /var/lib/allelefounder/evidence \
+    && chown -R allelefounder:allelefounder /app /var/lib/allelefounder
 
 USER 10001:10001
 EXPOSE 8000

@@ -8,6 +8,9 @@
   {% element p %}
     Utilisez l’adresse professionnelle associée à votre invitation.
   {% endelement %}
+  {% element p %}
+    <a href="{% url 'guides-public:login' %}">Aide à la connexion</a>
+  {% endelement %}
   {% url 'account_login' as login_url %}
   {% element form form=form method="post" action=login_url tags="entrance,login" %}
     {% slot body %}
@@ -25,6 +28,10 @@
       Se connecter avec une clé d’accès
     {% endelement %}
   {% endif %}
+  {% element p %}
+    <a href="{% url 'account_reset_password' %}">Mot de passe oublié</a> ·
+    <a href="{% url 'guides-public:recover-access' %}">Autres difficultés d’accès</a>
+  {% endelement %}
 {% endblock %}
 
 {% block extra_body %}

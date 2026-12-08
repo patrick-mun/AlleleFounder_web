@@ -1,0 +1,86 @@
+{% extends "base_app.html" %}
+{% block title %}Familles · {{ study.code }} — AlleleFounder{% endblock %}
+{% block content %}
+<!-- ── FAMILLES ET INDIVIDUS ── -->
+<header class="page-heading">
+  <div>
+    <p class="eyebrow">Étape 3 sur 7 · {{ study.code }}</p>
+    <h1>Familles et individus</h1>
+    <p>Déclarez les FID, IID, SAMPLE_ID et relations familiales sans génotype.</p>
+  </div>
+  <div class="action-group">
+    <a class="button button-secondary" href="{% url 'guides-app:families' %}?next={{ request.get_full_path|urlencode }}">Aide sur cette étape</a>
+    <a class="button button-secondary" href="{% url 'studies:detail' study.public_id %}">Voir la synthèse</a>
+  </div>
+</header>
+<div class="settings-grid">
+  {% include "studies/_study_steps.html" %}
+  {% if can_write_studies %}
+  <form class="form-card" method="post" action="{% url 'studies:family-create' study.public_id %}">
+    {% csrf_token %}
+    <h2>Ajouter une famille</h2>
+    {% include "studies/_form_fields.html" with form=family_form %}
+    <button type="submit">Ajouter la famille</button>
+  </form>
+  {% else %}
+  <section class="settings-card">
+    <h2>Consultation</h2>
+    <p>Votre rôle permet de consulter les familles sans modifier le brouillon.</p>
+  </section>
+  {% endif %}
+</div>
+{% for family in study.families.all %}
+<section class="list-section settings-card">
+  <header class="page-heading">
+    <div>
+      <p class="eyebrow">FID {{ family.family_code }}</p>
+      <h2>{{ family.label|default:family.family_code }}</h2>
+    </div>
+    {% if can_write_studies %}
+    <a class="button button-small" href="{% url 'studies:individual-create' study.public_id family.public_id %}">Ajouter un individu</a>
+    {% endif %}
+  </header>
+  {% if family.individuals.all %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">IID</th>
+          <th scope="col">SAMPLE_ID</th>
+          <th scope="col">Sexe</th>
+          <th scope="col">Statut clinique</th>
+          <th scope="col">Père</th>
+          <th scope="col">Mère</th>
+          <th scope="col">Groupe</th>
+          {% if can_write_studies %}<th scope="col">Action</th>{% endif %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for individual in family.individuals.all %}
+        <tr>
+          <td>{{ individual.individual_code }}</td>
+          <td>{{ individual.sample_id }}</td>
+          <td>{{ individual.get_sex_display }}</td>
+          <td>{{ individual.get_clinical_status_display }}</td>
+          <td>{{ individual.father.individual_code|default:"—" }}</td>
+          <td>{{ individual.mother.individual_code|default:"—" }}</td>
+          <td>{{ individual.group_label }}</td>
+          {% if can_write_studies %}
+          <td><a href="{% url 'studies:individual-edit' study.public_id family.public_id individual.public_id %}">Modifier</a></td>
+          {% endif %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="empty-state">Aucun individu n’est encore déclaré dans cette famille.</p>
+  {% endif %}
+</section>
+{% empty %}
+<section class="empty-panel list-section">
+  <h2>Aucune famille</h2>
+  <p>Ajoutez d’abord une famille, puis ses individus et leurs relations.</p>
+</section>
+{% endfor %}
+{% endblock %}

@@ -36,11 +36,7 @@
       <nav class="app-nav" aria-label="Navigation de l’espace de travail">
         <ul>
           <li><a href="{% url 'accounts:dashboard' %}">Vue d’ensemble</a></li>
-          <li>
-            <span class="nav-disabled" aria-disabled="true"
-              >Études — lot 3</span
-            >
-          </li>
+          <li><a href="{% url 'studies:list' %}">Études</a></li>
           <li>
             <span class="nav-disabled" aria-disabled="true"
               >Analyses — lot 6</span
@@ -53,6 +49,7 @@
           </li>
           <li><a href="{% url 'accounts:team' %}">Équipe</a></li>
           <li><a href="{% url 'accounts:profile' %}">Compte</a></li>
+          <li><a href="{% url 'guides-app:index' %}">Aide</a></li>
         </ul>
         <form method="post" action="{% url 'account_logout' %}">
           {% csrf_token %}<button class="nav-logout" type="submit">
@@ -64,11 +61,21 @@
       <main id="contenu-principal" class="app-main">
         {% if developer_preview %}
         <aside class="message" aria-label="Mode développeur">
+          {% if developer_preview_writable %}
+          <strong>Mode développeur — simulation locale avec écriture</strong>
+          {% else %}
           <strong>Mode développeur — prévisualisation en lecture seule</strong>
+          {% endif %}
           <p>
             Organisation : {{ organization.name }} · rôle simulé :
             {{ membership.get_role_display }}
           </p>
+          {% if developer_preview_writable %}
+          <p>
+            Les modifications sont enregistrées dans l’environnement local de
+            démonstration.
+          </p>
+          {% endif %}
           <form
             method="post"
             action="{% url 'accounts:stop-developer-preview' %}"
@@ -91,7 +98,10 @@
     </div>
     <!-- ── PIED DE PAGE ── -->
     <footer class="app-footer">
-      <p>Environnement synthétique · validation scientifique requise</p>
+      <p>
+        Environnement synthétique · validation scientifique requise ·
+        <a href="{% url 'guides-app:index' %}">Centre d’aide</a>
+      </p>
     </footer>
   </body>
 </html>

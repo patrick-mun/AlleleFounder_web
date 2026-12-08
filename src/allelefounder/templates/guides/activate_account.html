@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}Activer son compte — Aide AlleleFounder{% endblock %}
+{% block content %}
+<!-- ── PRÉSENTATION DU GUIDE ── -->
+<header class="page-heading page-heading-public">
+  <div>
+    <p class="eyebrow">Aide à l’accès</p>
+    <h1>Activer son compte</h1>
+    <p>Utilisez uniquement le lien personnel reçu après l’acceptation de votre demande.</p>
+  </div>
+</header>
+
+<div class="settings-grid">
+  {% include "guides/_public_help_nav.html" %}
+  <!-- ── ACTIVATION ── -->
+  <article class="form-card">
+    <h2>Avant de commencer</h2>
+    <ul>
+      <li>Le lien d’invitation est personnel et ne doit pas être transféré.</li>
+      <li>Il expire sept jours après son émission et ne fonctionne qu’une fois.</li>
+      <li>Vérifiez l’organisation et le rôle affichés avant de continuer.</li>
+    </ul>
+    <h2>Renseigner son identité</h2>
+    <p>
+      Indiquez votre prénom et votre nom. L’adresse professionnelle est celle de
+      l’invitation et est validée automatiquement par ce lien.
+    </p>
+    <h2>Choisir sa méthode de connexion</h2>
+    <h3>Clé d’accès — recommandée</h3>
+    <p>
+      Le navigateur ou le système enregistre une clé d’accès sur votre appareil
+      ou dans votre gestionnaire compatible. Terminez impérativement
+      l’enregistrement avant de fermer la page.
+    </p>
+    <h3>Mot de passe et application de codes</h3>
+    <p>
+      Créez un mot de passe conforme aux règles affichées, puis scannez le QR
+      code avec une application TOTP. Saisissez ensuite le code temporaire pour
+      confirmer la configuration.
+    </p>
+    <h2>Conserver les codes de récupération</h2>
+    <p>
+      Lorsque les codes apparaissent, enregistrez-les dans un gestionnaire de
+      mots de passe. Chaque code ne fonctionne qu’une fois. Ne les envoyez jamais
+      par courriel et ne les communiquez pas au support.
+    </p>
+    <aside class="message" aria-label="Invitation inutilisable">
+      <strong>L’invitation ne s’ouvre plus</strong>
+      <p>
+        N’essayez pas de créer un second compte. Demandez à l’administrateur de
+        votre établissement de vérifier l’invitation et d’en émettre une nouvelle.
+      </p>
+    </aside>
+  </article>
+</div>
+{% endblock %}

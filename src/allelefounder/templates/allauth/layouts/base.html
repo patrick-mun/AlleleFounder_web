@@ -10,15 +10,19 @@
     <link rel="stylesheet" href="{% static 'allelefounder/css/base.css' %}" />
     {% block extra_head %}{% endblock %}
   </head>
-  <body class="auth-body">
+  <body class="{% block body_class %}auth-body{% endblock %}">
     <a class="skip-link" href="#contenu-principal">Aller au contenu</a>
-    <!-- ── EN-TÊTE ── -->
-    <header class="auth-header">
-      <a class="brand brand-auth" href="{% url 'home' %}">AlleleFounder</a>
-      <p>Accès institutionnel sécurisé</p>
-    </header>
-    <!-- ── CONTENU ── -->
-    <main id="contenu-principal" class="auth-main">
+    <div class="auth-shell">
+      {% block auth_header %}
+      <!-- ── EN-TÊTE ── -->
+      <header class="auth-header" aria-label="En-tête de l’authentification">
+        <a class="brand brand-auth" href="{% url 'home' %}">AlleleFounder</a>
+        <p class="auth-context">Portail institutionnel sécurisé</p>
+      </header>
+      {% endblock %}
+      <!-- ── CONTENU ── -->
+      <main id="contenu-principal" class="auth-main">
+        {% block auth_intro %}
       <section class="auth-intro" aria-labelledby="auth-intro-title">
         <p class="eyebrow">Espace de recherche</p>
         <p id="auth-intro-title" class="auth-title">
@@ -32,6 +36,7 @@
           Aucune donnée génétique n’est demandée pendant l’activation.
         </p>
       </section>
+        {% endblock %}
       <section class="auth-panel" aria-label="Authentification">
         {% if messages %}
         <aside aria-label="Messages système">
@@ -41,7 +46,8 @@
         </aside>
         {% endif %} {% block content %}{% endblock %}
       </section>
-    </main>
+      </main>
+    </div>
     <!-- ── PIED DE PAGE ── -->
     <footer class="auth-footer">
       <p>

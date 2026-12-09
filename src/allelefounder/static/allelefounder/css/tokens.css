@@ -9,6 +9,9 @@
   --color-muted: #5f777b;
   --color-brand: #176b68;
   --color-brand-dark: #0f514f;
+  --color-brand-deep: #083f3e;
+  --color-brand-bright: #2b8b83;
+  --color-brand-mist: #79aaa5;
   --color-brand-soft: #e5f3f0;
   --color-accent: #d6874a;
   --color-accent-soft: #fff1e4;
@@ -19,6 +22,10 @@
   --color-danger-soft: #fbeaea;
   --color-focus: #0b5bd3;
   --color-overlay: rgb(15 81 79 / 12%);
+  --color-surface-translucent: rgb(255 255 255 / 92%);
+  --color-highlight: rgb(255 255 255 / 18%);
+  --color-orb-shadow: rgb(2 35 34 / 34%);
+  --color-orb-shade: rgb(2 35 34 / 32%);
   --font-sans:
     inter, ui-sans-serif, system-ui, -apple-system, blinkmacsystemfont,
     "segoe ui", sans-serif;
@@ -29,6 +36,8 @@
   --text-lg: 1.2rem;
   --text-xl: 1.55rem;
   --text-2xl: clamp(2rem, 4vw, 3.4rem);
+  --text-auth-brand: 2.2rem;
+  --tracking-auth-brand: 0.025em;
   --line-compact: 1.2;
   --line-normal: 1.55;
   --space-1: 0.3rem;
@@ -44,6 +53,11 @@
   --radius-lg: 1.2rem;
   --radius-round: 999rem;
   --shadow-card: 0 1rem 3rem rgb(23 50 56 / 9%);
+  --shadow-auth: 0 1.5rem 4.5rem rgb(15 81 79 / 18%);
+  --shadow-orb:
+    0 1.75rem 3.4rem var(--color-orb-shadow),
+    inset 1rem 1rem 1.6rem var(--color-highlight),
+    inset -1.4rem -1.5rem 2.25rem var(--color-orb-shade);
   --border-thin: 1px;
   --border-thick: 2px;
   --content-wide: 76rem;
@@ -52,4 +66,47 @@
   --target-min: 2.75rem;
   --logo-size: 4.5rem;
   --visual-size: 18rem;
+  --auth-shell-wide: 72rem;
+  --auth-shell-min-height: 43.75rem;
+  --auth-title-orb-size: 35.625rem;
+  --auth-title-orb-top: -5.9rem;
+  --auth-title-orb-left: -8.75rem;
+  --auth-title-copy-wide: 18rem;
+  --auth-title-content-shift: 5rem;
+  --auth-main-orb-size: 9.5rem;
+  --auth-main-orb-top: 20rem;
+  --auth-main-orb-right: -3.8rem;
+  --auth-bottom-orb-size: 13rem;
+  --auth-bottom-orb-left: 2.8rem;
+  --auth-bottom-orb-bottom: -5.9rem;
+  --auth-control-height: 3.2rem;
+  --auth-help-icon-size: 1.55rem;
+  --auth-panel-copy-wide: 28rem;
+  --auth-login-intro-height-narrow: 24rem;
+  --auth-title-orb-size-narrow: 32rem;
+  --auth-title-orb-top-narrow: -8rem;
+  --auth-title-orb-left-narrow: -9rem;
+  --auth-main-orb-top-narrow: 15rem;
+  --auth-main-orb-right-narrow: -2rem;
+  --auth-title-entry-start: -36rem;
+  --auth-main-entry-start: -31rem;
+  --auth-bottom-entry-start: -42rem;
+  --auth-title-impact-shift: 16.25rem;
+  --auth-main-impact-shift: 16.5rem;
+  --auth-bottom-impact-shift: 0;
+  --auth-title-rebound-shift: -0.75rem;
+  --auth-main-rebound-shift: -0.5rem;
+  --auth-bottom-rebound-shift: -5rem;
+  --auth-orb-settle-low: 0.9rem;
+  --auth-orb-settle-high: -0.35rem;
+  --auth-orb-settle-final: 0.15rem;
+  --auth-title-impact-shift-narrow: 0;
+  --auth-main-impact-shift-narrow: -0.5rem;
+  --duration-auth-entry: 2.4s;
+  --duration-auth-reveal: 0.42s;
+  --delay-auth-main-orb: 0.12s;
+  --delay-auth-bottom-orb: 0.22s;
+  --delay-auth-title: 1.86s;
+  --delay-auth-subtitle: 2.02s;
+  --delay-auth-panel: 2.62s;
 }

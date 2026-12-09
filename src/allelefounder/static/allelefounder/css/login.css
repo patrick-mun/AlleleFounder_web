@@ -1,0 +1,465 @@
+/* ============================================================
+   login.css
+   Rôle : composition et animation d’entrée de la page de connexion.
+   Pages concernées : connexion django-allauth.
+   ============================================================ */
+
+/* ── CADRE DE CONNEXION ────────────────────
+   Reprend les surfaces publiques sans modifier les autres écrans allauth.
+   La colonne de formulaire conserve les contrôles natifs existants.
+*/
+.auth-body-login {
+  display: grid;
+  grid-template-columns: minmax(0, var(--auth-shell-wide));
+  min-height: 100vh;
+  padding: var(--space-6);
+  background: var(--color-canvas);
+  place-content: safe center;
+}
+
+@media (max-width: 48rem) {
+  .auth-body-login {
+    padding: 0;
+  }
+}
+
+.auth-body-login .auth-shell {
+  width: 100%;
+  max-width: var(--auth-shell-wide);
+  min-height: var(--auth-shell-min-height);
+  margin: 0 auto;
+  overflow: hidden;
+  background: var(--color-surface);
+  border: var(--border-thin) solid var(--color-line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-auth);
+}
+
+@media (max-width: 48rem) {
+  .auth-body-login .auth-shell {
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+}
+
+.auth-body-login .auth-header {
+  align-items: center;
+  border-bottom: var(--border-thin) solid var(--color-line);
+}
+
+.auth-context {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.auth-body-login .auth-main {
+  grid-template-columns: minmax(0, 0.9fr) minmax(26rem, 1.1fr);
+  min-height: var(--auth-shell-min-height);
+}
+
+@media (max-width: 48rem) {
+  .auth-body-login .auth-main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.auth-body-login .auth-footer {
+  max-width: var(--auth-shell-wide);
+  margin: 0 auto;
+  padding-right: 0;
+  padding-left: 0;
+  font-size: var(--text-sm);
+}
+
+/* ── COMPOSITION CIRCULAIRE ────────────────
+   Les trois volumes verts deviennent les seuls aplats de la zone gauche.
+   Les débords reproduisent la composition validée sans image décorative.
+*/
+.auth-login-intro {
+  position: relative;
+  padding: 0;
+  overflow: visible;
+  color: var(--color-surface);
+  background: var(--color-surface);
+}
+
+@media (max-width: 48rem) {
+  .auth-login-intro {
+    min-height: var(--auth-login-intro-height-narrow);
+  }
+}
+
+.auth-title-orb,
+.auth-orb {
+  position: absolute;
+  display: block;
+  background:
+    radial-gradient(circle at 30% 22%, var(--color-highlight), transparent 34%),
+    linear-gradient(
+      145deg,
+      var(--color-brand-bright),
+      var(--color-brand) 46%,
+      var(--color-brand-deep)
+    );
+  border-radius: var(--radius-round);
+  box-shadow: var(--shadow-orb);
+}
+
+.auth-title-orb {
+  --auth-orb-start-shift: var(--auth-title-entry-start);
+  --auth-orb-impact-shift: var(--auth-title-impact-shift);
+  --auth-orb-rebound-shift: var(--auth-title-rebound-shift);
+  top: var(--auth-title-orb-top);
+  left: var(--auth-title-orb-left);
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: var(--auth-title-orb-size);
+  height: var(--auth-title-orb-size);
+  padding: var(--space-7);
+  text-align: center;
+}
+
+@media (max-width: 48rem) {
+  .auth-title-orb {
+    --auth-orb-impact-shift: var(--auth-title-impact-shift-narrow);
+    top: var(--auth-title-orb-top-narrow);
+    left: var(--auth-title-orb-left-narrow);
+    width: var(--auth-title-orb-size-narrow);
+    height: var(--auth-title-orb-size-narrow);
+    padding: var(--space-5);
+  }
+}
+
+.auth-title-content {
+  display: grid;
+  justify-items: center;
+  transform: translateX(var(--auth-title-content-shift));
+}
+
+.auth-welcome-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-auth-brand);
+  font-weight: 700;
+  line-height: var(--line-compact);
+  letter-spacing: var(--tracking-auth-brand);
+  text-shadow: 0 var(--space-1) var(--space-4) var(--color-orb-shadow);
+}
+
+.auth-welcome-title strong {
+  display: block;
+}
+
+.auth-welcome-subtitle {
+  max-width: var(--auth-title-copy-wide);
+  margin: var(--space-4) 0 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  font-style: italic;
+  line-height: var(--line-normal);
+}
+
+.auth-orb-main {
+  --auth-orb-start-shift: var(--auth-main-entry-start);
+  --auth-orb-impact-shift: var(--auth-main-impact-shift);
+  --auth-orb-rebound-shift: var(--auth-main-rebound-shift);
+  top: var(--auth-main-orb-top);
+  right: var(--auth-main-orb-right);
+  z-index: 2;
+  width: var(--auth-main-orb-size);
+  height: var(--auth-main-orb-size);
+}
+
+@media (max-width: 48rem) {
+  .auth-orb-main {
+    --auth-orb-impact-shift: var(--auth-main-impact-shift-narrow);
+    top: var(--auth-main-orb-top-narrow);
+    right: var(--auth-main-orb-right-narrow);
+  }
+}
+
+.auth-orb-bottom {
+  --auth-orb-start-shift: var(--auth-bottom-entry-start);
+  --auth-orb-impact-shift: var(--auth-bottom-impact-shift);
+  --auth-orb-rebound-shift: var(--auth-bottom-rebound-shift);
+  bottom: var(--auth-bottom-orb-bottom);
+  left: var(--auth-bottom-orb-left);
+  width: var(--auth-bottom-orb-size);
+  height: var(--auth-bottom-orb-size);
+  background:
+    radial-gradient(circle at 34% 28%, var(--color-highlight), transparent 28%),
+    linear-gradient(
+      145deg,
+      var(--color-brand-mist),
+      var(--color-brand) 52%,
+      var(--color-brand-deep)
+    );
+}
+
+@media (max-width: 48rem) {
+  .auth-orb-bottom {
+    display: none;
+  }
+}
+
+/* ── FORMULAIRE ────────────────────────────
+   Hiérarchise l’aide et les méthodes d’accès sans changer leur destination.
+   Les erreurs Django restent adjacentes aux champs concernés.
+*/
+.auth-body-login .auth-panel {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  justify-content: center;
+  max-width: none;
+  padding: var(--space-7);
+  background: var(--color-surface-translucent);
+}
+
+@media (max-width: 48rem) {
+  .auth-body-login .auth-panel {
+    padding: var(--space-5) var(--space-4);
+  }
+}
+
+.auth-panel-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-5);
+  margin-bottom: var(--space-5);
+}
+
+@media (max-width: 48rem) {
+  .auth-panel-header {
+    flex-direction: column;
+  }
+}
+
+.auth-panel-header h1 {
+  margin-bottom: var(--space-2);
+}
+
+.auth-panel-header p {
+  max-width: var(--auth-panel-copy-wide);
+  margin: 0;
+  color: var(--color-muted);
+}
+
+.auth-help-link {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: var(--target-min);
+  height: var(--target-min);
+  text-decoration: none;
+  color: var(--color-brand-dark);
+  background: var(--color-brand-soft);
+  border-radius: var(--radius-round);
+}
+
+.auth-help-link:hover {
+  color: var(--color-surface);
+  background: var(--color-brand);
+}
+
+.auth-help-icon {
+  width: var(--auth-help-icon-size);
+  height: var(--auth-help-icon-size);
+}
+
+.auth-login-form,
+.auth-field {
+  display: grid;
+}
+
+.auth-login-form {
+  gap: var(--space-4);
+}
+
+.auth-field {
+  gap: var(--space-2);
+}
+
+.auth-field input {
+  min-height: var(--auth-control-height);
+  background: var(--color-canvas);
+  border-color: var(--color-line);
+  border-radius: var(--radius-md);
+}
+
+.auth-login-submit,
+.auth-passkey-button {
+  width: 100%;
+  min-height: var(--auth-control-height);
+  border-radius: var(--radius-md);
+}
+
+.auth-passkey-button {
+  color: var(--color-brand-dark);
+  background: var(--color-surface);
+}
+
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: var(--space-4) 0;
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+}
+
+.auth-divider::before,
+.auth-divider::after {
+  flex: 1;
+  height: var(--border-thin);
+  background: var(--color-line);
+  content: "";
+}
+
+.auth-recovery-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: var(--space-5);
+}
+
+.auth-recovery-links a,
+.auth-access-request a {
+  font-size: var(--text-sm);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.auth-access-request {
+  margin: var(--space-5) 0 0;
+  padding-top: var(--space-4);
+  font-size: var(--text-sm);
+  text-align: center;
+  color: var(--color-muted);
+  border-top: var(--border-thin) solid var(--color-line);
+}
+
+/* ── ANIMATION D’ENTRÉE ────────────────────
+   Le paramètre public intro=1 active une seule séquence courte côté CSS.
+   Chaque volume conserve sa position finale grâce au remplissage forwards.
+*/
+.is-auth-animation-pending .auth-title-orb {
+  animation: auth-orb-drop var(--duration-auth-entry) linear forwards;
+  transform-origin: center bottom;
+}
+
+.is-auth-animation-pending .auth-orb-main {
+  animation: auth-orb-drop var(--duration-auth-entry) linear
+    var(--delay-auth-main-orb) both;
+  transform-origin: center bottom;
+}
+
+.is-auth-animation-pending .auth-orb-bottom {
+  animation: auth-orb-drop var(--duration-auth-entry) linear
+    var(--delay-auth-bottom-orb) both;
+  transform-origin: center bottom;
+}
+
+.is-auth-animation-pending .auth-welcome-title {
+  animation: auth-copy-reveal var(--duration-auth-reveal) ease-out
+    var(--delay-auth-title) both;
+}
+
+.is-auth-animation-pending .auth-welcome-subtitle {
+  animation: auth-copy-reveal var(--duration-auth-reveal) ease-out
+    var(--delay-auth-subtitle) both;
+}
+
+.is-auth-animation-pending .auth-panel {
+  animation: auth-panel-reveal var(--duration-auth-reveal) ease-out
+    var(--delay-auth-panel) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .is-auth-animation-pending .auth-title-orb,
+  .is-auth-animation-pending .auth-orb-main,
+  .is-auth-animation-pending .auth-orb-bottom,
+  .is-auth-animation-pending .auth-welcome-title,
+  .is-auth-animation-pending .auth-welcome-subtitle,
+  .is-auth-animation-pending .auth-panel {
+    animation: none;
+  }
+}
+
+@keyframes auth-orb-drop {
+  0% {
+    opacity: 0;
+    transform: translateY(var(--auth-orb-start-shift)) scale(1);
+    animation-timing-function: cubic-bezier(0.42, 0, 0.8, 0.55);
+  }
+
+  54% {
+    opacity: 1;
+    transform: translateY(var(--auth-orb-impact-shift)) scaleX(1.07)
+      scaleY(0.93);
+    animation-timing-function: cubic-bezier(0.18, 0.72, 0.28, 1);
+  }
+
+  70% {
+    transform: translateY(var(--auth-orb-rebound-shift)) scaleX(0.985)
+      scaleY(1.015);
+    animation-timing-function: cubic-bezier(0.35, 0, 0.25, 1);
+  }
+
+  82% {
+    transform: translateY(var(--auth-orb-settle-low)) scaleX(1.012)
+      scaleY(0.988);
+    animation-timing-function: ease-out;
+  }
+
+  90% {
+    transform: translateY(var(--auth-orb-settle-high)) scaleX(0.995)
+      scaleY(1.005);
+    animation-timing-function: ease-in-out;
+  }
+
+  96% {
+    transform: translateY(var(--auth-orb-settle-final)) scale(1);
+  }
+
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes auth-copy-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(var(--space-3));
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes auth-panel-reveal {
+  from {
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(var(--space-3));
+  }
+
+  to {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0);
+  }
+}

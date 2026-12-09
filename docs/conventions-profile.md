@@ -40,4 +40,6 @@ par html-validate, les contrôles complémentaires, la compilation Django et une
 relecture manuelle. Prettier reste obligatoire pour CSS et outillage JavaScript.
 
 Le contrôle de code mort ignore `helptext` et `errorlist`, classes générées à
-l'exécution par les formulaires Django et django-allauth.
+l’exécution par les formulaires Django et django-allauth. Il ignore également
+`auth-body-login` et `is-auth-animation-pending`, injectées par un bloc Django
+et par la présence du paramètre public `intro=1` sur la page de connexion.

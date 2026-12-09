@@ -78,6 +78,10 @@
 - Tout nouveau run exige un plan approuvé et conserve sa provenance profil,
   release, configuration et snapshot. `AnalysisRun.resolved_plan` reste nul
   pour les runs historiques, qui ne sont ni réécrits ni synthétiquement liés.
+- La page de connexion reprend désormais la direction graphique validée :
+  volumes circulaires verts, titre institutionnel, formulaire lisible et
+  animation d’entrée courte déclenchée depuis le bouton de l’accueil. Un accès
+  direct à la connexion affiche immédiatement l’état final.
 
 ## Décisions actives
 
@@ -94,6 +98,9 @@
   combine profil publié, références approuvées et release moteur qualifiée.
 - Créer un nouveau plan et un nouveau run pour toute décision KING/PCA ; ne
   jamais modifier la configuration d’un run existant.
+- Limiter l’introduction animée à la transition accueil–connexion, la désactiver
+  lorsque l’utilisateur réduit les mouvements et préserver tous les parcours
+  django-allauth existants.
 
 ## Documentation mise à jour
 
@@ -109,6 +116,10 @@
 - `docs/development_plan.md` : corrections 1 à 8 préalables au lot 7.
 - `docs/architecture.md`, `docs/decisions.md`, `docs/ui_delivery_plan.md`,
   `docs/README.md` et `README.md` : références et parcours alignés.
+- `docs/conventions-profile.md` : classes Django dynamiques de la page de
+  connexion documentées pour le contrôle des styles inutilisés.
+- `docs/ui/login-page-proposal.png` : proposition graphique de référence
+  enregistrée avec le lot d’interface.
 
 ## Validations effectuées
 
@@ -203,6 +214,35 @@
   `feature/lot-7-engine-integration` et publiées sur `origin`.
 - Les corrections 6 à 8 sont implémentées et validées ; leur état
   d’intégration est tracé par l’historique Git de la branche.
+- 43 tests ciblés des parcours de compte et des aides réussis après
+  l’adaptation de la connexion.
+- Suite complète de 184 tests réussie sur PostgreSQL après l’adaptation de la
+  connexion.
+- Le rendu final a été relu dans Chrome en format ordinateur ; le repli étroit
+  a été contrôlé sans engager la refonte responsive.
+- L’image Compose du service `web` a été reconstruite depuis l’arbre de travail
+  et le nouveau rendu, le lien d’introduction et `login.css` ont été vérifiés
+  sur `http://127.0.0.1:8000`.
+- La chute des cercles dure désormais 2,4 secondes. Les impacts des deux
+  volumes supérieurs sont alignés sur le bord bas du panneau avant une remontée
+  amortie ; le formulaire apparaît après leur stabilisation. L’image Compose
+  `web` a été reconstruite avec ce réglage.
+- Le bandeau supérieur est masqué sur la seule page de connexion afin que la
+  composition circulaire occupe directement le cadre ; les autres écrans
+  django-allauth conservent leur en-tête.
+- Le grand cercle affiche uniquement « ALLELEFOUNDER », agrandi et centré
+  optiquement dans sa partie visible ; le sous-titre élargi est centré en
+  italique.
+- Le petit cercle latéral se prolonge sous la colonne de connexion, dont la
+  surface légèrement translucide préserve la lisibilité du formulaire.
+- La fenêtre de connexion et son rappel de sécurité sont centrés comme un seul
+  ensemble dans la page, avec conservation du défilement en hauteur réduite.
+- L’accès au guide depuis la connexion est représenté par un livre ouvert avec
+  un libellé accessible et conserve la route d’aide existante.
+- `git diff --check`, Ruff format/check, `manage.py check`,
+  `makemigrations --check --dry-run` et `npm run lint:web` réussis pour ce lot
+  d’interface. Le contrôle web ne relève aucune erreur, aucun avertissement et
+  aucune classe inutilisée.
 
 ## Blocages
 
@@ -215,7 +255,7 @@
 
 ## Prochaine action
 
-Auditer les prérequis de la correction 9 avant toute implémentation : contrat
-CLI public, adaptateur worker épinglé, image scientifique qualifiée, limites de
-ressources et portes de sécurité. Ne lancer aucun moteur réel sans demande
-explicite et validation de ces frontières.
+Faire valider la page de connexion et son animation, puis décliner par petits
+lots la même hiérarchie visuelle sur l’accueil, le tableau de bord et la
+navigation. Proposer les adaptations avant d’ouvrir le travail responsive. Le
+raccordement scientifique réel reste hors périmètre.

@@ -45,7 +45,24 @@ class AccountViewTests(TestCase):
 
         self.assertContains(home, "Explorer un possible effet fondateur")
         self.assertContains(home, reverse("accounts:access-request"))
-        self.assertEqual(login.status_code, 200)
+        self.assertContains(
+            home,
+            f"{reverse('account_login')}?intro=1",
+        )
+        self.assertContains(login, "ALLELEFOUNDER")
+        self.assertContains(login, "Application de génétique des populations")
+        self.assertContains(login, "Ouvrir le guide d’utilisation")
+        self.assertNotContains(login, "Bienvenue sur")
+        self.assertNotContains(login, "is-auth-animation-pending")
+
+    def test_public_login_intro_enables_the_entry_animation(self) -> None:
+        response = self.client.get(reverse("account_login"), {"intro": "1"})
+
+        self.assertContains(response, "is-auth-animation-pending")
+        self.assertContains(response, 'name="login"')
+        self.assertContains(response, 'name="password"')
+        self.assertContains(response, reverse("guides-public:login"))
+        self.assertContains(response, reverse("accounts:access-request"))
 
     def test_public_access_request_sends_receipt_without_creating_user(self) -> None:
         with self.captureOnCommitCallbacks(execute=True):

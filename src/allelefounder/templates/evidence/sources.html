@@ -6,7 +6,7 @@
   <div>
     <p class="eyebrow">Étape 4 sur 7 · {{ study.code }}</p>
     <h1>Sources des individus</h1>
-    <p>Chaque fichier est sélectionné depuis la fiche de l’individu puis conservé dans le stockage sécurisé configuré.</p>
+    <p>Les individus et leurs échantillons peuvent être préparés avant les fichiers. Le raccourci de leur fiche permet ensuite d’ajouter une source disponible.</p>
   </div>
   <div class="action-group">
     <a class="button button-secondary" href="{% url 'guides-app:sources' %}?next={{ request.get_full_path|urlencode }}">Aide sur cette étape</a>
@@ -20,11 +20,13 @@
   {% include "studies/_study_steps.html" %}
   <section class="settings-card">
     <p class="eyebrow">Sélection depuis l’ordinateur</p>
-    <h2>Un fichier explicitement rattaché à chaque individu</h2>
+    <h2>Un raccourci facultatif depuis chaque individu</h2>
     <p>
-      Ajoutez ou modifiez un individu dans sa famille, puis choisissez son fichier
-      ACPA où qu’il se trouve sur votre ordinateur. AlleleFounder le copie vers le
-      stockage géré et conserve sa taille et son empreinte SHA-256.
+      Créez d’abord l’individu, son échantillon et ses éventuelles références de
+      laboratoire. Lorsque la source est disponible, modifiez l’individu et
+      choisissez le fichier ACPA sur votre ordinateur. Son nom n’a pas besoin de
+      correspondre au SAMPLE_ID ou à une référence externe. AlleleFounder le
+      copie vers le stockage géré et conserve sa taille et son empreinte SHA-256.
     </p>
   </section>
 </div>

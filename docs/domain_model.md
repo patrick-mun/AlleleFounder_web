@@ -116,17 +116,25 @@ est celle de la famille. Un `StudyRevisionEvent` minimal conserve l’auteur,
 l’action, la date et le numéro de chaque révision sans recopier la charge
 métier.
 
-**Cible décidée après audit, non implémentée :** `sample_id` devient la
-responsabilité de `BiologicalSample`. La valeur publique existante doit être
-migrée sans changement. Un individu peut posséder plusieurs échantillons, même
-si un seul échantillon principal actif est autorisé au premier gel.
+**Transition engagée après audit :** la correction 1 introduit
+`BiologicalSample` en parallèle et recopie la valeur publique existante sans
+modifier `Individual.sample_id`. Depuis la correction 2, les services métier
+créent ou synchronisent obligatoirement l’échantillon principal et l’interface
+permet d’enregistrer ses références externes sans fichier. La valeur historique
+reste dupliquée dans `Individual.sample_id` pendant la compatibilité. Un
+individu peut posséder plusieurs échantillons, même si un seul échantillon
+principal actif est autorisé au premier gel.
 
 ### BiologicalSample et SampleExternalIdentifier
 
 - `BiologicalSample` appartient à un individu et porte le `sample_id` unique
   dans l’étude.
 - `SampleExternalIdentifier` conserve une référence typée de laboratoire, de
-  tube, de plaque, de puits ou de système historique, avec son émetteur.
+  tube, de plaque, de puits ou de système historique, avec son émetteur, son
+  auteur et sa date d’enregistrement.
+- Une référence externe active est unique dans une étude pour un triplet type,
+  émetteur et valeur. Plusieurs références distinctes peuvent décrire le même
+  échantillon.
 - Une référence externe peut proposer un rapprochement avec un fichier, mais
   elle ne remplace jamais `sample_id` et ne valide jamais seule l’association.
 

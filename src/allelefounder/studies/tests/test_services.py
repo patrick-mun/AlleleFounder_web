@@ -4,11 +4,19 @@ from django.core.exceptions import ValidationError
 from django.test import TestCase
 
 from allelefounder.accounts.models import Organization, User
-from allelefounder.studies.models import Family, Individual, Study, StudyRevisionEvent
+from allelefounder.studies.models import (
+    BiologicalSample,
+    Family,
+    Individual,
+    Study,
+    StudyRevisionEvent,
+)
 from allelefounder.studies.services import (
     StudyRevisionConflict,
+    create_individual,
     create_study,
     delete_empty_family,
+    update_individual,
     update_study_context,
 )
 
@@ -128,3 +136,75 @@ class StudyServiceTests(TestCase):
             )
 
         self.assertTrue(Family.objects.filter(pk=family.pk).exists())
+
+    def test_create_individual_always_creates_primary_sample(self) -> None:
+        study = create_study(
+            organization=self.organization,
+            actor=self.user,
+            values={
+                "code": "SYNTH-SAMPLE",
+                "name": "Étude synthétique",
+                "assembly": Study.Assembly.GRCH38,
+            },
+        )
+        family = Family.objects.create(study=study, family_code="FAM-01")
+
+        individual = create_individual(
+            organization=self.organization,
+            study=study,
+            family=family,
+            actor=self.user,
+            expected_revision=study.revision,
+            values={
+                "individual_code": "IND-01",
+                "sample_id": "SAMPLE-01",
+                "group_label": "GROUP-A",
+            },
+        )
+
+        sample = BiologicalSample.objects.get(individual=individual)
+        self.assertEqual(sample.sample_id, "SAMPLE-01")
+        self.assertTrue(sample.is_primary)
+        self.assertTrue(sample.is_active)
+
+    def test_update_individual_synchronizes_primary_sample_id(self) -> None:
+        study = create_study(
+            organization=self.organization,
+            actor=self.user,
+            values={
+                "code": "SYNTH-SYNC",
+                "name": "Étude synthétique",
+                "assembly": Study.Assembly.GRCH38,
+            },
+        )
+        family = Family.objects.create(study=study, family_code="FAM-01")
+        individual = create_individual(
+            organization=self.organization,
+            study=study,
+            family=family,
+            actor=self.user,
+            expected_revision=study.revision,
+            values={
+                "individual_code": "IND-01",
+                "sample_id": "SAMPLE-01",
+                "group_label": "GROUP-A",
+            },
+        )
+        study.refresh_from_db()
+
+        update_individual(
+            organization=self.organization,
+            study=study,
+            family=family,
+            individual=individual,
+            actor=self.user,
+            expected_revision=study.revision,
+            values={
+                "individual_code": "IND-01",
+                "sample_id": "SAMPLE-RENAMED",
+                "group_label": "GROUP-A",
+            },
+        )
+
+        sample = BiologicalSample.objects.get(individual=individual)
+        self.assertEqual(sample.sample_id, "SAMPLE-RENAMED")

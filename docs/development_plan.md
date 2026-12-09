@@ -210,9 +210,10 @@ source ni preuve de génotype.
 ## Lot 4 — sources et preuves de génotype
 
 **État historique livré :** ce lot décrit le rattachement direct actuellement
-implémenté. Il sera migré vers `BiologicalSample` et
+implémenté. Les corrections 1 et 2 ont ajouté `BiologicalSample`, les références
+externes et le téléversement facultatif. Le rattachement sera migré vers
 `SampleSourceAssignment`, avec téléversement groupé et rapprochement explicite,
-par les corrections 2 à 5 du
+par les corrections 3 à 5 du
 [plan correctif fonctionnel](audit_corrections_plan.md).
 
 ### Livrables
@@ -445,10 +446,14 @@ aux données synthétiques, même si les lots fonctionnels sont terminés.
 ## Prochaine action recommandée
 
 Le lot 6 étant clos, ne pas ouvrir directement le raccordement réel du lot 7.
-Commencer par la correction 1 du
-[plan correctif fonctionnel](audit_corrections_plan.md), puis livrer les
-corrections 2 à 8 dans l’ordre : échantillons, rapprochement des sources,
-groupes témoins, validation ACPA, profils, références externes et plan résolu
-approuvé. La version publiée du moteur, sa révision Git, le digest de l’image
-scientifique et les tests contractuels de la CLI sont qualifiés pendant les
-corrections 6 à 9.
+Les corrections 1 et 2 du
+[plan correctif fonctionnel](audit_corrections_plan.md) sont terminées : le
+modèle de compatibilité et le backfill réversible préservent les contrats
+historiques ; les services garantissent désormais l’échantillon principal, les
+références externes sont auditables et la source est facultative à l’étape 3.
+Commencer la correction 3 avec `SampleSourceAssignment`, le téléversement
+groupé et le rapprochement explicite fichier–échantillon, puis livrer les
+corrections 4 à 8 dans l’ordre : groupes témoins, validation ACPA, profils,
+références externes et plan résolu approuvé. La version publiée du moteur, sa
+révision Git, le digest de l’image scientifique et les tests contractuels de la
+CLI sont qualifiés pendant les corrections 6 à 9.

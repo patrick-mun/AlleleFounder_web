@@ -10,7 +10,12 @@ from django.urls import reverse
 
 from allelefounder.accounts.models import Membership, Organization, User
 from allelefounder.evidence.models import IndividualSource
-from allelefounder.studies.models import Family, Study
+from allelefounder.studies.models import (
+    BiologicalSample,
+    Family,
+    SampleExternalIdentifier,
+    Study,
+)
 
 
 class EvidenceViewTests(TestCase):
@@ -150,3 +155,43 @@ class EvidenceViewTests(TestCase):
         )
         link = IndividualSource.objects.select_related("individual").get(is_active=True)
         self.assertEqual(link.individual.sample_id, "SAMPLE-01")
+
+    def test_analyst_creates_sample_and_lab_reference_without_source(self) -> None:
+        self._activate(self.analyst, self.organization)
+        url = reverse(
+            "studies:individual-create",
+            args=(self.study.public_id, self.family.public_id),
+        )
+
+        page = self.client.get(url)
+        response = self.client.post(
+            url,
+            {
+                "revision": self.study.revision,
+                "individual_code": "IND-NO-FILE",
+                "sample_id": "SAMPLE-NO-FILE",
+                "father": "",
+                "mother": "",
+                "sex": "UNKNOWN",
+                "clinical_status": "NOT_REPORTED",
+                "group_label": "GROUP-A",
+                "array_batch": "",
+                "notes_code": "",
+                "include_genomewide": "on",
+                "include_target_chromosome": "on",
+                "external_identifier_type": "LAB_SAMPLE",
+                "external_identifier_issuer": "Laboratoire synthétique",
+                "external_identifier_value": "LAB-0042",
+            },
+        )
+
+        self.assertContains(page, "Aucun fichier n’est requis")
+        self.assertContains(page, "Fichier ACPA (facultatif)")
+        self.assertRedirects(
+            response, reverse("studies:families", args=(self.study.public_id,))
+        )
+        sample = BiologicalSample.objects.get(sample_id="SAMPLE-NO-FILE")
+        identifier = SampleExternalIdentifier.objects.get(sample=sample)
+        self.assertEqual(identifier.issuer, "Laboratoire synthétique")
+        self.assertEqual(identifier.value, "LAB-0042")
+        self.assertFalse(IndividualSource.objects.exists())

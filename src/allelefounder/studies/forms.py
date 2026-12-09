@@ -2,7 +2,13 @@
 
 from django import forms
 
-from .models import Family, Individual, Study, TargetVariant
+from .models import (
+    Family,
+    Individual,
+    SampleExternalIdentifier,
+    Study,
+    TargetVariant,
+)
 
 
 class RevisionFormMixin(forms.Form):
@@ -130,12 +136,33 @@ class FamilyDeleteForm(RevisionFormMixin):
 class IndividualForm(RevisionFormMixin, forms.ModelForm):
     """Déclare un individu et ses parents dans une famille."""
 
+    external_identifier_type = forms.ChoiceField(
+        label="Type de référence externe",
+        required=False,
+        choices=(
+            ("", "— Aucune référence —"),
+            *SampleExternalIdentifier.IdentifierType.choices,
+        ),
+    )
+    external_identifier_issuer = forms.CharField(
+        label="Émetteur de la référence",
+        max_length=180,
+        required=False,
+        help_text="Par exemple le laboratoire ou le système de suivi qui a créé la référence.",  # noqa: E501
+    )
+    external_identifier_value = forms.CharField(
+        label="Référence externe",
+        max_length=180,
+        required=False,
+        help_text="Numéro de laboratoire, tube, plaque, puits ou ancien identifiant.",
+    )
     source_file = forms.FileField(
-        label="Fichier ACPA de l’individu",
+        label="Fichier ACPA (facultatif)",
+        required=False,
         widget=forms.ClearableFileInput(attrs={"accept": ".csv,.tsv,.txt"}),
         help_text=(
-            "Sélectionnez un fichier .txt, .tsv ou .csv sur votre ordinateur. "
-            "Il sera copié vers le stockage sécurisé configuré pour AlleleFounder."
+            "Raccourci pour une petite étude : vous pourrez aussi ajouter et "
+            "rapprocher les sources plus tard depuis l’étape Sources ACPA."
         ),
     )
 
@@ -168,9 +195,36 @@ class IndividualForm(RevisionFormMixin, forms.ModelForm):
             candidates = candidates.exclude(pk=self.instance.pk)
         self.fields["father"].queryset = candidates
         self.fields["mother"].queryset = candidates
-        self.fields["source_file"].required = not has_active_source
         if has_active_source:
             self.fields["source_file"].help_text = (
                 "Laissez ce champ vide pour conserver le fichier actuel, ou "
                 "sélectionnez un autre fichier pour le remplacer."
             )
+
+    def clean(self) -> dict[str, object]:
+        """Exige les trois composantes lorsqu'une référence externe est saisie."""
+        cleaned_data = super().clean()
+        external_fields = (
+            "external_identifier_type",
+            "external_identifier_issuer",
+            "external_identifier_value",
+        )
+        has_external_value = any(cleaned_data.get(field) for field in external_fields)
+        if has_external_value:
+            for field in external_fields:
+                if not cleaned_data.get(field):
+                    self.add_error(
+                        field,
+                        "Renseignez le type, l’émetteur et la valeur de la référence.",
+                    )
+        return cleaned_data
+
+    def external_identifier_values(self) -> dict[str, str] | None:
+        """Retourne la référence externe facultative validée par le formulaire."""
+        if not self.cleaned_data.get("external_identifier_value"):
+            return None
+        return {
+            "identifier_type": self.cleaned_data["external_identifier_type"],
+            "issuer": self.cleaned_data["external_identifier_issuer"].strip(),
+            "value": self.cleaned_data["external_identifier_value"].strip(),
+        }

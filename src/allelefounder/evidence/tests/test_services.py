@@ -17,7 +17,14 @@ from allelefounder.evidence.services import (
     save_genotype_evidence,
     save_individual_with_upload,
 )
-from allelefounder.studies.models import Family, Individual, Study, TargetVariant
+from allelefounder.studies.models import (
+    BiologicalSample,
+    Family,
+    Individual,
+    SampleExternalIdentifier,
+    Study,
+    TargetVariant,
+)
 from allelefounder.studies.services import StudyRevisionConflict
 
 
@@ -99,6 +106,81 @@ class EvidenceServiceTests(TestCase):
         self.assertEqual(len(link.source_file.sha256), 64)
         self.assertNotIn("IND-01.tsv", link.source_file.storage_key)
 
+    def test_creation_without_source_keeps_sample_and_external_reference(self) -> None:
+        individual = save_individual_with_upload(
+            organization=self.organization,
+            study=self.study,
+            family=self.family,
+            individual=None,
+            actor=self.user,
+            expected_revision=self.study.revision,
+            values={
+                "individual_code": "IND-NO-FILE",
+                "sample_id": "SAMPLE-NO-FILE",
+                "group_label": "GROUP-A",
+            },
+            source_upload=None,
+            external_identifier_values={
+                "identifier_type": SampleExternalIdentifier.IdentifierType.LAB_SAMPLE,
+                "issuer": "Laboratoire synthétique",
+                "value": "LAB-0042",
+            },
+        )
+
+        sample = BiologicalSample.objects.get(individual=individual)
+        identifier = sample.external_identifiers.get(is_active=True)
+        self.assertEqual(identifier.value, "LAB-0042")
+        self.assertEqual(identifier.recorded_by, self.user)
+        self.assertFalse(individual.source_links.exists())
+        self.assertTrue(
+            self.study.revision_events.filter(action="study.individual_added").exists()
+        )
+
+    def test_external_reference_cannot_identify_two_samples(self) -> None:
+        reference = {
+            "identifier_type": SampleExternalIdentifier.IdentifierType.LAB_SAMPLE,
+            "issuer": "Laboratoire synthétique",
+            "value": "LAB-SHARED",
+        }
+        save_individual_with_upload(
+            organization=self.organization,
+            study=self.study,
+            family=self.family,
+            individual=None,
+            actor=self.user,
+            expected_revision=self.study.revision,
+            values={
+                "individual_code": "IND-01",
+                "sample_id": "SAMPLE-01",
+                "group_label": "GROUP-A",
+            },
+            source_upload=None,
+            external_identifier_values=reference,
+        )
+        self.study.refresh_from_db()
+
+        with self.assertRaisesMessage(ValidationError, "déjà attribuée"):
+            save_individual_with_upload(
+                organization=self.organization,
+                study=self.study,
+                family=self.family,
+                individual=None,
+                actor=self.user,
+                expected_revision=self.study.revision,
+                values={
+                    "individual_code": "IND-02",
+                    "sample_id": "SAMPLE-02",
+                    "group_label": "GROUP-A",
+                },
+                source_upload=None,
+                external_identifier_values=reference,
+            )
+
+        self.assertFalse(Individual.objects.filter(sample_id="SAMPLE-02").exists())
+        self.assertFalse(
+            BiologicalSample.objects.filter(sample_id="SAMPLE-02").exists()
+        )
+
     def test_same_file_cannot_be_attached_to_two_individuals(self) -> None:
         with tempfile.TemporaryDirectory() as root:
             self._create_individual(root)
@@ -175,6 +257,7 @@ class EvidenceServiceTests(TestCase):
         self.study.refresh_from_db()
         self.assertEqual(self.study.revision, 1)
         self.assertFalse(Individual.objects.filter(sample_id="SAMPLE-STORAGE").exists())
+        self.assertFalse(BiologicalSample.objects.exists())
         self.assertFalse(SourceFile.objects.exists())
 
     def test_unavailable_scanner_rolls_back_and_removes_rejected_blob(self) -> None:

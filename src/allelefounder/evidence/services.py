@@ -13,7 +13,9 @@ from allelefounder.accounts.models import Organization, User
 from allelefounder.studies.models import Family, Individual, Study, TargetVariant
 from allelefounder.studies.services import (
     advance_study_revision,
+    ensure_primary_sample,
     lock_study_revision,
+    record_sample_external_identifier,
 )
 
 from .inspection import inspect_uploaded_evidence
@@ -36,8 +38,9 @@ def save_individual_with_upload(
     expected_revision: int,
     values: Mapping[str, Any],
     source_upload: Any | None,
+    external_identifier_values: Mapping[str, Any] | None = None,
 ) -> Individual:
-    """Enregistre l'individu et copie sa source dans le stockage géré."""
+    """Enregistre l'individu, son échantillon et une éventuelle source."""
     receipt: StorageReceipt | None = None
     storage = None
     try:
@@ -56,7 +59,11 @@ def save_individual_with_upload(
                 raise ValidationError("La famille n’appartient pas à cette étude.")
             if individual is None:
                 current = Individual(study=locked, family=locked_family, **values)
-                action = "study.individual_and_source_added"
+                action = (
+                    "study.individual_and_source_added"
+                    if source_upload is not None
+                    else "study.individual_added"
+                )
             else:
                 current = (
                     Individual.objects.select_for_update()
@@ -69,19 +76,31 @@ def save_individual_with_upload(
                     )
                 for field, value in values.items():
                     setattr(current, field, value)
-                action = "study.individual_and_source_updated"
+                action = (
+                    "study.individual_and_source_updated"
+                    if source_upload is not None
+                    else "study.individual_updated"
+                )
             current.full_clean()
             current.save()
+            sample = ensure_primary_sample(
+                organization=organization,
+                study=locked,
+                individual=current,
+            )
+            record_sample_external_identifier(
+                organization=organization,
+                study=locked,
+                sample=sample,
+                actor=actor,
+                values=external_identifier_values,
+            )
             active_link = (
                 IndividualSource.objects.select_for_update()
                 .filter(individual=current, is_active=True)
                 .select_related("source_file")
                 .first()
             )
-            if source_upload is None and active_link is None:
-                raise ValidationError(
-                    {"source_file": "Sélectionnez le fichier ACPA de cet individu."}
-                )
             if source_upload is not None:
                 inspection = inspect_uploaded_evidence(source_upload)
                 source = SourceFile(

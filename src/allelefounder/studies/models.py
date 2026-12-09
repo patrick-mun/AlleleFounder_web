@@ -401,3 +401,136 @@ class Individual(models.Model):
 
     def __str__(self) -> str:
         return f"{self.family.family_code}/{self.individual_code}"
+
+
+class BiologicalSample(models.Model):
+    """Échantillon biologique préparé sans déplacer le contrat historique."""
+
+    public_id = models.UUIDField(default=uuid.uuid4, editable=False, unique=True)
+    organization = models.ForeignKey(
+        Organization, on_delete=models.PROTECT, related_name="biological_samples"
+    )
+    study = models.ForeignKey(
+        Study, on_delete=models.CASCADE, related_name="biological_samples"
+    )
+    individual = models.ForeignKey(
+        Individual, on_delete=models.CASCADE, related_name="biological_samples"
+    )
+    sample_id = models.CharField(
+        "SAMPLE_ID", max_length=120, validators=[stable_identifier]
+    )
+    is_primary = models.BooleanField("échantillon principal", default=True)
+    is_active = models.BooleanField("actif", default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = (
+            "individual__family__family_code",
+            "individual__individual_code",
+            "sample_id",
+        )
+        constraints = [
+            models.UniqueConstraint(
+                fields=("study", "sample_id"),
+                name="unique_biological_sample_id_per_study",
+            ),
+            models.UniqueConstraint(
+                fields=("individual",),
+                condition=models.Q(is_active=True, is_primary=True),
+                name="unique_active_primary_sample_per_individual",
+            ),
+        ]
+        indexes = [models.Index(fields=("organization", "study", "is_active"))]
+
+    def clean(self) -> None:
+        """Vérifie les frontières de tenant et l'appartenance à l'étude."""
+        errors: dict[str, str] = {}
+        if self.study_id and self.organization_id != self.study.organization_id:
+            errors["organization"] = "L’organisation doit être celle de l’étude."
+        if self.individual_id and self.individual.study_id != self.study_id:
+            errors["individual"] = "L’individu doit appartenir à cette étude."
+        if errors:
+            raise ValidationError(errors)
+
+    def __str__(self) -> str:
+        return self.sample_id
+
+
+class SampleExternalIdentifier(models.Model):
+    """Référence d'un système externe associée à un échantillon biologique."""
+
+    class IdentifierType(models.TextChoices):
+        LAB_SAMPLE = "LAB_SAMPLE", "Référence d’échantillon du laboratoire"
+        TUBE = "TUBE", "Tube"
+        PLATE = "PLATE", "Plaque"
+        WELL = "WELL", "Puits"
+        LEGACY = "LEGACY", "Ancien identifiant"
+        SOURCE_SYSTEM = "SOURCE_SYSTEM", "Système source"
+        OTHER = "OTHER", "Autre référence documentée"
+
+    public_id = models.UUIDField(default=uuid.uuid4, editable=False, unique=True)
+    organization = models.ForeignKey(
+        Organization,
+        on_delete=models.PROTECT,
+        related_name="sample_external_identifiers",
+    )
+    study = models.ForeignKey(
+        Study,
+        on_delete=models.CASCADE,
+        related_name="sample_external_identifiers",
+    )
+    sample = models.ForeignKey(
+        BiologicalSample,
+        on_delete=models.CASCADE,
+        related_name="external_identifiers",
+    )
+    identifier_type = models.CharField(
+        "type de référence", max_length=24, choices=IdentifierType.choices
+    )
+    issuer = models.CharField("émetteur", max_length=180)
+    value = models.CharField("référence externe", max_length=180)
+    is_active = models.BooleanField("active", default=True)
+    recorded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="recorded_sample_external_identifiers",
+    )
+    created_at = models.DateTimeField("enregistrée le", auto_now_add=True)
+    deactivated_at = models.DateTimeField("désactivée le", null=True, blank=True)
+
+    class Meta:
+        ordering = ("issuer", "identifier_type", "value")
+        constraints = [
+            models.UniqueConstraint(
+                fields=("study", "identifier_type", "issuer", "value"),
+                condition=models.Q(is_active=True),
+                name="unique_active_external_sample_id",
+            )
+        ]
+        indexes = [
+            models.Index(fields=("organization", "study", "is_active")),
+            models.Index(fields=("sample", "is_active")),
+        ]
+
+    def clean(self) -> None:
+        """Vérifie le tenant, l'étude et normalise les espaces de bord."""
+        self.issuer = self.issuer.strip()
+        self.value = self.value.strip()
+        errors: dict[str, str] = {}
+        if not self.issuer:
+            errors["issuer"] = "Indiquez l’émetteur de cette référence."
+        if not self.value:
+            errors["value"] = "Indiquez la référence externe."
+        if self.study_id and self.organization_id != self.study.organization_id:
+            errors["organization"] = "L’organisation doit être celle de l’étude."
+        if self.sample_id:
+            if self.sample.study_id != self.study_id:
+                errors["sample"] = "L’échantillon doit appartenir à cette étude."
+            elif self.sample.organization_id != self.organization_id:
+                errors["sample"] = "L’échantillon doit appartenir à l’organisation."
+        if errors:
+            raise ValidationError(errors)
+
+    def __str__(self) -> str:
+        return f"{self.issuer} — {self.value}"

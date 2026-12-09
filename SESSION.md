@@ -13,6 +13,13 @@
 - Le plan de référence est `docs/audit_corrections_plan.md`.
 - Le lot 7 réel est bloqué jusqu’à la clôture des corrections 1 à 8 sur des
   données exclusivement synthétiques.
+- Les corrections 1 et 2 sont implémentées localement : `BiologicalSample`
+  existe en parallèle de `Individual.sample_id`, la migration réversible crée
+  un échantillon principal actif pour chaque individu historique, et les
+  services garantissent désormais cet échantillon pour chaque nouvel individu.
+- `SampleExternalIdentifier` conserve les références de laboratoire typées,
+  leur émetteur et leur auteur. L’étape 3 permet de les saisir sans fichier ; le
+  téléversement ACPA depuis la fiche est devenu facultatif.
 
 ## Décisions actives
 
@@ -45,20 +52,33 @@
 
 - `git diff --check` réussi.
 - Liens Markdown relatifs de `README.md` et `docs/*.md` vérifiés.
-- Aucun test Django lancé : le lot courant est exclusivement documentaire.
+- Migration ciblée aller/retour réussie sur PostgreSQL avec conservation de
+  `IndividualSource`, `StudySnapshot`, `SnapshotSource` et `AnalysisRun`.
+- 8 tests ciblés des modèles et migrations `studies` réussis.
+- 68 tests des applications `studies`, `evidence`, `snapshots` et `analyses`
+  réussis.
+- 27 tests ciblés des modèles et services concernés par la correction 2
+  réussis.
+- 4 tests HTTP `evidence` réussis, dont la création d’un échantillon et de sa
+  référence de laboratoire sans fichier.
+- 74 tests des applications `studies`, `evidence`, `snapshots` et `analyses`
+  réussis après la correction 2.
+- Suite complète de 142 tests réussie sur PostgreSQL.
+- Ruff et les contrôles HTML/CSS/JavaScript (`npm run lint:web`) réussis.
+- `manage.py check` réussi sans anomalie.
+- `makemigrations --check --dry-run` ne détecte aucun changement manquant.
 - Aucun fichier du dépôt `Effet_fondateur2` n’a été modifié.
-- Aucun commit n’a été créé.
+- Les changements des corrections 1 et 2 ne sont pas encore commités.
 
 ## Blocages
 
-- Aucun blocage pour commencer la préparation technique de la correction 1.
+- Aucun blocage technique identifié pour commencer la correction 3.
 - Les données réelles restent interdites jusqu’à la clôture de la porte de
   sécurité institutionnelle.
 
 ## Prochaine action
 
-Préparer la correction 1 sans modifier le moteur : inventorier les migrations,
-contraintes et tests actuels de `Individual`, `IndividualSource`, snapshots et
-runs ; définir la migration compatible vers `BiologicalSample` et
-`SampleSourceAssignment`, puis ajouter les tests de lecture des objets
-historiques avant toute modification fonctionnelle de l’interface.
+Commencer la correction 3 sans modifier le moteur : créer
+`SampleSourceAssignment`, conserver l’historique, ajouter le téléversement
+groupé et mettre en place le rapprochement explicite fichier–échantillon sans
+déduction silencieuse depuis le nom du fichier.

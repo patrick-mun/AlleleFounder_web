@@ -23,7 +23,9 @@ def studies_for_organization(
 
 def study_for_organization(organization: Organization, public_id: str) -> Study | None:
     """Charge une étude et ses données uniquement dans l'organisation active."""
-    individuals = Individual.objects.select_related("father", "mother")
+    individuals = Individual.objects.select_related(
+        "father", "mother"
+    ).prefetch_related("biological_samples__external_identifiers")
     families = Family.objects.prefetch_related(
         Prefetch("individuals", queryset=individuals)
     )
@@ -42,4 +44,8 @@ def family_for_study(study: Study, public_id: str) -> Family | None:
 
 def individual_for_family(family: Family, public_id: str) -> Individual | None:
     """Charge un individu dans sa famille, sans résolution globale."""
-    return Individual.objects.filter(family=family, public_id=public_id).first()
+    return (
+        Individual.objects.filter(family=family, public_id=public_id)
+        .prefetch_related("biological_samples__external_identifiers")
+        .first()
+    )

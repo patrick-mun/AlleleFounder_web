@@ -1,6 +1,6 @@
 # Plan correctif issu de l’audit fonctionnel
 
-**Statut :** orientation fonctionnelle décidée, mise en œuvre non commencée
+**Statut :** orientation fonctionnelle décidée, corrections 1 et 2 implémentées
 
 **Date de consolidation :** 9 décembre 2026
 
@@ -275,23 +275,40 @@ la release moteur nécessaires ne sont pas tous qualifiés.
 
 ### Correction 1 — figer les contrats et la compatibilité historique
 
-- Ajouter les nouveaux objets sans supprimer immédiatement `IndividualSource`.
-- Définir la migration des données synthétiques existantes vers un échantillon
-  actif par individu.
+- Ajouter `BiologicalSample` en parallèle de `Individual.sample_id`, sans
+  supprimer ni réécrire `IndividualSource`.
+- Migrer les données synthétiques existantes vers un échantillon principal
+  actif par individu, en conservant la valeur publique de `sample_id`.
 - Ajouter des tests de lecture des snapshots historiques.
 
 **Sortie :** modèle cible et migration aller/retour validés sur une copie de la
 base synthétique.
 
+**État :** implémentée le 9 décembre 2026. La migration
+`studies.0003_biological_samples_compatibility` crée le modèle parallèle,
+effectue le backfill réversible et conserve les liens historiques vers
+`Individual`. L’interface et les services continuent temporairement à utiliser
+`Individual.sample_id` jusqu’à la correction 2.
+
 ### Correction 2 — introduire les échantillons et références externes
 
-- Créer `BiologicalSample` et `SampleExternalIdentifier`.
-- Déplacer progressivement `sample_id` vers l’échantillon sans changer sa
-  valeur publique.
+- Créer `SampleExternalIdentifier` et rendre `BiologicalSample` accessible aux
+  services métier.
+- Déplacer progressivement la responsabilité de `sample_id` vers
+  l’échantillon sans changer sa valeur publique ni laisser de nouvel individu
+  sans échantillon principal.
 - Corriger l’étape 3 et ajouter le raccourci facultatif de téléversement.
 
 **Sortie :** une famille, un individu et son échantillon peuvent être créés
 sans fichier ; les identifiants restent uniques et auditables.
+
+**État :** implémentée le 9 décembre 2026. La migration
+`studies.0004_sampleexternalidentifier` ajoute les références externes typées,
+leur émetteur et leur auteur. Les services de création et de modification
+créent ou synchronisent systématiquement l’échantillon principal. L’étape 3
+accepte une référence externe facultative et n’impose plus de source ACPA ; le
+téléversement depuis la fiche reste un raccourci facultatif. Le rattachement
+historique `IndividualSource` est conservé jusqu’à la correction 3.
 
 ### Correction 3 — remplacer le rattachement direct des sources
 

@@ -6,8 +6,8 @@
 <header class="page-heading">
   <div>
     <p class="eyebrow">Étape 4</p>
-    <h1>Choisir la source ACPA de chaque individu</h1>
-    <p>Sélectionnez le fichier sur votre ordinateur ; AlleleFounder le copie vers le stockage géré et enregistre son empreinte.</p>
+    <h1>Ajouter les sources ACPA après les échantillons</h1>
+    <p>La création d’un échantillon ne dépend pas du nom ni de la disponibilité immédiate de son fichier ACPA.</p>
   </div>
   {% if return_url %}
   <a class="button button-secondary" href="{{ return_url }}">Revenir à l’étape</a>
@@ -26,8 +26,8 @@
       height="2400"
     />
     <figcaption>
-      Exemple synthétique : le fichier choisi sur l’ordinateur est enregistré
-      et rattaché explicitement à l’individu.
+      Exemple synthétique : le raccourci facultatif permet de choisir un fichier
+      sur la fiche de l’individu lorsqu’il est déjà disponible.
     </figcaption>
   </figure>
   <p class="guide-image-link">
@@ -39,16 +39,19 @@
     Vous pouvez parcourir les dossiers auxquels votre poste donne accès. Le
     chemin local n’est ni envoyé ni enregistré par AlleleFounder.
   </p>
-  <h2>Rattacher la source</h2>
+  <h2>Utiliser le raccourci facultatif</h2>
   <ol>
     <li>Ouvrez une famille puis ajoutez ou modifiez un individu.</li>
     <li>Activez « Choisir un fichier » et parcourez les dossiers de votre poste.</li>
-    <li>Sélectionnez le fichier ACPA correspondant à cet individu.</li>
-    <li>Vérifiez les identifiants FID, IID et SAMPLE_ID avant d’enregistrer.</li>
+    <li>Sélectionnez le fichier ACPA à rattacher explicitement.</li>
+    <li>Vérifiez les identifiants FID, IID, SAMPLE_ID et les références externes avant d’enregistrer.</li>
   </ol>
   <p>
-    Aucun nom standardisé n’est imposé. La sélection humaine explicite crée le
-    lien ; le nom du fichier n’est jamais interprété comme une preuve d’identité.
+    Vous pouvez aussi enregistrer l’individu sans fichier et revenir plus tard.
+    Aucun nom standardisé n’est imposé : une référence de laboratoire peut être
+    différente du SAMPLE_ID et du nom du fichier. La sélection humaine explicite
+    crée le lien ; le nom du fichier n’est jamais interprété comme une preuve
+    d’identité.
   </p>
   <h2>Contrôles effectués</h2>
   <dl>

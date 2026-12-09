@@ -21,7 +21,13 @@ from .forms import (
     StudyContextForm,
     TargetVariantForm,
 )
-from .models import Family, Individual, Study, TargetVariant
+from .models import (
+    Family,
+    Individual,
+    SampleExternalIdentifier,
+    Study,
+    TargetVariant,
+)
 from .selectors import (
     family_for_study,
     individual_for_family,
@@ -338,14 +344,26 @@ def _individual_form_response(
                 individual=individual,
                 actor=request.user,
                 expected_revision=form.cleaned_data["revision"],
-                values=_cleaned_values(form, exclude={"source_file"}),
+                values=_cleaned_values(
+                    form,
+                    exclude={
+                        "source_file",
+                        "external_identifier_type",
+                        "external_identifier_issuer",
+                        "external_identifier_value",
+                    },
+                ),
                 source_upload=form.cleaned_data.get("source_file"),
+                external_identifier_values=form.external_identifier_values(),
             )
+            source_was_uploaded = form.cleaned_data.get("source_file") is not None
             message = (
-                "L’individu et sa source ACPA ont été mis à jour."
+                "L’individu et son échantillon ont été mis à jour."
                 if individual is not None
-                else "L’individu et sa source ACPA ont été ajoutés."
+                else "L’individu et son échantillon ont été ajoutés."
             )
+            if source_was_uploaded:
+                message += " La source ACPA facultative a aussi été enregistrée."
         except EvidenceInspectionError as error:
             form.add_error("source_file", error.message)
         except StudyRevisionConflict:
@@ -366,6 +384,14 @@ def _individual_form_response(
             "active_source": active_source_for_individual(individual)
             if individual is not None
             else None,
+            "external_identifiers": SampleExternalIdentifier.objects.filter(
+                sample__individual=individual,
+                sample__is_primary=True,
+                sample__is_active=True,
+                is_active=True,
+            )
+            if individual is not None
+            else (),
         },
         status=status_code,
     )

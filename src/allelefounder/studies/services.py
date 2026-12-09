@@ -8,7 +8,15 @@ from django.db import transaction
 
 from allelefounder.accounts.models import AuditEvent, Organization, User
 
-from .models import Family, Individual, Study, StudyRevisionEvent, TargetVariant
+from .models import (
+    BiologicalSample,
+    Family,
+    Individual,
+    SampleExternalIdentifier,
+    Study,
+    StudyRevisionEvent,
+    TargetVariant,
+)
 
 
 class StudyRevisionConflict(Exception):
@@ -156,6 +164,11 @@ def create_individual(
     individual = Individual(study=locked, family=locked_family, **values)
     individual.full_clean()
     individual.save()
+    ensure_primary_sample(
+        organization=organization,
+        study=locked,
+        individual=individual,
+    )
     advance_study_revision(locked, actor=actor, action="study.individual_added")
     return individual
 
@@ -192,8 +205,87 @@ def update_individual(
         setattr(current, field, value)
     current.full_clean()
     current.save()
+    ensure_primary_sample(
+        organization=organization,
+        study=locked,
+        individual=current,
+    )
     advance_study_revision(locked, actor=actor, action="study.individual_updated")
     return current
+
+
+@transaction.atomic
+def ensure_primary_sample(
+    *, organization: Organization, study: Study, individual: Individual
+) -> BiologicalSample:
+    """Crée ou synchronise l'échantillon principal compatible avec l'ancien contrat."""
+    sample = (
+        BiologicalSample.objects.select_for_update()
+        .filter(individual=individual, is_primary=True, is_active=True)
+        .first()
+    )
+    if sample is None:
+        sample = BiologicalSample(
+            organization=organization,
+            study=study,
+            individual=individual,
+            sample_id=individual.sample_id,
+        )
+    else:
+        sample.organization = organization
+        sample.study = study
+        sample.sample_id = individual.sample_id
+    sample.full_clean()
+    sample.save()
+    return sample
+
+
+@transaction.atomic
+def record_sample_external_identifier(
+    *,
+    organization: Organization,
+    study: Study,
+    sample: BiologicalSample,
+    actor: User,
+    values: Mapping[str, Any] | None,
+) -> SampleExternalIdentifier | None:
+    """Enregistre une référence externe facultative sans exposer sa valeur à l'audit."""
+    if not values:
+        return None
+    identifier_type = str(values["identifier_type"])
+    issuer = str(values["issuer"]).strip()
+    value = str(values["value"]).strip()
+    existing = SampleExternalIdentifier.objects.select_for_update().filter(
+        study=study,
+        identifier_type=identifier_type,
+        issuer=issuer,
+        value=value,
+        is_active=True,
+    )
+    identifier = existing.first()
+    if identifier is not None:
+        if identifier.sample_id == sample.pk:
+            return identifier
+        raise ValidationError(
+            {
+                "external_identifier_value": (
+                    "Cette référence externe active est déjà attribuée à un "
+                    "autre échantillon de l’étude."
+                )
+            }
+        )
+    identifier = SampleExternalIdentifier(
+        organization=organization,
+        study=study,
+        sample=sample,
+        recorded_by=actor,
+        identifier_type=identifier_type,
+        issuer=issuer,
+        value=value,
+    )
+    identifier.full_clean()
+    identifier.save()
+    return identifier
 
 
 def lock_study_revision(

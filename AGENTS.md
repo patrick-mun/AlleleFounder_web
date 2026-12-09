@@ -27,6 +27,25 @@ et, pour toute frontière scientifique ou d’exécution, les références du mo
 Le dépôt moteur est une dépendance externe. Ne jamais le modifier, déplacer ou
 committer depuis une tâche AlleleFounder Web sans demande explicite.
 
+## Programme correctif actif
+
+L’audit fonctionnel consolidé le 9 décembre 2026 est décrit dans
+`docs/audit_corrections_plan.md`. Ce document est la référence pour la cible et
+l’ordre des corrections précédant le raccordement scientifique réel.
+
+- Ne pas ouvrir le lot 7 réel avant la clôture des corrections 1 à 8 sur des
+  données synthétiques.
+- Préserver la lecture des objets, snapshots et runs historiques pendant les
+  migrations ; ne pas réécrire un objet immuable existant.
+- Distinguer `Individual`, `BiologicalSample`, identifiant externe de
+  laboratoire, `SourceFile` et affectation fichier–échantillon.
+- Ne jamais identifier un échantillon à partir du seul nom d’un fichier. Une
+  correspondance détectée produit au plus une proposition à confirmer.
+- Distinguer les témoins locaux, qui appartiennent à l’étude, des panels
+  externes versionnés comme 1000 Genomes.
+- Un run réel cible un plan résolu immuable combinant snapshot, profil publié,
+  références approuvées et release moteur qualifiée.
+
 ## Frontières impératives
 
 - Ne recopier dans Django aucune formule, transformation de génotype ou méthode
@@ -114,3 +133,13 @@ Pour un lot documentaire :
 Pour un lot Django, ajouter au minimum les contrôles de format, types, tests
 ciblés, migrations et contrôles de déploiement documentés par le lot. Signaler
 les validations non exécutées et leur raison.
+
+## Continuité des sessions
+
+- Lire `SESSION.md` au début de chaque nouvelle session avant toute action.
+- Mettre à jour uniquement les sections concernées après une étape importante,
+  une décision structurante, une validation ou un nouveau blocage.
+- Garder `SESSION.md` synthétique : état courant, décisions, validations,
+  blocages et prochaine action concrète.
+- Remplacer les informations devenues fausses au lieu d’accumuler un journal
+  exhaustif des conversations.

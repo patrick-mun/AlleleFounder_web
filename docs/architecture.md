@@ -8,10 +8,11 @@ preuves, instantanés, analyses, décisions, artefacts et audits. Il ne devient
 pas une seconde implémentation du pipeline.
 
 Le parcours d’étude reste « famille d’abord » : contexte, variant cible,
-familles et individus, sources par individu, preuves de génotype, vérification,
-puis gel et lancement. La première cible réelle est une instance mono-CHU ; le
-modèle conserve néanmoins une organisation explicite afin de tester l’isolation
-et de permettre une évolution ultérieure.
+familles, individus et échantillons, groupes analytiques, rapprochement des
+sources, preuves de génotype, vérification, profil, références externes,
+approbations, puis gel et lancement. La première cible réelle est une instance
+mono-CHU ; le modèle conserve néanmoins une organisation explicite afin de
+tester l’isolation et de permettre une évolution ultérieure.
 
 ## 2. Frontières techniques
 
@@ -75,6 +76,7 @@ AlleleFounder_web/
 │   ├── domain_model.md
 │   ├── engine_integration.md
 │   ├── development_plan.md
+│   ├── audit_corrections_plan.md
 │   ├── decisions.md
 │   └── adr/                        décisions futures numérotées
 ├── infra/                          ajouté progressivement au lot 1
@@ -96,10 +98,10 @@ un dossier global de scripts.
 |---|---|---|
 | `accounts` | utilisateur personnalisé, activation et sécurité du compte | Django auth ; adaptateur MFA retenu plus tard |
 | `organizations` | organisations, appartenances, rôles, contexte actif | `accounts`, `audit` |
-| `studies` | contexte, cible, familles, individus, révisions | `organizations`, `audit` |
-| `evidence` | fichiers sources, association aux individus, preuves de génotype | `studies`, `artifacts`, `audit` |
-| `snapshots` | prévisualisation déterministe, validation, approbation et gel | `studies`, `evidence`, `artifacts`, `integration` |
-| `analyses` | runs, étapes, tentatives, décisions et états | `snapshots`, `artifacts`, `integration`, `audit` |
+| `studies` | contexte, cible, familles, individus, échantillons, groupes et révisions | `organizations`, `audit` |
+| `evidence` | fichiers sources, rapprochement avec les échantillons et preuves de génotype | `studies`, `artifacts`, `audit` |
+| `snapshots` | prévisualisation déterministe, validation des données, approbation et gel | `studies`, `evidence`, `artifacts`, `integration` |
+| `analyses` | profils, références, plans résolus, runs, étapes, tentatives, décisions et états | `snapshots`, `artifacts`, `integration`, `audit` |
 | `artifacts` | métadonnées, empreintes, sensibilité, accès logique au stockage | `organizations`, `audit` |
 | `audit` | événements append-only et export autorisé | `accounts`, référence opaque aux objets |
 | `integration` | ports du moteur, formats de transfert et adaptateurs worker | aucun import depuis les vues |
@@ -115,11 +117,12 @@ génotype ni son contenu.
 ```text
 Utilisateur autorisé
   -> brouillon Study
-  -> familles / individus / cible
-  -> sources et preuves explicites
-  -> aperçu compilé et constats de validation
-  -> approbation liée à une empreinte
+  -> familles / individus / échantillons / cible
+  -> groupes analytiques et rapprochement des sources
+  -> preuves explicites et validation des données
   -> StudySnapshot immuable
+  -> profil publié + références externes + release moteur
+  -> ResolvedAnalysisPlan approuvé
   -> AnalysisRun
   -> tâche interne après commit
   -> worker et adaptateur du moteur

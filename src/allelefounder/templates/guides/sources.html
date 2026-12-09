@@ -5,9 +5,9 @@
 <!-- ── PRÉSENTATION DU GUIDE ── -->
 <header class="page-heading">
   <div>
-    <p class="eyebrow">Étape 4</p>
-    <h1>Choisir la source ACPA de chaque individu</h1>
-    <p>Sélectionnez le fichier sur votre ordinateur ; AlleleFounder le copie vers le stockage géré et enregistre son empreinte.</p>
+    <p class="eyebrow">Étape 5</p>
+    <h1>Ajouter les sources ACPA après les échantillons</h1>
+    <p>La création d’un échantillon ne dépend pas du nom ni de la disponibilité immédiate de son fichier ACPA.</p>
   </div>
   {% if return_url %}
   <a class="button button-secondary" href="{{ return_url }}">Revenir à l’étape</a>
@@ -26,8 +26,8 @@
       height="2400"
     />
     <figcaption>
-      Exemple synthétique : le fichier choisi sur l’ordinateur est enregistré
-      et rattaché explicitement à l’individu.
+      Exemple synthétique : le raccourci facultatif permet de choisir un fichier
+      sur la fiche de l’individu lorsqu’il est déjà disponible.
     </figcaption>
   </figure>
   <p class="guide-image-link">
@@ -39,17 +39,30 @@
     Vous pouvez parcourir les dossiers auxquels votre poste donne accès. Le
     chemin local n’est ni envoyé ni enregistré par AlleleFounder.
   </p>
-  <h2>Rattacher la source</h2>
+  <h2>Utiliser le raccourci facultatif</h2>
   <ol>
     <li>Ouvrez une famille puis ajoutez ou modifiez un individu.</li>
     <li>Activez « Choisir un fichier » et parcourez les dossiers de votre poste.</li>
-    <li>Sélectionnez le fichier ACPA correspondant à cet individu.</li>
-    <li>Vérifiez les identifiants FID, IID et SAMPLE_ID avant d’enregistrer.</li>
+    <li>Sélectionnez le fichier ACPA à préparer pour le rapprochement.</li>
+    <li>Vérifiez les identifiants FID, IID, SAMPLE_ID et les références externes avant d’enregistrer.</li>
+    <li>Ouvrez ensuite l’étape Sources et confirmez humainement l’échantillon.</li>
   </ol>
   <p>
-    Aucun nom standardisé n’est imposé. La sélection humaine explicite crée le
-    lien ; le nom du fichier n’est jamais interprété comme une preuve d’identité.
+    Vous pouvez aussi enregistrer l’individu sans fichier et revenir plus tard.
+    Le dépôt groupé de l’étape Sources accepte plusieurs fichiers sans les
+    renommer. Une égalité exacte avec une référence externe active peut proposer
+    un échantillon, mais elle ne crée jamais le lien. Le SAMPLE_ID, le statut
+    clinique, le groupe et le génotype ne servent pas à deviner l’identité.
   </p>
+  <h2>Confirmer la table de rapprochement</h2>
+  <ol>
+    <li>Repérez les états « Non associé », « À confirmer », « Confirmé » et « Conflit ».</li>
+    <li>Comparez la source, son empreinte et les références de laboratoire disponibles.</li>
+    <li>Choisissez l’échantillon vérifié, puis utilisez « Confirmer ».</li>
+    <li>Sur l’affectation confirmée, utilisez « Qualifier le contenu ACPA ».</li>
+    <li>Vérifiez que l’état atteint « Accepté pour un instantané ».</li>
+    <li>Désactivez un doublon ou une proposition erronée ; son historique reste visible.</li>
+  </ol>
   <h2>Contrôles effectués</h2>
   <dl>
     <dt>Stockage isolé</dt>
@@ -57,21 +70,29 @@
     <dt>Chemin confidentiel</dt>
     <dd>Le chemin local du poste n’est jamais conservé ni affiché.</dd>
     <dt>Intégrité</dt>
-    <dd>La taille et le SHA-256 sont calculés avant l’enregistrement du rattachement.</dd>
+    <dd>La taille et le SHA-256 sont calculés avant la proposition de rapprochement.</dd>
+    <dt>Confirmation</dt>
+    <dd>Seule une confirmation humaine autorise la qualification du contenu.</dd>
+    <dt>Qualification ACPA</dt>
+    <dd>L’application relit l’empreinte, vérifie le contrôle de sécurité, l’UTF-8, les métadonnées ChAS, les colonnes obligatoires, l’assemblage et la présence de lignes.</dd>
+    <dt>Diagnostics sûrs</dt>
+    <dd>L’historique montre une étape et un code stables sans recopier les appels génétiques du fichier.</dd>
     <dt>Cardinalité</dt>
-    <dd>Un individu possède au plus une source active et une source ne peut être active que pour un individu de l’étude.</dd>
+    <dd>Un échantillon possède au plus une source confirmée active et une source ne peut avoir qu’une affectation active.</dd>
   </dl>
   <h2>Changer ou retirer la source</h2>
   <p>
-    Modifier l’individu permet de sélectionner un autre fichier. L’ancien lien
-    devient historique et toute preuve de génotype qui en dépendait est
-    désactivée. L’ancienne version reste historique selon la politique de rétention.
+    Un nouveau dépôt crée une proposition. Sa confirmation désactive l’ancienne
+    affectation, conserve la filiation de remplacement et désactive toute preuve
+    de génotype qui dépendait du lien remplacé. L’ancienne version reste
+    historique selon la politique de rétention.
   </p>
-  <aside class="message" aria-label="Limite de la validation">
-    <strong>Validation scientifique ultérieure</strong>
+  <aside class="message" aria-label="Frontière de la validation">
+    <strong>Qualification structurelle, pas conclusion scientifique</strong>
     <p>
-      L’empreinte prouve l’intégrité du fichier sélectionné, pas sa conformité
-      ACPA. La validation autoritative du moteur et le gel arrivent au lot 5.
+      L’état « Accepté pour un instantané » autorise la compilation du gel. Il
+      ne remplace ni les contrôles scientifiques du moteur, ni une conclusion
+      sur la qualité génétique de l’échantillon.
     </p>
   </aside>
 </article>

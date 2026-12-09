@@ -13,6 +13,9 @@ Les contrats scientifiques restent dans le dépôt `Effet_fondateur2`.
   règles d’exécution.
 - [Plan de développement](development_plan.md) : petits lots, tests et portes
   de sortie.
+- [Plan correctif de l’audit](audit_corrections_plan.md) : parcours cible,
+  rapprochement des sources ACPA, témoins, panels externes et ordre de mise en
+  œuvre avant le raccordement réel.
 - [Livraison progressive de l'interface](ui_delivery_plan.md) : pages livrées
   par lot, états obligatoires et correspondance avec les maquettes.
 - [Audit et décisions](decisions.md) : décisions acquises, propositions,

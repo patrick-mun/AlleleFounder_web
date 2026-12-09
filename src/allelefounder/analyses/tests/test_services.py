@@ -22,13 +22,78 @@ from allelefounder.accounts.models import Membership, Organization, User
 from allelefounder.snapshots.models import SnapshotArtifact, StudySnapshot
 from allelefounder.studies.models import Study
 
-from ..models import AnalysisRun, AnalysisStep, AnalysisTask
+from ..models import (
+    AnalysisProfileVersion,
+    AnalysisRun,
+    AnalysisStep,
+    AnalysisTask,
+    EngineRelease,
+    ResolvedAnalysisPlan,
+)
 from ..services import (
     claim_next_analysis_task,
     execute_claimed_analysis_task,
     launch_analysis,
     request_analysis_resume,
 )
+
+
+def approved_synthetic_plan(
+    *, organization: Organization, snapshot: StudySnapshot, actor: User, suffix: str
+) -> ResolvedAnalysisPlan:
+    """Crée le contrat minimal d'un plan déjà revu pour les tests du worker."""
+    profile = AnalysisProfileVersion.objects.create(
+        code=f"worker-profile-{suffix}",
+        version="1.0.0",
+        name="Profil worker synthétique",
+        status=AnalysisProfileVersion.Status.PUBLISHED,
+        configuration_schema_version="1.0.0",
+        supported_assemblies=[snapshot.study.assembly],
+        graph_definition={"stages": []},
+        base_configuration={},
+        analyst_parameter_definitions=[],
+        content_sha256="1" * 64,
+        created_by=actor,
+        published_by=actor,
+        published_at=timezone.now(),
+    )
+    engine_release = EngineRelease.objects.create(
+        release_id=f"worker-release-{suffix}",
+        package_version="1.0.0",
+        source_revision="2" * 40,
+        scientific_image_digest=f"sha256:{'3' * 64}",
+        configuration_schema_version="1.0.0",
+        public_schemas_sha256="4" * 64,
+        adapter_version="simulated-adapter/1",
+        external_tools={"synthetic": "not-executed"},
+        status=EngineRelease.Status.QUALIFIED,
+        content_sha256="5" * 64,
+        created_by=actor,
+        qualified_by=actor,
+        qualified_at=timezone.now(),
+    )
+    return ResolvedAnalysisPlan.objects.create(
+        organization=organization,
+        study=snapshot.study,
+        snapshot=snapshot,
+        profile=profile,
+        engine_release=engine_release,
+        assembly=snapshot.study.assembly,
+        analyst_options={},
+        resolved_configuration={},
+        pipeline_yaml="{}\n",
+        reference_manifest={},
+        registry_sha256="6" * 64,
+        assignments_sha256="7" * 64,
+        groups_sha256="8" * 64,
+        configuration_sha256="9" * 64,
+        references_sha256="a" * 64,
+        content_sha256="b" * 64,
+        status=ResolvedAnalysisPlan.Status.APPROVED,
+        created_by=actor,
+        approved_by=actor,
+        approved_at=timezone.now(),
+    )
 
 
 class AnalysisServiceTests(TestCase):
@@ -73,6 +138,18 @@ class AnalysisServiceTests(TestCase):
             organization=self.other_organization,
             study=other_study,
             version=1,
+        )
+        self.plan = approved_synthetic_plan(
+            organization=self.organization,
+            snapshot=self.snapshot,
+            actor=self.user,
+            suffix="primary",
+        )
+        self.other_plan = approved_synthetic_plan(
+            organization=self.other_organization,
+            snapshot=self.other_snapshot,
+            actor=self.user,
+            suffix="hidden",
         )
 
     def _ready_user(self, *, email: str, organization: Organization, role: str) -> User:
@@ -138,7 +215,7 @@ class AnalysisServiceTests(TestCase):
     def _launch(self, scenario: str = AnalysisRun.SimulationScenario.SUCCESS):
         return launch_analysis(
             organization=self.organization,
-            snapshot=self.snapshot,
+            resolved_plan=self.plan,
             actor=self.user,
             launch_token=uuid.uuid4(),
             simulation_scenario=scenario,
@@ -154,14 +231,14 @@ class AnalysisServiceTests(TestCase):
         token = uuid.uuid4()
         first, first_created = launch_analysis(
             organization=self.organization,
-            snapshot=self.snapshot,
+            resolved_plan=self.plan,
             actor=self.user,
             launch_token=token,
             simulation_scenario=AnalysisRun.SimulationScenario.SUCCESS,
         )
         second, second_created = launch_analysis(
             organization=self.organization,
-            snapshot=self.snapshot,
+            resolved_plan=self.plan,
             actor=self.user,
             launch_token=token,
             simulation_scenario=AnalysisRun.SimulationScenario.SUCCESS,
@@ -296,19 +373,19 @@ class AnalysisServiceTests(TestCase):
     ) -> None:
         hidden = launch_analysis(
             organization=self.other_organization,
-            snapshot=self.other_snapshot,
+            resolved_plan=self.other_plan,
             actor=self.user,
             launch_token=uuid.uuid4(),
             simulation_scenario=AnalysisRun.SimulationScenario.SUCCESS,
         )[0]
         self._activate(self.user, self.organization)
         launch_page = self.client.get(
-            reverse("analyses:launch", args=(self.snapshot.public_id,))
+            reverse("analyses:launch", args=(self.plan.public_id,))
         )
         launch_token = launch_page.context["form"]["launch_token"].value()
 
         response = self.client.post(
-            reverse("analyses:launch", args=(self.snapshot.public_id,)),
+            reverse("analyses:launch", args=(self.plan.public_id,)),
             {
                 "launch_token": launch_token,
                 "simulation_scenario": AnalysisRun.SimulationScenario.SUCCESS,
@@ -337,7 +414,7 @@ class AnalysisServiceTests(TestCase):
 
         detail = self.client.get(reverse("analyses:detail", args=(run.public_id,)))
         launch = self.client.get(
-            reverse("analyses:launch", args=(self.snapshot.public_id,))
+            reverse("analyses:launch", args=(self.plan.public_id,))
         )
         resume = self.client.post(reverse("analyses:resume", args=(run.public_id,)))
 
@@ -391,6 +468,12 @@ class ConcurrentAnalysisLaunchTests(TransactionTestCase):
             approved_by=self.user,
             approved_at=timezone.now(),
         )
+        self.plan = approved_synthetic_plan(
+            organization=self.organization,
+            snapshot=self.snapshot,
+            actor=self.user,
+            suffix="concurrent",
+        )
 
     def test_two_simultaneous_requests_create_one_run(self) -> None:
         token = uuid.uuid4()
@@ -405,7 +488,7 @@ class ConcurrentAnalysisLaunchTests(TransactionTestCase):
                 barrier.wait(timeout=5)
                 run, created = launch_analysis(
                     organization=Organization.objects.get(pk=self.organization.pk),
-                    snapshot=StudySnapshot.objects.get(pk=self.snapshot.pk),
+                    resolved_plan=ResolvedAnalysisPlan.objects.get(pk=self.plan.pk),
                     actor=User.objects.get(pk=self.user.pk),
                     launch_token=token,
                     simulation_scenario=AnalysisRun.SimulationScenario.SUCCESS,

@@ -69,6 +69,12 @@ def access_requested(request: HttpRequest) -> HttpResponse:
 @platform_admin_required
 def platform_dashboard(request: HttpRequest) -> HttpResponse:
     """Présente les actions globales sans ouvrir une organisation métier."""
+    from allelefounder.analyses.models import (
+        AnalysisProfileVersion,
+        EngineRelease,
+        ReferenceAssetVersion,
+    )
+
     context = {
         "pending_access_requests": AccessRequest.objects.filter(
             status=AccessRequest.Status.PENDING
@@ -77,6 +83,15 @@ def platform_dashboard(request: HttpRequest) -> HttpResponse:
             status=Organization.Status.ACTIVE
         ).count(),
         "active_accounts": User.objects.filter(is_active=True).count(),
+        "published_analysis_profiles": AnalysisProfileVersion.objects.filter(
+            status=AnalysisProfileVersion.Status.PUBLISHED
+        ).count(),
+        "qualified_engine_releases": EngineRelease.objects.filter(
+            status=EngineRelease.Status.QUALIFIED
+        ).count(),
+        "published_reference_assets": ReferenceAssetVersion.objects.filter(
+            status=ReferenceAssetVersion.Status.PUBLISHED
+        ).count(),
         "developer_preview_enabled": settings.DEVELOPER_PREVIEW_ENABLED,
         "developer_preview_write_enabled": (settings.DEVELOPER_PREVIEW_WRITE_ENABLED),
         "developer_preview_form": DeveloperPreviewForm(

@@ -1,0 +1,60 @@
+{% extends "base_app.html" %}
+{% block title %}Préparer un plan résolu — AlleleFounder{% endblock %}
+{% block content %}
+<!-- ── PRÉPARATION DU PLAN ── -->
+<header class="page-heading">
+  <div>
+    <p class="eyebrow">{{ snapshot.study.code }} · instantané {{ snapshot.version }}</p>
+    <h1>Préparer le plan d’analyse</h1>
+    <p>Le snapshot de données reste inchangé. Le plan ajoute un profil, une release, des références compatibles et les options explicitement autorisées.</p>
+  </div>
+  <div class="action-group">
+    <a class="button button-secondary" href="{% url 'analyses:catalog' %}">Consulter le catalogue</a>
+    <a class="button button-secondary" href="{% url 'snapshots:detail' snapshot.public_id %}">Revenir à l’instantané</a>
+  </div>
+</header>
+
+<!-- ── CHOIX DU TRIPLET ── -->
+<section class="settings-card list-section">
+  <p class="eyebrow">Étape 1</p>
+  <h2>Choisir les contrats compatibles</h2>
+  <form method="get">
+    {{ filter_form.non_field_errors }}
+    {% for field in filter_form %}
+    <div class="field-group">
+      <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+      {{ field }} {{ field.errors }}
+    </div>
+    {% endfor %}
+    <button type="submit">Charger les références compatibles</button>
+  </form>
+</section>
+
+{% if plan_form %}
+<!-- ── RÉSOLUTION DU CANDIDAT ── -->
+<section class="settings-card list-section">
+  <p class="eyebrow">Étape 2</p>
+  <h2>Résoudre le candidat</h2>
+  <p>Les références proposées appartiennent uniquement au triplet profil–release–assemblage sélectionné. Les options inconnues ou hors bornes seront refusées.</p>
+  <form method="post">
+    {% csrf_token %}
+    {{ plan_form.non_field_errors }}
+    {% for field in plan_form %}
+    <div class="field-group">
+      <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+      {{ field }}
+      {% if field.help_text %}<p class="helptext">{{ field.help_text }}</p>{% endif %}
+      {{ field.errors }}
+    </div>
+    {% endfor %}
+    <button type="submit">Préparer le plan pour revue</button>
+  </form>
+</section>
+{% endif %}
+
+<!-- ── FRONTIÈRE DU PLAN ── -->
+<aside class="message" aria-label="Frontière du plan résolu">
+  <strong>Aucune exécution à cette étape</strong>
+  <p>La préparation calcule des documents et empreintes déterministes. Aucun moteur, outil scientifique, chemin hôte ou téléchargement externe n’est appelé.</p>
+</aside>
+{% endblock %}

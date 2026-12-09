@@ -1,0 +1,149 @@
+{% extends "base_app.html" %}
+{% block title %}Catalogue d’analyse — AlleleFounder{% endblock %}
+{% block content %}
+<!-- ── CATALOGUE QUALIFIÉ ── -->
+<header class="page-heading">
+  <div>
+    <p class="eyebrow">Configuration de la plateforme</p>
+    <h1>Profils, moteur et références</h1>
+    <p>Les versions visibles sont publiées ou qualifiées par l’administration de la plateforme. Une étude ne peut ni fournir une commande, ni choisir une image ou un chemin arbitraire.</p>
+  </div>
+  <div class="action-group">
+    <a class="button button-secondary" href="{% url 'guides-app:analysis-catalog' %}">Comprendre le catalogue</a>
+    <a class="button button-secondary" href="{% url 'analyses:list' %}">Revenir aux analyses</a>
+  </div>
+</header>
+
+<!-- ── PROFILS PUBLIÉS ── -->
+<section class="list-section settings-card">
+  <p class="eyebrow">{{ profiles|length }} version{{ profiles|length|pluralize }} publiée{{ profiles|length|pluralize }}</p>
+  <h2>Profils d’analyse disponibles</h2>
+  {% if profiles %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Profil</th>
+          <th scope="col">Schéma</th>
+          <th scope="col">Assemblages</th>
+          <th scope="col">Graphe</th>
+          <th scope="col">Paramètres analyste</th>
+          <th scope="col">Empreinte</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for profile in profiles %}
+        <tr>
+          <td><strong>{{ profile.name }}</strong><br /><small>{{ profile.code }} · {{ profile.version }}</small></td>
+          <td>{{ profile.configuration_schema_version }}</td>
+          <td>{{ profile.supported_assemblies|join:", " }}</td>
+          <td>{{ profile.graph_definition.stages|length }} étape{{ profile.graph_definition.stages|length|pluralize }}</td>
+          <td>{{ profile.analyst_parameter_definitions|length }} option{{ profile.analyst_parameter_definitions|length|pluralize }} bornée{{ profile.analyst_parameter_definitions|length|pluralize }}</td>
+          <td><code>{{ profile.content_sha256|slice:":12" }}…</code></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="empty-state">Aucun profil n’est encore publié pour un nouveau plan.</p>
+  {% endif %}
+</section>
+
+<!-- ── RELEASES QUALIFIÉES ── -->
+<section class="list-section settings-card">
+  <p class="eyebrow">{{ engine_releases|length }} release{{ engine_releases|length|pluralize }} qualifiée{{ engine_releases|length|pluralize }}</p>
+  <h2>Versions moteur disponibles</h2>
+  {% if engine_releases %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Release</th>
+          <th scope="col">Paquet</th>
+          <th scope="col">Adaptateur</th>
+          <th scope="col">Compatibilités</th>
+          <th scope="col">Révision source</th>
+          <th scope="col">Image scientifique</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for release in engine_releases %}
+        <tr>
+          <td><strong>{{ release.release_id }}</strong></td>
+          <td>{{ release.package_name }} {{ release.package_version }}</td>
+          <td>{{ release.adapter_version }}</td>
+          <td>
+            {% for compatibility in release.current_profile_compatibilities %}
+              {{ compatibility.profile.code }} {{ compatibility.profile.version }} · {{ compatibility.assembly }}{% if not forloop.last %}<br />{% endif %}
+            {% endfor %}
+          </td>
+          <td><code>{{ release.source_revision|slice:":12" }}…</code></td>
+          <td><code>{{ release.scientific_image_digest|slice:":19" }}…</code></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="empty-state">Aucune release n’est encore qualifiée pour un nouveau plan.</p>
+  {% endif %}
+</section>
+
+<!-- ── RÉFÉRENCES COMPATIBLES ── -->
+<section class="list-section settings-card">
+  <p class="eyebrow">Sélection bornée</p>
+  <h2>Références externes compatibles</h2>
+  <p>Choisissez un profil, une release et un assemblage. Le catalogue ne propose que les versions publiées pour cette combinaison exacte.</p>
+  <form class="filter-bar" method="get">
+    {{ reference_filter_form.non_field_errors }}
+    {% for field in reference_filter_form %}
+    <div class="filter-field">
+      <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+      {{ field }} {{ field.errors }}
+    </div>
+    {% endfor %}
+    <button class="button" type="submit">Afficher les références compatibles</button>
+  </form>
+  {% if reference_filter_applied %}
+    {% if reference_assets %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Référence</th>
+            <th scope="col">Usage</th>
+            <th scope="col">Fournisseur</th>
+            <th scope="col">Population et échantillons</th>
+            <th scope="col">Licence</th>
+            <th scope="col">Empreinte publiée</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for reference in reference_assets %}
+          <tr>
+            <td><strong>{{ reference.name }}</strong> <small>{{ reference.code }} · {{ reference.version }} · {{ reference.assembly }}</small></td>
+            <td>{{ reference.get_usage_display }}</td>
+            <td>{{ reference.provider }}</td>
+            <td>{{ reference.population_scope|join:", " }} · {{ reference.sample_count }} échantillon{{ reference.sample_count|pluralize }}</td>
+            <td>{{ reference.license_name }}</td>
+            <td><code>{{ reference.content_sha256|slice:":12" }}…</code></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="empty-state">Aucune référence publiée n’est compatible avec cette combinaison.</p>
+    {% endif %}
+  {% else %}
+  <p class="empty-state">Aucune référence n’est affichée avant la validation d’une combinaison compatible.</p>
+  {% endif %}
+</section>
+
+<!-- ── PORTÉE DE LA CORRECTION ── -->
+<aside class="message" aria-label="Portée du catalogue">
+  <strong>Catalogue prêt, lancement réel toujours bloqué</strong>
+  <p>Les références affichées sont résolues par identifiants logiques et empreintes. La création du plan résolu arrive à la correction 8 ; le moteur réel n’est pas appelé par cette page.</p>
+</aside>
+{% endblock %}

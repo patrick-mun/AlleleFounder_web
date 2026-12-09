@@ -1,0 +1,78 @@
+{% extends "base_app.html" %}
+{% block title %}Groupes analytiques · {{ study.code }} — AlleleFounder{% endblock %}
+{% block content %}
+<!-- ── GROUPES ANALYTIQUES ── -->
+<header class="page-heading">
+  <div>
+    <p class="eyebrow">Étape 4 sur 8 · {{ study.code }}</p>
+    <h1>Groupes analytiques</h1>
+    <p>Attribuez un rôle explicite aux échantillons. Un témoin local reste un participant de l’étude ; un panel externe ne doit jamais être créé ici.</p>
+  </div>
+  <div class="action-group">
+    <a class="button button-secondary" href="{% url 'guides-app:groups' %}?next={{ request.get_full_path|urlencode }}">Aide sur cette étape</a>
+    <a class="button button-secondary" href="{% url 'studies:families' study.public_id %}">Familles et individus</a>
+    <a class="button button-secondary" href="{% url 'studies:detail' study.public_id %}">Voir la synthèse</a>
+  </div>
+</header>
+
+<!-- ── CRÉATION ── -->
+<div class="settings-grid">
+  {% include "studies/_study_steps.html" %}
+  {% if can_write_studies %}
+  <form class="form-card" method="post" action="{% url 'studies:group-create' study.public_id %}">
+    {% csrf_token %}
+    <h2>Préparer un groupe</h2>
+    <p>Le code doit correspondre au GROUP_LABEL explicite des échantillons sélectionnés. Le rôle ne sera utilisable qu’après approbation humaine.</p>
+    {% include "studies/_form_fields.html" with form=group_form %}
+    <button type="submit">Créer le brouillon</button>
+  </form>
+  {% else %}
+  <section class="settings-card">
+    <h2>Consultation</h2>
+    <p>Votre rôle permet de consulter les groupes sans modifier leurs versions.</p>
+  </section>
+  {% endif %}
+</div>
+
+<!-- ── REGISTRE VERSIONNÉ ── -->
+<section class="list-section settings-card">
+  <p class="eyebrow">{{ approved_group_count }} groupe{{ approved_group_count|pluralize }} approuvé{{ approved_group_count|pluralize }}</p>
+  <h2>Versions et rôles</h2>
+  {% if groups %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Code et version</th>
+          <th scope="col">Rôle explicite</th>
+          <th scope="col">État</th>
+          <th scope="col">Membres</th>
+          <th scope="col">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for group in groups %}
+        <tr>
+          <td><strong>{{ group.group_code }}</strong> · v{{ group.version }}<br /><small>{{ group.label }}</small></td>
+          <td>{{ group.get_role_display }}</td>
+          <td>{{ group.get_status_display }}{% if group.approved_at %}<br /><small>{{ group.approved_at|date:"d/m/Y H:i" }}</small>{% endif %}</td>
+          <td>{{ group.memberships.count }}</td>
+          <td><a href="{% url 'studies:group-detail' study.public_id group.public_id %}">Ouvrir cette version</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="empty-state">Aucun groupe analytique n’est encore défini. Les anciens GROUP_LABEL restent lisibles mais ne confèrent aucun rôle.</p>
+  {% endif %}
+</section>
+
+<!-- ── ÉTAPE SUIVANTE ── -->
+<nav class="settings-card list-section" aria-label="Continuer la préparation de l’étude">
+  <p class="eyebrow">Étape suivante</p>
+  <h2>Sources ACPA</h2>
+  <p>Après approbation des rôles, ajoutez et rapprochez les fichiers de chaque échantillon.</p>
+  <a class="button" href="{% url 'evidence:sources' study.public_id %}">Continuer vers les sources</a>
+</nav>
+{% endblock %}

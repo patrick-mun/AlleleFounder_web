@@ -1,6 +1,6 @@
 <!-- ── ÉTAPES DU BROUILLON ── -->
 <nav class="settings-card" aria-label="Étapes de préparation de l’étude">
-  <p class="eyebrow">Préparation en 7 étapes</p>
+  <p class="eyebrow">Préparation en 8 étapes</p>
   <ol class="simple-list">
     <li>
       <a href="{% url 'studies:context' study.public_id %}">1. Contexte</a>
@@ -15,19 +15,23 @@
       <span class="status">{{ family_count }} famille{{ family_count|pluralize }}</span>
     </li>
     <li>
-      <a href="{% url 'evidence:sources' study.public_id %}">4. Sources</a>
+      <a href="{% url 'studies:groups' study.public_id %}">4. Groupes</a>
+      <span class="status">{{ approved_group_count }} approuvé{{ approved_group_count|pluralize }}</span>
+    </li>
+    <li>
+      <a href="{% url 'evidence:sources' study.public_id %}">5. Sources</a>
       <span class="status">{{ assigned_source_count }} / {{ individual_count }} liée{{ assigned_source_count|pluralize }}</span>
     </li>
     <li>
-      <a href="{% url 'evidence:genotypes' study.public_id %}">5. Génotypes cibles</a>
+      <a href="{% url 'evidence:genotypes' study.public_id %}">6. Génotypes cibles</a>
       <span class="status">{{ genotype_count }} / {{ individual_count }} preuve{{ genotype_count|pluralize }}</span>
     </li>
     <li>
-      <a href="{% url 'snapshots:review' study.public_id %}">6. Vérification</a>
+      <a href="{% url 'snapshots:review' study.public_id %}">7. Vérification</a>
       <span class="status">Disponible</span>
     </li>
     <li>
-      <a href="{% url 'snapshots:freeze' study.public_id %}">7. Gel</a>
+      <a href="{% url 'snapshots:freeze' study.public_id %}">8. Gel</a>
       <span class="status">Disponible</span>
     </li>
   </ol>

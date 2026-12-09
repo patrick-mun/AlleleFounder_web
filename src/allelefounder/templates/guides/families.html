@@ -7,7 +7,7 @@
   <div>
     <p class="eyebrow">Étape 3</p>
     <h1>Déclarer les familles et les individus</h1>
-    <p>Cette étape décrit la structure familiale sans importer de fichier ni déduire de génotype.</p>
+    <p>Cette étape décrit la structure familiale, les échantillons et leurs références externes sans imposer de fichier ni déduire de génotype.</p>
   </div>
   {% if return_url %}
   <a class="button button-secondary" href="{{ return_url }}">Revenir à l’étape</a>
@@ -55,14 +55,15 @@
     <figure class="guide-figure">
       <img
         src="{% static 'allelefounder/images/guides/individual-create.png' %}"
-        alt="Formulaire synthétique de création d’un individu avec ses identifiants, ses relations et la sélection de sa source ACPA."
+        alt="Formulaire synthétique de création d’un individu avec ses identifiants, ses relations et un raccourci facultatif de source ACPA."
         width="1440"
         height="2400"
       />
       <figcaption>
-        Exemple synthétique : l’IID et le SAMPLE_ID identifient l’individu ;
-        les parents proposés appartiennent uniquement à la famille sélectionnée
-        et la source ACPA est choisie sur l’ordinateur puis copiée vers le stockage géré. Aucun génotype n’est saisi sur cet écran.
+        Exemple synthétique : l’IID identifie l’individu et le SAMPLE_ID son
+        échantillon principal. Les parents proposés appartiennent uniquement à
+        la famille sélectionnée. La source ACPA reste facultative.
+        Aucun génotype n’est saisi sur cet écran.
       </figcaption>
     </figure>
     <p class="guide-image-link">
@@ -74,7 +75,9 @@
       <dt>IID</dt>
       <dd>Identifiant de l’individu, unique dans sa famille.</dd>
       <dt>SAMPLE_ID</dt>
-      <dd>Identifiant technique unique dans toute l’étude. Il reliera l’individu à sa source dans les futurs fichiers INPUT.</dd>
+      <dd>Identifiant technique de l’échantillon principal, unique dans toute l’étude.</dd>
+      <dt>Référence externe</dt>
+      <dd>Référence facultative du laboratoire, du tube, de la plaque, du puits ou d’un système source. Indiquez son type, son émetteur et sa valeur ; elle n’a pas besoin de correspondre au SAMPLE_ID ni au nom d’un fichier.</dd>
       <dt>Père et mère</dt>
       <dd>Individus déjà déclarés dans la même famille. Une personne ne peut être son propre parent et les cycles sont refusés.</dd>
       <dt>Sexe</dt>
@@ -89,6 +92,8 @@
       <dd>Indique si l’individu doit être retenu dans les futures entrées génome entier.</dd>
       <dt>Inclure au chromosome cible</dt>
       <dd>Indique si l’individu doit être retenu pour les futures entrées du chromosome de la cible.</dd>
+      <dt>Fichier ACPA</dt>
+      <dd>Raccourci facultatif pour une petite étude. Vous pouvez enregistrer l’individu et son échantillon sans fichier, puis ajouter la source à l’étape suivante.</dd>
     </dl>
     <aside class="message" aria-label="Séparation clinique et génétique">
       <strong>Le statut clinique n’est jamais une preuve génétique</strong>

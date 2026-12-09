@@ -40,7 +40,7 @@
   <h2>Instantané approuvé</h2>
   <p>Approuvé par {{ snapshot.approved_by.email }} le {{ snapshot.approved_at|date:"d/m/Y H:i" }}. Son contenu ne peut plus être modifié.</p>
   {% if can_write_snapshots %}
-  <a class="button" href="{% url 'analyses:launch' snapshot.public_id %}">Lancer une analyse simulée</a>
+  <a class="button" href="{% url 'analyses:plan-prepare' snapshot.public_id %}">Préparer un plan d’analyse</a>
   {% endif %}
 </section>
 {% endif %}
@@ -69,7 +69,13 @@
           <td><code>{{ artifact.name }}</code></td>
           <td>{{ artifact.size_bytes|filesizeformat }}</td>
           <td><code>{{ artifact.sha256 }}</code></td>
-          <td><a href="{% url 'snapshots:download-artifact' snapshot.public_id artifact.name %}">Télécharger {{ artifact.name }}</a></td>
+          <td>
+            {% if artifact.is_source_materialization %}
+            Réservé au worker isolé
+            {% else %}
+            <a href="{% url 'snapshots:download-artifact' snapshot.public_id artifact.name %}">Télécharger {{ artifact.name }}</a>
+            {% endif %}
+          </td>
         </tr>
         {% endfor %}
       </tbody>
@@ -91,8 +97,8 @@
         <tr>
           <th scope="col">Individu</th>
           <th scope="col">Nom interne</th>
-          <th scope="col">Taille</th>
-          <th scope="col">SHA-256</th>
+          <th scope="col">Source originale</th>
+          <th scope="col">Matérialisation</th>
         </tr>
       </thead>
       <tbody>
@@ -100,8 +106,14 @@
         <tr>
           <td>{{ source.individual.family.family_code }} / {{ source.individual.individual_code }}</td>
           <td><code>{{ source.internal_name }}</code></td>
-          <td>{{ source.size_bytes|filesizeformat }}</td>
-          <td><code>{{ source.sha256 }}</code></td>
+          <td>{{ source.size_bytes|filesizeformat }} · <code>{{ source.sha256 }}</code></td>
+          <td>
+            {% if source.materialized_sha256 %}
+            {{ source.materialized_size_bytes|filesizeformat }} · <code>{{ source.materialized_sha256 }}</code>
+            {% else %}
+            Contrat historique sans copie matérialisée
+            {% endif %}
+          </td>
         </tr>
         {% endfor %}
       </tbody>

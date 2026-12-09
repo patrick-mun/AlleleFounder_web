@@ -22,14 +22,16 @@ porte du lot 9 sont synthétiques.
 | 4 | Étapes Sources et Génotypes, vues de preuve par individu | figure 9 |
 | 5 | Vérification, aperçu V2, gel et instantanés | figure 10 |
 | 6 | Lancement simulé, liste et suivi des analyses, tableau de bord alimenté | figure 11 |
-| 7 | Suivi réel et provenance du moteur épinglé | figure 11 enrichie |
+| Correctifs 2 à 5 | Échantillons, groupes analytiques, téléversement groupé, rapprochement des sources et validation ACPA | [plan correctif](audit_corrections_plan.md) |
+| Correctifs 6 à 8 | Profils, références externes, plan résolu et approbations | [plan correctif](audit_corrections_plan.md) |
+| 7 | Suivi réel et provenance du moteur épinglé, après les correctifs 1 à 8 | figure 11 enrichie |
 | 8 | Décisions, résultats, artefacts, rapports, notifications et audit | figure 12 |
 | 9 | Paramètres et écrans d'exploitation finalisés pour le pilote | parcours qualifiés |
 
 ## Parcours principal d'une étude
 
-L'assistant est visible progressivement, mais conserve dès son introduction les
-sept repères suivants :
+L’assistant livré jusqu’au lot 6 conserve les sept repères historiques
+suivants :
 
 1. Contexte — lot 3 ;
 2. Cible — lot 3 ;
@@ -38,6 +40,13 @@ sept repères suivants :
 5. Génotypes — lot 4 ;
 6. Vérification — lot 5 ;
 7. Gel et lancement — gel au lot 5, lancement asynchrone au lot 6.
+
+Le parcours cible issu de l’audit les remplace progressivement par onze
+responsabilités : Contexte, Cible, Familles/individus/échantillons, Groupes
+analytiques, Sources ACPA, Génotypes, Vérification, Profil, Références externes,
+Approbations, puis Gel et lancement. Les repères peuvent être regroupés pour ne
+pas alourdir la navigation, mais leurs validations restent séparées. L’ordre de
+livraison est défini dans le [plan correctif](audit_corrections_plan.md).
 
 Une étape future peut être visible comme indisponible avec une explication. Elle
 ne doit jamais simuler une capacité qui n'existe pas encore.

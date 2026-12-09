@@ -209,6 +209,19 @@ source ni preuve de génotype.
 
 ## Lot 4 — sources et preuves de génotype
 
+**État historique livré puis corrigé :** les corrections 1 à 5 ont ajouté
+`BiologicalSample`, les références externes, `SampleSourceAssignment`, le dépôt
+multiple et la confirmation humaine. `IndividualSource` reste temporairement
+le pont de compatibilité des preuves et snapshots historiques. La correction 5
+qualifie la structure ChAS ACPA et matérialise les sources des
+nouveaux snapshots à partir des affectations confirmées. Les contrôles
+scientifiques autoritatifs restent dans le moteur, hors du processus web.
+
+Le registre `AnalyticalGroup` / `GroupMembership` ajoute les rôles versionnés,
+l’approbation immuable et l’import groupé de témoins synthétiques en familles
+unitaires. Les labels de contrôle compilés proviennent exclusivement des
+versions témoins approuvées.
+
 ### Livrables
 
 - stockage géré interchangeable, `SourceFile`, `IndividualSource` et
@@ -328,7 +341,20 @@ idempotents et cohérents après redémarrage du worker.
 Le suivi correspond à la figure 11 : libellé, icône et explication accompagnent
 chaque état ; la couleur n'est jamais le seul signal.
 
+**Correction fonctionnelle 6 terminée le 9 décembre 2026 :** le catalogue
+global publie des `AnalysisProfileVersion`, qualifie des `EngineRelease` et
+empreinte leur compatibilité par assemblage. Les graphes doivent être fermés et
+acycliques ; seules les options analyste explicitement typées et bornées peuvent
+être appliquées à la configuration synthétique. Le run historique simulé reste
+inchangé jusqu’au `ResolvedAnalysisPlan` de la correction 8.
+
 ## Lot 7 — adaptateur vers le moteur réel
+
+**Prérequis ajouté après l’audit du 9 décembre 2026 :** les corrections 1 à 8
+du [plan correctif fonctionnel](audit_corrections_plan.md) doivent être
+terminées sur données synthétiques avant d’activer ce lot. Le snapshot de
+données doit alors être séparé du profil d’analyse, des références externes et
+du plan résolu approuvé.
 
 ### Livrables
 
@@ -432,6 +458,18 @@ aux données synthétiques, même si les lots fonctionnels sont terminés.
 
 ## Prochaine action recommandée
 
-Le lot 6 étant clos, préparer le lot 7 sans activer le moteur tant que la
-version publiée, la révision Git, le digest de l'image scientifique et les
-tests contractuels de la CLI ne sont pas arrêtés ensemble.
+Le lot 6 étant clos, ne pas ouvrir directement le raccordement réel du lot 7.
+Les corrections 1 à 8 du
+[plan correctif fonctionnel](audit_corrections_plan.md) sont terminées : le
+modèle de compatibilité et le backfill réversible préservent les contrats
+historiques ; les services garantissent désormais l’échantillon principal, les
+références externes sont auditables, la source est facultative à l’étape 3 et
+les rapprochements groupés exigent une confirmation humaine ; les groupes
+analytiques et témoins sont versionnés et approuvés ; les sources sont
+qualifiées, le catalogue profil–release est publié avec un graphe fermé et
+des paramètres analyste bornés, les références externes sont publiées avec
+leurs empreintes et compatibilités exactes, et tout nouveau run exige désormais
+un plan résolu approuvé sur quatre empreintes exactes. La prochaine étape est
+d’évaluer les prérequis de la correction 9 avant tout raccordement réel. Les
+tests contractuels de la CLI et le raccordement scientifique réel restent
+réservés aux corrections 9 et suivantes.

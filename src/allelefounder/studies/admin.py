@@ -2,7 +2,17 @@
 
 from django.contrib import admin
 
-from .models import Family, Individual, Study, StudyRevisionEvent, TargetVariant
+from .models import (
+    AnalyticalGroup,
+    BiologicalSample,
+    Family,
+    GroupMembership,
+    Individual,
+    SampleExternalIdentifier,
+    Study,
+    StudyRevisionEvent,
+    TargetVariant,
+)
 
 
 @admin.register(Study)
@@ -16,4 +26,8 @@ class StudyAdmin(admin.ModelAdmin):
 admin.site.register(TargetVariant)
 admin.site.register(Family)
 admin.site.register(Individual)
+admin.site.register(BiologicalSample)
+admin.site.register(SampleExternalIdentifier)
+admin.site.register(AnalyticalGroup)
+admin.site.register(GroupMembership)
 admin.site.register(StudyRevisionEvent)

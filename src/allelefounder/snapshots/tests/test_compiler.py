@@ -10,11 +10,20 @@ from django.urls import reverse
 from allelefounder.accounts.models import Membership, Organization, User
 from allelefounder.evidence.models import (
     IndividualSource,
+    SampleSourceAssignment,
     SourceFile,
     TargetGenotypeEvidence,
 )
 from allelefounder.snapshots.compiler import compile_study_inputs
-from allelefounder.studies.models import Family, Individual, Study, TargetVariant
+from allelefounder.studies.models import (
+    AnalyticalGroup,
+    BiologicalSample,
+    Family,
+    GroupMembership,
+    Individual,
+    Study,
+    TargetVariant,
+)
 
 
 class SnapshotCompilerTests(TestCase):
@@ -78,7 +87,33 @@ class SnapshotCompilerTests(TestCase):
             size_bytes=42,
             status=SourceFile.Status.VALIDATED,
             scan_status=SourceFile.ScanStatus.SIMULATED_CLEAN,
+            qualification_status=(SourceFile.QualificationStatus.ACCEPTED_FOR_SNAPSHOT),
+            qualification_version="acpa-structure-v1",
+            array_type="CytoScan 750K Accel Array",
+            genomic_build="hg38",
+            row_count=1,
+            materialized_sha256="b" * 64,
+            materialized_size_bytes=84,
             registered_by=self.user,
+            qualified_by=self.user,
+            qualified_at=datetime(2026, 1, 1, tzinfo=UTC),
+        )
+        sample = BiologicalSample.objects.create(
+            organization=self.organization,
+            study=self.study,
+            individual=self.individual,
+            sample_id=self.individual.sample_id,
+        )
+        SampleSourceAssignment.objects.create(
+            organization=self.organization,
+            study=self.study,
+            sample=sample,
+            source_file=source,
+            status=SampleSourceAssignment.Status.CONFIRMED,
+            assignment_method=SampleSourceAssignment.AssignmentMethod.MANUAL,
+            proposed_by=self.user,
+            confirmed_by=self.user,
+            confirmed_at=datetime(2026, 1, 1, tzinfo=UTC),
         )
         link = IndividualSource.objects.create(
             organization=self.organization,
@@ -129,6 +164,35 @@ class SnapshotCompilerTests(TestCase):
         )
         self.assertEqual(dict(result.files), {})
 
+    def test_historical_link_alone_no_longer_feeds_a_new_snapshot(self) -> None:
+        self._attach_source_and_evidence()
+        SampleSourceAssignment.objects.all().delete()
+
+        result = compile_study_inputs(self.study)
+
+        self.assertFalse(result.is_ready)
+        self.assertIn("SOURCE_MISSING", {item.code for item in result.diagnostics})
+        self.assertTrue(IndividualSource.objects.filter(is_active=True).exists())
+
+    def test_confirmed_source_must_be_accepted_for_snapshot(self) -> None:
+        self._attach_source_and_evidence()
+        SourceFile.objects.update(
+            qualification_status=SourceFile.QualificationStatus.SECURITY_SCANNED,
+            materialized_sha256="",
+            materialized_size_bytes=0,
+            qualification_version="",
+            qualified_by=None,
+            qualified_at=None,
+        )
+
+        result = compile_study_inputs(self.study)
+
+        self.assertFalse(result.is_ready)
+        self.assertIn(
+            "SOURCE_NOT_ACCEPTED",
+            {item.code for item in result.diagnostics},
+        )
+
     def test_external_databases_are_not_required_for_compilation(self) -> None:
         self._attach_source_and_evidence()
 
@@ -139,6 +203,36 @@ class SnapshotCompilerTests(TestCase):
         self.assertIn(b'source_id: "SANGER:SYNTHETIC-REPORT-01"', variant)
         self.assertNotIn(b"synthetic-reference", variant)
         self.assertNotIn(b"synthetic-annotation", variant)
+
+    def test_pipeline_lists_only_approved_control_group_labels(self) -> None:
+        self._attach_source_and_evidence()
+        self.individual.group_label = "CONTROL"
+        self.individual.save(update_fields=("group_label",))
+        sample = BiologicalSample.objects.get(individual=self.individual)
+        group = AnalyticalGroup.objects.create(
+            organization=self.organization,
+            study=self.study,
+            group_code="CONTROL",
+            label="Témoins synthétiques",
+            role=AnalyticalGroup.Role.INDEPENDENT_CONTROL,
+            status=AnalyticalGroup.Status.APPROVED,
+            created_by=self.user,
+            approved_by=self.user,
+        )
+        GroupMembership.objects.create(
+            organization=self.organization,
+            study=self.study,
+            group=group,
+            sample=sample,
+            added_by=self.user,
+        )
+
+        result = compile_study_inputs(self.study)
+
+        self.assertIn(
+            b'control_group_labels:\n        - "CONTROL"',
+            result.files["pipeline.yaml"],
+        )
 
     def test_pending_internal_validation_is_blocking(self) -> None:
         self._attach_source_and_evidence()

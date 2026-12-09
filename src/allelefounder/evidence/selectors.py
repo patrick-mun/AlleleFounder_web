@@ -5,7 +5,13 @@ from django.db.models import Prefetch, QuerySet
 from allelefounder.accounts.models import Organization
 from allelefounder.studies.models import Individual, Study
 
-from .models import IndividualSource, SourceFile, TargetGenotypeEvidence
+from .models import (
+    IndividualSource,
+    SampleSourceAssignment,
+    SourceFile,
+    SourceQualificationEvent,
+    TargetGenotypeEvidence,
+)
 
 
 def sources_for_study(study: Study) -> QuerySet[SourceFile]:
@@ -24,6 +30,36 @@ def sources_for_study(study: Study) -> QuerySet[SourceFile]:
 
 def source_link_for_study(study: Study, public_id: str) -> IndividualSource | None:
     return IndividualSource.objects.filter(study=study, public_id=public_id).first()
+
+
+def assignments_for_study(study: Study) -> QuerySet[SampleSourceAssignment]:
+    return (
+        SampleSourceAssignment.objects.filter(study=study)
+        .select_related(
+            "source_file",
+            "sample__individual__family",
+            "matched_external_identifier",
+            "proposed_by",
+            "confirmed_by",
+            "deactivated_by",
+        )
+        .prefetch_related(
+            Prefetch(
+                "source_file__qualification_events",
+                queryset=SourceQualificationEvent.objects.select_related("actor"),
+                to_attr="qualification_history",
+            )
+        )
+        .order_by("-is_active", "source_file__original_name", "proposed_at")
+    )
+
+
+def assignment_for_study(study: Study, public_id: str) -> SampleSourceAssignment | None:
+    return (
+        SampleSourceAssignment.objects.filter(study=study, public_id=public_id)
+        .select_related("source_file", "sample__individual")
+        .first()
+    )
 
 
 def individuals_with_evidence(study: Study) -> QuerySet[Individual]:

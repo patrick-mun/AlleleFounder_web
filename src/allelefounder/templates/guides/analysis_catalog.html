@@ -1,0 +1,41 @@
+{% extends "base_app.html" %}
+{% block title %}Profils et versions moteur — AlleleFounder{% endblock %}
+{% block content %}
+<!-- ── GUIDE DU CATALOGUE ── -->
+<article class="guide-article">
+  <header class="page-heading">
+    <div>
+      <p class="eyebrow">Corrections 6 et 7</p>
+      <h1>Comprendre le catalogue d’analyse</h1>
+      <p>Le catalogue sépare les données gelées d’une étude, le protocole publié et la version qualifiée du moteur.</p>
+    </div>
+    <a class="button button-secondary" href="{% url 'analyses:catalog' %}">Revenir au catalogue</a>
+  </header>
+
+  <h2>Profil d’analyse publié</h2>
+  <p>Une version de profil contient un graphe fermé et acyclique, la configuration de base, les assemblages compatibles et la liste exacte des paramètres que l’analyste pourra modifier. Sa publication calcule une empreinte immuable.</p>
+
+  <h2>Release moteur qualifiée</h2>
+  <p>Une release identifie le paquet, la révision Git complète, le digest de l’image scientifique, les schémas publics, l’adaptateur et les versions des outils externes. Elle n’enregistre aucun chemin hôte ni commande fournie par l’analyste.</p>
+
+  <h2>Référence externe publiée</h2>
+  <p>Une version de panel ou de carte conserve son assemblage, son usage, son fournisseur, sa population, sa liste d’échantillons versionnée, sa licence et les empreintes exactes de ses fichiers. Les emplacements restent des identifiants logiques résolus par l’infrastructure.</p>
+
+  <h2>Compatibilité exacte</h2>
+  <p>L’analyste choisit d’abord un profil publié, une release qualifiée et un assemblage. Seules les références explicitement publiées pour ce triplet sont proposées. Aucun formulaire de lancement n’accepte une URL, un chemin hôte ou un panel arbitraire.</p>
+
+  <h2>Paramètres bornés</h2>
+  <p>Un paramètre n’est modifiable que s’il apparaît dans la liste blanche du profil, sous les paramètres d’une étape connue, avec un type et des bornes explicites. Une clé inconnue, une dépendance absente ou un cycle bloque la publication ou la résolution.</p>
+
+  <h2>Retrait sans réécriture</h2>
+  <p>Une version retirée disparaît des nouveaux choix, mais son contenu et son empreinte restent conservés pour les plans et runs historiques. Une correction produit toujours une nouvelle version.</p>
+
+  <h2>Passage au plan résolu</h2>
+  <p>Depuis un snapshot approuvé, l’analyste ne voit que les références compatibles avec le profil, la release et l’assemblage choisis. Le plan final conserve la configuration, les références et toutes leurs empreintes avant la revue humaine.</p>
+
+  <aside class="message" aria-label="Limite actuelle">
+    <strong>Aucune exécution réelle</strong>
+    <p>Cette correction prépare les contrats sur données synthétiques. Le plan résolu approuvé et l’adaptateur moteur réel appartiennent aux corrections suivantes.</p>
+  </aside>
+</article>
+{% endblock %}

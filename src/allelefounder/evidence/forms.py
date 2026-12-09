@@ -2,9 +2,46 @@
 
 from django import forms
 
-from allelefounder.studies.models import stable_identifier
+from allelefounder.studies.models import BiologicalSample, Study, stable_identifier
 
 from .models import TargetGenotypeEvidence
+
+
+class MultipleFileInput(forms.ClearableFileInput):
+    allow_multiple_selected = True
+
+
+class MultipleFileField(forms.FileField):
+    def clean(self, data: object, initial: object = None) -> list[object]:
+        clean_one = super().clean
+        if isinstance(data, (list, tuple)):
+            return [clean_one(item, initial) for item in data]
+        return [clean_one(data, initial)]
+
+
+class BatchSourceUploadForm(forms.Form):
+    revision = forms.IntegerField(min_value=1, widget=forms.HiddenInput)
+    files = MultipleFileField(
+        label="Fichiers ACPA",
+        widget=MultipleFileInput(attrs={"accept": ".txt,.tsv,.csv"}),
+    )
+
+
+class AssignmentConfirmationForm(forms.Form):
+    revision = forms.IntegerField(min_value=1, widget=forms.HiddenInput)
+    sample = forms.ModelChoiceField(
+        label="Échantillon confirmé",
+        queryset=BiologicalSample.objects.none(),
+        empty_label=None,
+    )
+
+    def __init__(self, *args: object, study: Study, **kwargs: object) -> None:
+        super().__init__(*args, **kwargs)
+        self.fields["sample"].queryset = (
+            BiologicalSample.objects.filter(study=study, is_active=True)
+            .select_related("individual__family")
+            .order_by("individual__family__family_code", "sample_id")
+        )
 
 
 class GenotypeEvidenceForm(forms.Form):

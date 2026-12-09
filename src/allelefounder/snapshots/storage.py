@@ -13,7 +13,7 @@ from uuid import UUID
 
 from django.conf import settings
 
-ALLOWED_ARTIFACT_NAMES = frozenset(
+REQUIRED_ARTIFACT_NAMES = frozenset(
     {
         "samples.tsv",
         "variant.yaml",
@@ -52,7 +52,10 @@ class FileSystemSnapshotStorage:
         study_id: UUID,
         snapshot_id: UUID,
     ) -> tuple[SnapshotStorageReceipt, ...]:
-        if set(files) != ALLOWED_ARTIFACT_NAMES:
+        names = set(files)
+        if not REQUIRED_ARTIFACT_NAMES.issubset(names) or not all(
+            _is_allowed_artifact_name(name) for name in names
+        ):
             raise SnapshotStorageError(
                 "Le jeu de fichiers de l’instantané est invalide."
             )
@@ -66,6 +69,7 @@ class FileSystemSnapshotStorage:
             for name in sorted(files):
                 content = files[name]
                 destination = temporary / name
+                destination.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
                 with destination.open("xb") as stream:
                     os.chmod(destination, 0o600)
                     stream.write(content)
@@ -122,3 +126,17 @@ def get_snapshot_storage() -> FileSystemSnapshotStorage:
     if root is None:
         raise SnapshotStorageError("Le stockage des instantanés n’est pas configuré.")
     return FileSystemSnapshotStorage(Path(root))
+
+
+def _is_allowed_artifact_name(name: str) -> bool:
+    if name in REQUIRED_ARTIFACT_NAMES:
+        return True
+    path = PurePosixPath(name)
+    return bool(
+        not path.is_absolute()
+        and len(path.parts) == 2
+        and path.parts[0] == "sources"
+        and path.parts[1].endswith(".acpa.txt")
+        and path.parts[1] not in {".acpa.txt", "..acpa.txt"}
+        and "\\" not in name
+    )

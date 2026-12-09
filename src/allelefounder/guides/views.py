@@ -57,6 +57,12 @@ def families_help(request: HttpRequest) -> HttpResponse:
 
 
 @app_access_required()
+def groups_help(request: HttpRequest) -> HttpResponse:
+    """Explique les rôles, versions et imports de témoins locaux."""
+    return render(request, "guides/groups.html", _app_context(request))
+
+
+@app_access_required()
 def sources_help(request: HttpRequest) -> HttpResponse:
     """Explique la sélection locale et le rattachement des sources gérées."""
     return render(request, "guides/sources.html", _app_context(request))
@@ -84,6 +90,12 @@ def freeze_help(request: HttpRequest) -> HttpResponse:
 def analyses_help(request: HttpRequest) -> HttpResponse:
     """Explique la file, les états simulés, les tentatives et la reprise."""
     return render(request, "guides/analyses.html", _app_context(request))
+
+
+@app_access_required()
+def analysis_catalog_help(request: HttpRequest) -> HttpResponse:
+    """Explique la publication des profils et releases sans exécution scientifique."""
+    return render(request, "guides/analysis_catalog.html", _app_context(request))
 
 
 def _app_context(request: HttpRequest) -> dict[str, object]:

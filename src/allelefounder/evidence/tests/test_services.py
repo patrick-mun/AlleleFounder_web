@@ -10,14 +10,25 @@ from django.test import TestCase, override_settings
 from allelefounder.accounts.models import Organization, User
 from allelefounder.evidence.models import (
     IndividualSource,
+    SampleSourceAssignment,
     SourceFile,
     TargetGenotypeEvidence,
 )
 from allelefounder.evidence.services import (
+    confirm_sample_source_assignment,
+    deactivate_sample_source_assignment,
     save_genotype_evidence,
     save_individual_with_upload,
+    upload_source_files,
 )
-from allelefounder.studies.models import Family, Individual, Study, TargetVariant
+from allelefounder.studies.models import (
+    BiologicalSample,
+    Family,
+    Individual,
+    SampleExternalIdentifier,
+    Study,
+    TargetVariant,
+)
 from allelefounder.studies.services import StudyRevisionConflict
 
 
@@ -59,7 +70,9 @@ class EvidenceServiceTests(TestCase):
             content_type="text/tab-separated-values",
         )
 
-    def _create_individual(self, root: str, *, code: str = "IND-01") -> Individual:
+    def _create_individual(
+        self, root: str, *, code: str = "IND-01", confirm: bool = True
+    ) -> Individual:
         with override_settings(
             EVIDENCE_STORAGE_ROOT=root,
             EVIDENCE_SCANNER_MODE="simulated-clean",
@@ -79,11 +92,40 @@ class EvidenceServiceTests(TestCase):
                 source_upload=self._upload(f"{code}.tsv"),
             )
         self.study.refresh_from_db()
+        if confirm:
+            self._confirm_assignment(individual)
         return individual
+
+    def _confirm_assignment(self, individual: Individual) -> SampleSourceAssignment:
+        self.study.refresh_from_db()
+        sample = BiologicalSample.objects.get(individual=individual, is_primary=True)
+        assignment = SampleSourceAssignment.objects.get(
+            source_file__study=self.study,
+            source_file__original_name=f"{individual.individual_code}.tsv",
+            is_active=True,
+        )
+        confirmed = confirm_sample_source_assignment(
+            organization=self.organization,
+            study=self.study,
+            assignment=assignment,
+            sample=sample,
+            actor=self.user,
+            expected_revision=self.study.revision,
+        )
+        self.study.refresh_from_db()
+        return confirmed
 
     def test_creation_records_managed_source_and_fingerprint_together(self) -> None:
         with tempfile.TemporaryDirectory() as root:
-            individual = self._create_individual(root)
+            individual = self._create_individual(root, confirm=False)
+
+        assignment = SampleSourceAssignment.objects.get(is_active=True)
+        self.assertEqual(
+            assignment.status,
+            SampleSourceAssignment.Status.PENDING_CONFIRMATION,
+        )
+        self.assertFalse(IndividualSource.objects.exists())
+        assignment = self._confirm_assignment(individual)
 
         link = IndividualSource.objects.select_related("source_file").get(
             individual=individual, is_active=True
@@ -98,16 +140,231 @@ class EvidenceServiceTests(TestCase):
         self.assertEqual(link.source_file.registered_by, self.user)
         self.assertEqual(len(link.source_file.sha256), 64)
         self.assertNotIn("IND-01.tsv", link.source_file.storage_key)
+        self.assertEqual(assignment.confirmed_by, self.user)
+        self.assertFalse(assignment.is_usable)
+        self.assertEqual(
+            assignment.obsolescence_reason,
+            "Qualification ACPA incomplète",
+        )
+        SourceFile.objects.filter(pk=link.source_file_id).update(
+            status=SourceFile.Status.UNAVAILABLE
+        )
+        assignment = SampleSourceAssignment.objects.select_related(
+            "sample", "source_file", "matched_external_identifier"
+        ).get(pk=assignment.pk)
+        self.assertFalse(assignment.is_usable)
+        self.assertEqual(
+            assignment.obsolescence_reason,
+            "Source devenue indisponible",
+        )
 
-    def test_same_file_cannot_be_attached_to_two_individuals(self) -> None:
+    def test_creation_without_source_keeps_sample_and_external_reference(self) -> None:
+        individual = save_individual_with_upload(
+            organization=self.organization,
+            study=self.study,
+            family=self.family,
+            individual=None,
+            actor=self.user,
+            expected_revision=self.study.revision,
+            values={
+                "individual_code": "IND-NO-FILE",
+                "sample_id": "SAMPLE-NO-FILE",
+                "group_label": "GROUP-A",
+            },
+            source_upload=None,
+            external_identifier_values={
+                "identifier_type": SampleExternalIdentifier.IdentifierType.LAB_SAMPLE,
+                "issuer": "Laboratoire synthétique",
+                "value": "LAB-0042",
+            },
+        )
+
+        sample = BiologicalSample.objects.get(individual=individual)
+        identifier = sample.external_identifiers.get(is_active=True)
+        self.assertEqual(identifier.value, "LAB-0042")
+        self.assertEqual(identifier.recorded_by, self.user)
+        self.assertFalse(individual.source_links.exists())
+        self.assertTrue(
+            self.study.revision_events.filter(action="study.individual_added").exists()
+        )
+
+    def test_batch_upload_only_proposes_an_exact_external_reference(self) -> None:
+        matched = save_individual_with_upload(
+            organization=self.organization,
+            study=self.study,
+            family=self.family,
+            individual=None,
+            actor=self.user,
+            expected_revision=self.study.revision,
+            values={
+                "individual_code": "IND-MATCHED",
+                "sample_id": "SAMPLE-MATCHED",
+                "group_label": "GROUP-A",
+            },
+            source_upload=None,
+            external_identifier_values={
+                "identifier_type": SampleExternalIdentifier.IdentifierType.LAB_SAMPLE,
+                "issuer": "Laboratoire synthétique",
+                "value": "LAB-0042",
+            },
+        )
+        self.study.refresh_from_db()
+        unmatched = save_individual_with_upload(
+            organization=self.organization,
+            study=self.study,
+            family=self.family,
+            individual=None,
+            actor=self.user,
+            expected_revision=self.study.revision,
+            values={
+                "individual_code": "IND-UNMATCHED",
+                "sample_id": "SAMPLE-UNMATCHED",
+                "group_label": "GROUP-A",
+            },
+            source_upload=None,
+        )
+        self.study.refresh_from_db()
+
+        with (
+            tempfile.TemporaryDirectory() as root,
+            override_settings(
+                EVIDENCE_STORAGE_ROOT=root,
+                EVIDENCE_SCANNER_MODE="simulated-clean",
+            ),
+        ):
+            assignments = upload_source_files(
+                organization=self.organization,
+                study=self.study,
+                actor=self.user,
+                expected_revision=self.study.revision,
+                uploads=[
+                    self._upload("LAB-0042.tsv", b"sample\tmarker\nA\trs1\n"),
+                    self._upload(
+                        "SAMPLE-UNMATCHED.tsv",
+                        b"sample\tmarker\nB\trs2\n",
+                    ),
+                ],
+            )
+
+        proposed = next(
+            item
+            for item in assignments
+            if item.source_file.original_name == "LAB-0042.tsv"
+        )
+        not_inferred = next(
+            item
+            for item in assignments
+            if item.source_file.original_name == "SAMPLE-UNMATCHED.tsv"
+        )
+        self.assertEqual(proposed.sample.individual, matched)
+        self.assertEqual(
+            proposed.status,
+            SampleSourceAssignment.Status.PENDING_CONFIRMATION,
+        )
+        self.assertEqual(
+            proposed.assignment_method,
+            SampleSourceAssignment.AssignmentMethod.EXTERNAL_IDENTIFIER,
+        )
+        self.assertIsNone(not_inferred.sample)
+        self.assertEqual(
+            not_inferred.status,
+            SampleSourceAssignment.Status.UNASSIGNED,
+        )
+        self.assertFalse(unmatched.source_links.exists())
+        self.assertFalse(matched.source_links.exists())
+
+        self.study.refresh_from_db()
+        confirm_sample_source_assignment(
+            organization=self.organization,
+            study=self.study,
+            assignment=proposed,
+            sample=proposed.sample,
+            actor=self.user,
+            expected_revision=self.study.revision,
+        )
+
+        link = matched.source_links.get(is_active=True)
+        self.assertEqual(
+            link.assignment_method,
+            IndividualSource.AssignmentMethod.SUGGESTION_CONFIRMED,
+        )
+
+    def test_deactivation_keeps_assignment_history(self) -> None:
+        with tempfile.TemporaryDirectory() as root:
+            individual = self._create_individual(root)
+        assignment = SampleSourceAssignment.objects.get(
+            sample__individual=individual,
+            is_active=True,
+        )
+
+        deactivate_sample_source_assignment(
+            organization=self.organization,
+            study=self.study,
+            assignment=assignment,
+            actor=self.user,
+            expected_revision=self.study.revision,
+        )
+
+        assignment.refresh_from_db()
+        self.assertFalse(assignment.is_active)
+        self.assertEqual(
+            assignment.deactivation_reason,
+            SampleSourceAssignment.DeactivationReason.WITHDRAWN,
+        )
+        self.assertEqual(assignment.deactivated_by, self.user)
+        self.assertFalse(individual.source_links.filter(is_active=True).exists())
+
+    def test_external_reference_cannot_identify_two_samples(self) -> None:
+        reference = {
+            "identifier_type": SampleExternalIdentifier.IdentifierType.LAB_SAMPLE,
+            "issuer": "Laboratoire synthétique",
+            "value": "LAB-SHARED",
+        }
+        save_individual_with_upload(
+            organization=self.organization,
+            study=self.study,
+            family=self.family,
+            individual=None,
+            actor=self.user,
+            expected_revision=self.study.revision,
+            values={
+                "individual_code": "IND-01",
+                "sample_id": "SAMPLE-01",
+                "group_label": "GROUP-A",
+            },
+            source_upload=None,
+            external_identifier_values=reference,
+        )
+        self.study.refresh_from_db()
+
+        with self.assertRaisesMessage(ValidationError, "déjà attribuée"):
+            save_individual_with_upload(
+                organization=self.organization,
+                study=self.study,
+                family=self.family,
+                individual=None,
+                actor=self.user,
+                expected_revision=self.study.revision,
+                values={
+                    "individual_code": "IND-02",
+                    "sample_id": "SAMPLE-02",
+                    "group_label": "GROUP-A",
+                },
+                source_upload=None,
+                external_identifier_values=reference,
+            )
+
+        self.assertFalse(Individual.objects.filter(sample_id="SAMPLE-02").exists())
+        self.assertFalse(
+            BiologicalSample.objects.filter(sample_id="SAMPLE-02").exists()
+        )
+
+    def test_same_content_is_recorded_as_a_conflict(self) -> None:
         with tempfile.TemporaryDirectory() as root:
             self._create_individual(root)
-            with (
-                override_settings(
-                    EVIDENCE_STORAGE_ROOT=root,
-                    EVIDENCE_SCANNER_MODE="simulated-clean",
-                ),
-                self.assertRaisesMessage(ValidationError, "déjà rattaché"),
+            with override_settings(
+                EVIDENCE_STORAGE_ROOT=root,
+                EVIDENCE_SCANNER_MODE="simulated-clean",
             ):
                 save_individual_with_upload(
                     organization=self.organization,
@@ -124,7 +381,17 @@ class EvidenceServiceTests(TestCase):
                     source_upload=self._upload("second-name.tsv"),
                 )
 
-        self.assertFalse(Individual.objects.filter(individual_code="IND-02").exists())
+        second = Individual.objects.get(individual_code="IND-02")
+        conflict = SampleSourceAssignment.objects.get(
+            sample__individual=second,
+            is_active=True,
+        )
+        self.assertEqual(conflict.status, SampleSourceAssignment.Status.CONFLICT)
+        self.assertEqual(
+            conflict.conflict_code,
+            SampleSourceAssignment.ConflictCode.DUPLICATE_CONTENT,
+        )
+        self.assertFalse(second.source_links.filter(is_active=True).exists())
 
     def test_edit_without_new_file_keeps_current_source(self) -> None:
         with tempfile.TemporaryDirectory() as root:
@@ -175,6 +442,7 @@ class EvidenceServiceTests(TestCase):
         self.study.refresh_from_db()
         self.assertEqual(self.study.revision, 1)
         self.assertFalse(Individual.objects.filter(sample_id="SAMPLE-STORAGE").exists())
+        self.assertFalse(BiologicalSample.objects.exists())
         self.assertFalse(SourceFile.objects.exists())
 
     def test_unavailable_scanner_rolls_back_and_removes_rejected_blob(self) -> None:
@@ -213,6 +481,10 @@ class EvidenceServiceTests(TestCase):
         with tempfile.TemporaryDirectory() as root:
             individual = self._create_individual(root)
             old_link = individual.source_links.get(is_active=True)
+            old_assignment = SampleSourceAssignment.objects.get(
+                sample__individual=individual,
+                is_active=True,
+            )
             evidence = save_genotype_evidence(
                 organization=self.organization,
                 study=self.study,
@@ -249,13 +521,36 @@ class EvidenceServiceTests(TestCase):
                         b"sample\tmarker\nSYNTH-01\trs2\n",
                     ),
                 )
+            pending = SampleSourceAssignment.objects.get(
+                source_file__original_name="replacement.tsv",
+                is_active=True,
+            )
+            sample = BiologicalSample.objects.get(
+                individual=individual, is_primary=True
+            )
+            self.study.refresh_from_db()
+            replacement = confirm_sample_source_assignment(
+                organization=self.organization,
+                study=self.study,
+                assignment=pending,
+                sample=sample,
+                actor=self.user,
+                expected_revision=self.study.revision,
+            )
 
         old_link.refresh_from_db()
+        old_assignment.refresh_from_db()
         evidence.refresh_from_db()
         active_link = individual.source_links.get(is_active=True)
         self.assertNotEqual(active_link.pk, old_link.pk)
         self.assertFalse(old_link.is_active)
         self.assertIsNotNone(old_link.deactivated_at)
+        self.assertFalse(old_assignment.is_active)
+        self.assertEqual(replacement.supersedes, old_assignment)
+        self.assertEqual(
+            old_assignment.deactivation_reason,
+            SampleSourceAssignment.DeactivationReason.REPLACED,
+        )
         self.assertFalse(evidence.is_active)
         self.assertIsNotNone(evidence.deactivated_at)
         self.assertFalse(

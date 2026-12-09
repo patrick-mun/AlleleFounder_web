@@ -13,13 +13,18 @@ from django.db import transaction
 from django.utils import timezone
 
 from allelefounder.accounts.models import AuditEvent, Organization, User
-from allelefounder.snapshots.models import StudySnapshot
 from allelefounder.snapshots.services import (
     SnapshotIntegrityError,
     read_snapshot_artifact,
 )
 
-from .models import AnalysisAttempt, AnalysisRun, AnalysisStep, AnalysisTask
+from .models import (
+    AnalysisAttempt,
+    AnalysisRun,
+    AnalysisStep,
+    AnalysisTask,
+    ResolvedAnalysisPlan,
+)
 from .simulated_adapter import SIMULATED_STAGES, interruption_for
 
 logger = logging.getLogger(__name__)
@@ -42,40 +47,45 @@ class ClaimedAnalysisTask:
 def launch_analysis(
     *,
     organization: Organization,
-    snapshot: StudySnapshot,
+    resolved_plan: ResolvedAnalysisPlan,
     actor: User,
     launch_token: uuid.UUID,
     simulation_scenario: str,
 ) -> tuple[AnalysisRun, bool]:
     """Crée atomiquement le run et son message durable, ou réutilise le doublon."""
-    locked_snapshot = (
-        StudySnapshot.objects.select_for_update()
-        .select_related("study")
-        .filter(pk=snapshot.pk, organization=organization)
+    locked_plan = (
+        ResolvedAnalysisPlan.objects.select_for_update()
+        .select_related("study", "snapshot", "engine_release")
+        .filter(pk=resolved_plan.pk, organization=organization)
         .first()
     )
-    if locked_snapshot is None:
-        raise AnalysisLaunchError("L’instantané n’est pas accessible.")
-    if locked_snapshot.status != StudySnapshot.Status.APPROVED:
-        raise AnalysisLaunchError("Seul un instantané approuvé peut être lancé.")
+    if locked_plan is None:
+        raise AnalysisLaunchError("Le plan résolu n’est pas accessible.")
+    if locked_plan.status != ResolvedAnalysisPlan.Status.APPROVED:
+        raise AnalysisLaunchError("Seul un plan résolu approuvé peut être lancé.")
     if simulation_scenario not in AnalysisRun.SimulationScenario.values:
         raise AnalysisLaunchError("Le scénario simulé est inconnu.")
     existing = AnalysisRun.objects.filter(
         organization=organization, launch_token=launch_token
     ).first()
     if existing is not None:
-        if existing.snapshot_id != locked_snapshot.pk:
+        if existing.resolved_plan_id != locked_plan.pk:
             raise AnalysisLaunchError("Cette clé de lancement a déjà été utilisée.")
         return existing, False
 
     run = AnalysisRun(
         organization=organization,
-        study=locked_snapshot.study,
-        snapshot=locked_snapshot,
+        study=locked_plan.study,
+        snapshot=locked_plan.snapshot,
+        resolved_plan=locked_plan,
         initiated_by=actor,
         launch_token=launch_token,
         simulation_scenario=simulation_scenario,
-        configuration_sha256=locked_snapshot.review_digest,
+        adapter_version=locked_plan.engine_release.adapter_version,
+        engine_package_version=locked_plan.engine_release.package_version,
+        engine_git_revision=locked_plan.engine_release.source_revision,
+        scientific_image_digest=(locked_plan.engine_release.scientific_image_digest),
+        configuration_sha256=locked_plan.configuration_sha256,
     )
     run.full_clean()
     run.save()
@@ -193,8 +203,11 @@ def execute_claimed_analysis_task(claim: ClaimedAnalysisTask) -> bool:
     attempt = _start_attempt(claim)
     if attempt is None:
         return False
-    run = AnalysisRun.objects.select_related("snapshot").get(pk=claim.analysis_run_id)
+    run = AnalysisRun.objects.select_related("snapshot", "resolved_plan").get(
+        pk=claim.analysis_run_id
+    )
     try:
+        _verify_plan_integrity(run)
         _verify_snapshot_integrity(run)
         interruption = interruption_for(run, attempt.number)
         for stage_id, _label in SIMULATED_STAGES:
@@ -315,6 +328,17 @@ def _verify_snapshot_integrity(run: AnalysisRun) -> None:
         raise SnapshotIntegrityError("Le manifest de l’instantané est absent.")
     for artifact in artifacts:
         read_snapshot_artifact(artifact)
+
+
+def _verify_plan_integrity(run: AnalysisRun) -> None:
+    plan = run.resolved_plan
+    if (
+        plan is None
+        or plan.status != ResolvedAnalysisPlan.Status.APPROVED
+        or plan.snapshot_id != run.snapshot_id
+        or plan.configuration_sha256 != run.configuration_sha256
+    ):
+        raise SnapshotIntegrityError("Le plan résolu approuvé est indisponible.")
 
 
 @transaction.atomic

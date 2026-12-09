@@ -12,14 +12,19 @@ from django.db.models import Max
 from django.utils import timezone
 
 from allelefounder.accounts.models import AuditEvent, Organization, User
-from allelefounder.evidence.models import IndividualSource
+from allelefounder.evidence.models import IndividualSource, SampleSourceAssignment
+from allelefounder.evidence.qualification import (
+    QUALIFICATION_VERSION,
+    SourceQualificationFailure,
+    verify_accepted_materialization,
+)
 from allelefounder.studies.models import Study
 
 from .compiler import (
     COMPILER_VERSION,
     CONTRACT_VERSION,
+    CompiledSource,
     compile_study_inputs,
-    source_internal_name,
 )
 from .models import SnapshotArtifact, SnapshotSource, StudySnapshot
 from .storage import SnapshotStorageError, get_snapshot_storage
@@ -78,6 +83,7 @@ def prepare_snapshot_candidate(
                 status=StudySnapshot.Status.CANDIDATE,
             ).first()
             if existing is not None:
+                _verify_sources(existing)
                 _verify_artifacts(existing)
                 return existing
             version = (
@@ -98,28 +104,40 @@ def prepare_snapshot_candidate(
                 contract_version=CONTRACT_VERSION,
                 created_by=actor,
             )
-            source_links = list(
-                IndividualSource.objects.filter(study=locked, is_active=True)
-                .select_related("individual__family", "source_file")
-                .order_by(
-                    "individual__family__family_code", "individual__individual_code"
+            materialized_files = {
+                source.internal_name: verify_accepted_materialization(
+                    source.assignment.source_file
                 )
-            )
-            for link in source_links:
+                for source in compilation.sources
+            }
+            for source in compilation.sources:
+                assignment = source.assignment
                 SnapshotSource.objects.create(
                     snapshot=snapshot,
-                    individual=link.individual,
-                    source_file=link.source_file,
-                    internal_name=source_internal_name(link.individual),
-                    sha256=link.source_file.sha256,
-                    size_bytes=link.source_file.size_bytes,
+                    individual=assignment.sample.individual,
+                    sample=assignment.sample,
+                    source_file=assignment.source_file,
+                    assignment=assignment,
+                    internal_name=source.internal_name,
+                    sha256=assignment.source_file.sha256,
+                    size_bytes=assignment.source_file.size_bytes,
+                    materialized_sha256=(assignment.source_file.materialized_sha256),
+                    materialized_size_bytes=(
+                        assignment.source_file.materialized_size_bytes
+                    ),
+                    materialization_version=QUALIFICATION_VERSION,
                 )
             manifest = _manifest_bytes(
                 snapshot=snapshot,
                 compiled_files=compilation.files,
-                source_links=source_links,
+                materialized_files=materialized_files,
+                compiled_sources=compilation.sources,
             )
-            files = {**compilation.files, "snapshot.manifest.json": manifest}
+            files = {
+                **compilation.files,
+                **materialized_files,
+                "snapshot.manifest.json": manifest,
+            }
             receipts = storage.store_bundle(
                 files=files,
                 organization_id=organization.public_id,
@@ -137,7 +155,7 @@ def prepare_snapshot_candidate(
                     storage_key=receipt.storage_key,
                     sha256=receipt.sha256,
                     size_bytes=receipt.size_bytes,
-                    content_type=CONTENT_TYPES[receipt.name],
+                    content_type=_content_type(receipt.name),
                 )
                 if receipt.name == "snapshot.manifest.json":
                     snapshot.manifest_sha256 = receipt.sha256
@@ -148,6 +166,8 @@ def prepare_snapshot_candidate(
             return snapshot
     except SnapshotStorageError as error:
         raise SnapshotIntegrityError(str(error)) from error
+    except SourceQualificationFailure as error:
+        raise SnapshotIntegrityError(error.message) from error
     except Exception:
         if stored_prefix:
             storage.delete_bundle(stored_prefix)
@@ -245,10 +265,12 @@ def _manifest_bytes(
     *,
     snapshot: StudySnapshot,
     compiled_files: Mapping[str, bytes],
-    source_links: list[IndividualSource],
+    materialized_files: Mapping[str, bytes],
+    compiled_sources: tuple[CompiledSource, ...],
 ) -> bytes:
+    bundled_files = {**compiled_files, **materialized_files}
     manifest = {
-        "schema_version": "1.0.0",
+        "schema_version": "1.1.0",
         "snapshot_id": str(snapshot.public_id),
         "study_id": str(snapshot.study.public_id),
         "study_revision": snapshot.study_revision,
@@ -259,19 +281,31 @@ def _manifest_bytes(
         "files": [
             {
                 "name": name,
-                "sha256": hashlib.sha256(compiled_files[name]).hexdigest(),
-                "size_bytes": len(compiled_files[name]),
+                "sha256": hashlib.sha256(bundled_files[name]).hexdigest(),
+                "size_bytes": len(bundled_files[name]),
             }
-            for name in sorted(compiled_files)
+            for name in sorted(bundled_files)
         ],
         "sources": [
             {
-                "internal_name": source_internal_name(link.individual),
-                "source_id": str(link.source_file.public_id),
-                "sha256": link.source_file.sha256,
-                "size_bytes": link.source_file.size_bytes,
+                "assignment_id": str(source.assignment.public_id),
+                "sample_id": str(source.assignment.sample.public_id),
+                "source_id": str(source.assignment.source_file.public_id),
+                "original": {
+                    "sha256": source.assignment.source_file.sha256,
+                    "size_bytes": source.assignment.source_file.size_bytes,
+                },
+                "materialized": {
+                    "format": "CHAS_ACPA_UTF8_TSV",
+                    "internal_name": source.internal_name,
+                    "qualification_version": QUALIFICATION_VERSION,
+                    "sha256": source.assignment.source_file.materialized_sha256,
+                    "size_bytes": (
+                        source.assignment.source_file.materialized_size_bytes
+                    ),
+                },
             }
-            for link in source_links
+            for source in compiled_sources
         ],
     }
     return (
@@ -281,13 +315,65 @@ def _manifest_bytes(
 
 
 def _verify_sources(snapshot: StudySnapshot) -> None:
+    pinned = list(
+        snapshot.source_references.select_related("assignment", "sample", "source_file")
+    )
+    if any(source.assignment_id for source in pinned):
+        _verify_assignment_sources(snapshot, pinned)
+        return
+    _verify_historical_sources(snapshot, pinned)
+
+
+def _verify_assignment_sources(
+    snapshot: StudySnapshot, pinned: list[SnapshotSource]
+) -> None:
+    active = {
+        assignment.sample.individual_id: assignment
+        for assignment in SampleSourceAssignment.objects.filter(
+            study=snapshot.study,
+            status=SampleSourceAssignment.Status.CONFIRMED,
+            is_active=True,
+            sample__is_active=True,
+            sample__is_primary=True,
+        ).select_related("sample__individual", "source_file")
+    }
+    if len(active) != len(pinned):
+        raise SnapshotOutdated("Les sources confirmées de l’étude ont changé.")
+    for source in pinned:
+        assignment = active.get(source.individual_id)
+        if (
+            assignment is None
+            or assignment.pk != source.assignment_id
+            or assignment.sample_id != source.sample_id
+            or assignment.source_file_id != source.source_file_id
+            or not assignment.source_file.is_accepted_for_snapshot
+            or assignment.source_file.sha256 != source.sha256
+            or assignment.source_file.size_bytes != source.size_bytes
+            or assignment.source_file.materialized_sha256 != source.materialized_sha256
+            or assignment.source_file.materialized_size_bytes
+            != source.materialized_size_bytes
+            or source.materialization_version != QUALIFICATION_VERSION
+        ):
+            raise SnapshotOutdated(
+                "Une source confirmée ne correspond plus au candidat."
+            )
+        try:
+            verify_accepted_materialization(assignment.source_file)
+        except SourceQualificationFailure as error:
+            raise SnapshotOutdated(
+                "L’intégrité d’une source confirmée a changé depuis le candidat."
+            ) from error
+
+
+def _verify_historical_sources(
+    snapshot: StudySnapshot, pinned: list[SnapshotSource]
+) -> None:
     active = {
         link.individual_id: link
         for link in IndividualSource.objects.filter(
             study=snapshot.study, is_active=True
         ).select_related("source_file")
     }
-    pinned = list(snapshot.source_references.all())
     if len(active) != len(pinned):
         raise SnapshotOutdated("Les sources actives de l’étude ont changé.")
     for source in pinned:
@@ -303,10 +389,27 @@ def _verify_sources(snapshot: StudySnapshot) -> None:
 
 def _verify_artifacts(snapshot: StudySnapshot) -> None:
     artifacts = list(snapshot.artifacts.all())
-    if {artifact.name for artifact in artifacts} != set(CONTENT_TYPES):
+    materialized_names = {
+        source.internal_name
+        for source in snapshot.source_references.all()
+        if source.materialized_sha256
+    }
+    expected_names = set(CONTENT_TYPES) | materialized_names
+    if {artifact.name for artifact in artifacts} != expected_names:
         raise SnapshotIntegrityError("Le manifest de fichiers est incomplet.")
     for artifact in artifacts:
         read_snapshot_artifact(artifact)
+    artifacts_by_name = {artifact.name: artifact for artifact in artifacts}
+    for source in snapshot.source_references.all():
+        if source.materialized_sha256:
+            artifact = artifacts_by_name[source.internal_name]
+            if (
+                artifact.sha256 != source.materialized_sha256
+                or artifact.size_bytes != source.materialized_size_bytes
+            ):
+                raise SnapshotIntegrityError(
+                    "Une source matérialisée ne correspond pas au manifest."
+                )
     manifest = next(item for item in artifacts if item.name == "snapshot.manifest.json")
     if manifest.sha256 != snapshot.manifest_sha256:
         raise SnapshotIntegrityError("L’empreinte du manifest est invalide.")
@@ -320,3 +423,9 @@ def _audit(*, snapshot: StudySnapshot, actor: User, action: str) -> None:
         target_type="study_snapshot",
         target_id=str(snapshot.public_id),
     )
+
+
+def _content_type(name: str) -> str:
+    if name.startswith("sources/"):
+        return "text/tab-separated-values"
+    return CONTENT_TYPES[name]

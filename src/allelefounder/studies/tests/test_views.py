@@ -10,7 +10,14 @@ from django.urls import reverse
 
 from allelefounder.accounts.access import DEVELOPER_PREVIEW_SESSION_KEY
 from allelefounder.accounts.models import Membership, Organization, User
-from allelefounder.studies.models import Family, Individual, Study, TargetVariant
+from allelefounder.studies.models import (
+    AnalyticalGroup,
+    BiologicalSample,
+    Family,
+    Individual,
+    Study,
+    TargetVariant,
+)
 
 
 class StudyViewTests(TestCase):
@@ -119,6 +126,10 @@ class StudyViewTests(TestCase):
             (
                 reverse("studies:families", args=(study.public_id,)),
                 reverse("guides-app:families"),
+            ),
+            (
+                reverse("studies:groups", args=(study.public_id,)),
+                reverse("guides-app:groups"),
             ),
         )
 
@@ -351,7 +362,7 @@ class StudyViewTests(TestCase):
             response, reverse("studies:target", args=(study.public_id,))
         )
 
-    def test_families_page_continues_to_sources_step(self) -> None:
+    def test_families_page_continues_to_groups_step(self) -> None:
         study = Study.objects.create(
             organization=self.organization,
             created_by=self.analyst,
@@ -364,9 +375,127 @@ class StudyViewTests(TestCase):
         response = self.client.get(reverse("studies:families", args=(study.public_id,)))
 
         self.assertContains(
-            response, reverse("evidence:sources", args=(study.public_id,))
+            response, reverse("studies:groups", args=(study.public_id,))
         )
-        self.assertContains(response, "Continuer vers les sources")
+        self.assertContains(response, "Continuer vers les groupes")
+
+    def test_analyst_creates_and_approves_explicit_group(self) -> None:
+        study = Study.objects.create(
+            organization=self.organization,
+            created_by=self.analyst,
+            code="SYNTH-GROUP",
+            name="Étude avec groupe",
+            assembly=Study.Assembly.GRCH38,
+        )
+        family = Family.objects.create(study=study, family_code="FAM-01")
+        individual = Individual.objects.create(
+            study=study,
+            family=family,
+            individual_code="IND-01",
+            sample_id="SAMPLE-01",
+            group_label="GROUP-A",
+        )
+        sample = BiologicalSample.objects.create(
+            organization=self.organization,
+            study=study,
+            individual=individual,
+            sample_id=individual.sample_id,
+        )
+        self._activate(self.analyst, self.organization)
+
+        created = self.client.post(
+            reverse("studies:group-create", args=(study.public_id,)),
+            {
+                "revision": study.revision,
+                "group_code": "GROUP-A",
+                "label": "Familles étudiées",
+                "role": AnalyticalGroup.Role.STUDIED,
+                "samples": [sample.pk],
+            },
+        )
+        group = AnalyticalGroup.objects.get(study=study)
+        study.refresh_from_db()
+        approved = self.client.post(
+            reverse(
+                "studies:group-approve",
+                args=(study.public_id, group.public_id),
+            ),
+            {"revision": study.revision},
+        )
+
+        self.assertRedirects(
+            created,
+            reverse(
+                "studies:group-detail",
+                args=(study.public_id, group.public_id),
+            ),
+        )
+        self.assertEqual(approved.status_code, 302)
+        group.refresh_from_db()
+        self.assertEqual(group.status, AnalyticalGroup.Status.APPROVED)
+        self.assertEqual(group.memberships.get().sample, sample)
+
+    def test_group_routes_are_isolated_between_organizations(self) -> None:
+        hidden_group = AnalyticalGroup.objects.create(
+            organization=self.other_organization,
+            study=self.other_study,
+            group_code="HIDDEN",
+            label="Groupe masqué",
+            role=AnalyticalGroup.Role.DESCRIPTIVE,
+            created_by=self.analyst,
+        )
+        self._activate(self.analyst, self.organization)
+
+        response = self.client.get(
+            reverse(
+                "studies:group-detail",
+                args=(self.other_study.public_id, hidden_group.public_id),
+            )
+        )
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_analyst_imports_synthetic_controls_from_csv(self) -> None:
+        study = Study.objects.create(
+            organization=self.organization,
+            created_by=self.analyst,
+            code="SYNTH-CONTROLS",
+            name="Étude avec témoins",
+            assembly=Study.Assembly.GRCH38,
+        )
+        group = AnalyticalGroup.objects.create(
+            organization=self.organization,
+            study=study,
+            group_code="CONTROL",
+            label="Témoins synthétiques",
+            role=AnalyticalGroup.Role.INDEPENDENT_CONTROL,
+            created_by=self.analyst,
+        )
+        registry = SimpleUploadedFile(
+            "controls.csv",
+            b"FID,IID,SAMPLE_ID\nCTRL-01,CTRL-01,CTRL-S01\n",
+            content_type="text/csv",
+        )
+        self._activate(self.analyst, self.organization)
+
+        response = self.client.post(
+            reverse(
+                "studies:group-import-controls",
+                args=(study.public_id, group.public_id),
+            ),
+            {"revision": study.revision, "registry": registry},
+        )
+
+        self.assertRedirects(
+            response,
+            reverse(
+                "studies:group-detail",
+                args=(study.public_id, group.public_id),
+            ),
+        )
+        imported = Individual.objects.get(study=study)
+        self.assertEqual(imported.group_label, "CONTROL")
+        self.assertEqual(group.memberships.get().sample.individual, imported)
 
     def test_analyst_prepares_target_two_families_and_individual(self) -> None:
         study = Study.objects.create(

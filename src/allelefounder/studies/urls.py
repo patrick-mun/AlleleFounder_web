@@ -13,6 +13,33 @@ urlpatterns = [
     path("<uuid:public_id>/context/", views.study_context, name="context"),
     path("<uuid:public_id>/target/", views.target_variant, name="target"),
     path("<uuid:public_id>/families/", views.families, name="families"),
+    path("<uuid:public_id>/groups/", views.groups, name="groups"),
+    path("<uuid:public_id>/groups/add/", views.group_create, name="group-create"),
+    path(
+        "<uuid:public_id>/groups/<uuid:group_id>/",
+        views.group_detail,
+        name="group-detail",
+    ),
+    path(
+        "<uuid:public_id>/groups/<uuid:group_id>/update/",
+        views.group_update,
+        name="group-update",
+    ),
+    path(
+        "<uuid:public_id>/groups/<uuid:group_id>/approve/",
+        views.group_approve,
+        name="group-approve",
+    ),
+    path(
+        "<uuid:public_id>/groups/<uuid:group_id>/new-version/",
+        views.group_new_version,
+        name="group-new-version",
+    ),
+    path(
+        "<uuid:public_id>/groups/<uuid:group_id>/import-controls/",
+        views.group_import_controls,
+        name="group-import-controls",
+    ),
     path(
         "<uuid:public_id>/families/add/",
         views.family_create,

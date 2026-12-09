@@ -401,3 +401,299 @@ class Individual(models.Model):
 
     def __str__(self) -> str:
         return f"{self.family.family_code}/{self.individual_code}"
+
+
+class BiologicalSample(models.Model):
+    """Échantillon biologique préparé sans déplacer le contrat historique."""
+
+    public_id = models.UUIDField(default=uuid.uuid4, editable=False, unique=True)
+    organization = models.ForeignKey(
+        Organization, on_delete=models.PROTECT, related_name="biological_samples"
+    )
+    study = models.ForeignKey(
+        Study, on_delete=models.CASCADE, related_name="biological_samples"
+    )
+    individual = models.ForeignKey(
+        Individual, on_delete=models.CASCADE, related_name="biological_samples"
+    )
+    sample_id = models.CharField(
+        "SAMPLE_ID", max_length=120, validators=[stable_identifier]
+    )
+    is_primary = models.BooleanField("échantillon principal", default=True)
+    is_active = models.BooleanField("actif", default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = (
+            "individual__family__family_code",
+            "individual__individual_code",
+            "sample_id",
+        )
+        constraints = [
+            models.UniqueConstraint(
+                fields=("study", "sample_id"),
+                name="unique_biological_sample_id_per_study",
+            ),
+            models.UniqueConstraint(
+                fields=("individual",),
+                condition=models.Q(is_active=True, is_primary=True),
+                name="unique_active_primary_sample_per_individual",
+            ),
+        ]
+        indexes = [models.Index(fields=("organization", "study", "is_active"))]
+
+    def clean(self) -> None:
+        """Vérifie les frontières de tenant et l'appartenance à l'étude."""
+        errors: dict[str, str] = {}
+        if self.study_id and self.organization_id != self.study.organization_id:
+            errors["organization"] = "L’organisation doit être celle de l’étude."
+        if self.individual_id and self.individual.study_id != self.study_id:
+            errors["individual"] = "L’individu doit appartenir à cette étude."
+        if errors:
+            raise ValidationError(errors)
+
+    def __str__(self) -> str:
+        return self.sample_id
+
+
+class SampleExternalIdentifier(models.Model):
+    """Référence d'un système externe associée à un échantillon biologique."""
+
+    class IdentifierType(models.TextChoices):
+        LAB_SAMPLE = "LAB_SAMPLE", "Référence d’échantillon du laboratoire"
+        TUBE = "TUBE", "Tube"
+        PLATE = "PLATE", "Plaque"
+        WELL = "WELL", "Puits"
+        LEGACY = "LEGACY", "Ancien identifiant"
+        SOURCE_SYSTEM = "SOURCE_SYSTEM", "Système source"
+        OTHER = "OTHER", "Autre référence documentée"
+
+    public_id = models.UUIDField(default=uuid.uuid4, editable=False, unique=True)
+    organization = models.ForeignKey(
+        Organization,
+        on_delete=models.PROTECT,
+        related_name="sample_external_identifiers",
+    )
+    study = models.ForeignKey(
+        Study,
+        on_delete=models.CASCADE,
+        related_name="sample_external_identifiers",
+    )
+    sample = models.ForeignKey(
+        BiologicalSample,
+        on_delete=models.CASCADE,
+        related_name="external_identifiers",
+    )
+    identifier_type = models.CharField(
+        "type de référence", max_length=24, choices=IdentifierType.choices
+    )
+    issuer = models.CharField("émetteur", max_length=180)
+    value = models.CharField("référence externe", max_length=180)
+    is_active = models.BooleanField("active", default=True)
+    recorded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="recorded_sample_external_identifiers",
+    )
+    created_at = models.DateTimeField("enregistrée le", auto_now_add=True)
+    deactivated_at = models.DateTimeField("désactivée le", null=True, blank=True)
+
+    class Meta:
+        ordering = ("issuer", "identifier_type", "value")
+        constraints = [
+            models.UniqueConstraint(
+                fields=("study", "identifier_type", "issuer", "value"),
+                condition=models.Q(is_active=True),
+                name="unique_active_external_sample_id",
+            )
+        ]
+        indexes = [
+            models.Index(fields=("organization", "study", "is_active")),
+            models.Index(fields=("sample", "is_active")),
+        ]
+
+    def clean(self) -> None:
+        """Vérifie le tenant, l'étude et normalise les espaces de bord."""
+        self.issuer = self.issuer.strip()
+        self.value = self.value.strip()
+        errors: dict[str, str] = {}
+        if not self.issuer:
+            errors["issuer"] = "Indiquez l’émetteur de cette référence."
+        if not self.value:
+            errors["value"] = "Indiquez la référence externe."
+        if self.study_id and self.organization_id != self.study.organization_id:
+            errors["organization"] = "L’organisation doit être celle de l’étude."
+        if self.sample_id:
+            if self.sample.study_id != self.study_id:
+                errors["sample"] = "L’échantillon doit appartenir à cette étude."
+            elif self.sample.organization_id != self.organization_id:
+                errors["sample"] = "L’échantillon doit appartenir à l’organisation."
+        if errors:
+            raise ValidationError(errors)
+
+    def __str__(self) -> str:
+        return f"{self.issuer} — {self.value}"
+
+
+class AnalyticalGroup(models.Model):
+    """Version approuvable d'un rôle analytique explicite dans une étude."""
+
+    class Role(models.TextChoices):
+        STUDIED = "STUDIED", "Groupe étudié ou familles porteuses"
+        INDEPENDENT_CONTROL = "INDEPENDENT_CONTROL", "Témoins indépendants"
+        DESCRIPTIVE = "DESCRIPTIVE", "Groupe descriptif"
+        EXCLUDED = "EXCLUDED", "Exclus de l’analyse principale"
+
+    class Status(models.TextChoices):
+        DRAFT = "DRAFT", "Brouillon"
+        APPROVED = "APPROVED", "Approuvé"
+        SUPERSEDED = "SUPERSEDED", "Remplacé"
+
+    public_id = models.UUIDField(default=uuid.uuid4, editable=False, unique=True)
+    organization = models.ForeignKey(
+        Organization, on_delete=models.PROTECT, related_name="analytical_groups"
+    )
+    study = models.ForeignKey(
+        Study, on_delete=models.CASCADE, related_name="analytical_groups"
+    )
+    group_code = models.CharField(
+        "code GROUP_LABEL", max_length=80, validators=[stable_identifier]
+    )
+    version = models.PositiveIntegerField(default=1)
+    label = models.CharField("libellé", max_length=180)
+    role = models.CharField(max_length=32, choices=Role.choices)
+    status = models.CharField(
+        max_length=16, choices=Status.choices, default=Status.DRAFT
+    )
+    supersedes = models.OneToOneField(
+        "self",
+        on_delete=models.PROTECT,
+        related_name="superseded_by",
+        null=True,
+        blank=True,
+    )
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="created_analytical_groups",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    approved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="approved_analytical_groups",
+        null=True,
+        blank=True,
+    )
+    approved_at = models.DateTimeField(null=True, blank=True)
+    superseded_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ("group_code", "-version")
+        constraints = [
+            models.UniqueConstraint(
+                fields=("study", "group_code", "version"),
+                name="unique_analytical_group_version",
+            ),
+            models.UniqueConstraint(
+                fields=("study", "group_code"),
+                condition=models.Q(status="DRAFT"),
+                name="unique_draft_analytical_group",
+            ),
+            models.UniqueConstraint(
+                fields=("study", "group_code"),
+                condition=models.Q(status="APPROVED"),
+                name="unique_approved_analytical_group",
+            ),
+        ]
+        indexes = [models.Index(fields=("organization", "study", "status", "role"))]
+
+    def clean(self) -> None:
+        """Vérifie la frontière organisationnelle et la chaîne de versions."""
+        self.group_code = self.group_code.strip().upper()
+        self.label = self.label.strip()
+        errors: dict[str, str] = {}
+        if self.study_id and self.organization_id != self.study.organization_id:
+            errors["organization"] = "L’organisation doit être celle de l’étude."
+        if not self.label:
+            errors["label"] = "Indiquez un libellé pour ce groupe."
+        if self.supersedes_id:
+            if self.supersedes.study_id != self.study_id:
+                errors["supersedes"] = (
+                    "La version précédente doit appartenir à l’étude."
+                )
+            elif self.supersedes.group_code != self.group_code:
+                errors["supersedes"] = (
+                    "Le code du groupe doit rester stable entre les versions."
+                )
+            elif self.version != self.supersedes.version + 1:
+                errors["version"] = (
+                    "La version doit suivre immédiatement la précédente."
+                )
+        if errors:
+            raise ValidationError(errors)
+
+    def __str__(self) -> str:
+        return f"{self.group_code} v{self.version}"
+
+
+class GroupMembership(models.Model):
+    """Appartenance explicite d'un échantillon à une version de groupe."""
+
+    organization = models.ForeignKey(
+        Organization, on_delete=models.PROTECT, related_name="group_memberships"
+    )
+    study = models.ForeignKey(
+        Study, on_delete=models.CASCADE, related_name="group_memberships"
+    )
+    group = models.ForeignKey(
+        AnalyticalGroup, on_delete=models.CASCADE, related_name="memberships"
+    )
+    sample = models.ForeignKey(
+        BiologicalSample, on_delete=models.PROTECT, related_name="group_memberships"
+    )
+    added_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="created_group_memberships",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = (
+            "sample__individual__family__family_code",
+            "sample__individual__individual_code",
+        )
+        constraints = [
+            models.UniqueConstraint(
+                fields=("group", "sample"), name="unique_sample_per_group_version"
+            )
+        ]
+        indexes = [models.Index(fields=("organization", "study", "group"))]
+
+    def clean(self) -> None:
+        """Refuse toute appartenance croisant étude, organisation ou GROUP_LABEL."""
+        errors: dict[str, str] = {}
+        if self.study_id and self.organization_id != self.study.organization_id:
+            errors["organization"] = "L’organisation doit être celle de l’étude."
+        if self.group_id:
+            if self.group.study_id != self.study_id:
+                errors["group"] = "Le groupe doit appartenir à cette étude."
+            elif self.group.organization_id != self.organization_id:
+                errors["group"] = "Le groupe doit appartenir à l’organisation."
+        if self.sample_id:
+            if self.sample.study_id != self.study_id:
+                errors["sample"] = "L’échantillon doit appartenir à cette étude."
+            elif self.sample.organization_id != self.organization_id:
+                errors["sample"] = "L’échantillon doit appartenir à l’organisation."
+            elif (
+                self.group_id
+                and self.sample.individual.group_label != self.group.group_code
+            ):
+                errors["sample"] = (
+                    "Le GROUP_LABEL historique de l’échantillon doit correspondre "
+                    "au code explicite du groupe."
+                )
+        if errors:
+            raise ValidationError(errors)

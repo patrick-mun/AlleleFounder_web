@@ -9,23 +9,39 @@ from django.shortcuts import redirect, render
 
 from allelefounder.accounts.access import app_access_required
 from allelefounder.accounts.models import Membership
-from allelefounder.studies.models import Study, TargetVariant
+from allelefounder.studies.models import (
+    AnalyticalGroup,
+    BiologicalSample,
+    Study,
+    TargetVariant,
+)
 from allelefounder.studies.selectors import study_for_organization
 from allelefounder.studies.services import StudyRevisionConflict
 
-from .forms import GenotypeEvidenceForm
-from .models import SourceFile
+from .forms import (
+    AssignmentConfirmationForm,
+    BatchSourceUploadForm,
+    GenotypeEvidenceForm,
+)
+from .inspection import EvidenceInspectionError
+from .models import SampleSourceAssignment, SourceFile
 from .selectors import (
     active_evidence_for_individual,
     active_source_for_individual,
+    assignment_for_study,
+    assignments_for_study,
     individual_for_evidence,
     individuals_with_evidence,
     source_link_for_study,
     sources_for_study,
 )
 from .services import (
+    confirm_sample_source_assignment,
+    deactivate_sample_source_assignment,
     deactivate_source_link,
+    qualify_confirmed_source,
     save_genotype_evidence,
+    upload_source_files,
 )
 
 WRITE_ROLES = (Membership.Role.ADMIN, Membership.Role.ANALYST)
@@ -41,8 +57,132 @@ def sources(request: HttpRequest, public_id: str) -> HttpResponse:
         {
             **_study_context(request, study),
             "sources": sources_for_study(study),
+            "assignments": assignments_for_study(study),
+            "samples": BiologicalSample.objects.filter(study=study, is_active=True)
+            .select_related("individual__family")
+            .order_by("individual__family__family_code", "sample_id"),
+            "upload_form": BatchSourceUploadForm(initial={"revision": study.revision}),
         },
     )
+
+
+@app_access_required(roles=WRITE_ROLES)
+def source_batch_upload(request: HttpRequest, public_id: str) -> HttpResponse:
+    if request.method != "POST":
+        raise Http404
+    study = _study_or_404(request, public_id)
+    form = BatchSourceUploadForm(request.POST, request.FILES)
+    if form.is_valid():
+        try:
+            assignments = upload_source_files(
+                organization=request.organization,  # type: ignore[attr-defined]
+                study=study,
+                actor=request.user,
+                expected_revision=form.cleaned_data["revision"],
+                uploads=form.cleaned_data["files"],
+            )
+        except StudyRevisionConflict:
+            messages.error(request, CONFLICT_MESSAGE)
+        except (ValidationError, EvidenceInspectionError) as error:
+            message = getattr(error, "message", None) or "; ".join(error.messages)
+            messages.error(request, message)
+        else:
+            messages.success(
+                request,
+                f"{len(assignments)} fichier(s) enregistré(s) à rapprocher.",
+            )
+    else:
+        messages.error(request, "Sélectionnez au moins un fichier ACPA valide.")
+    return redirect("evidence:sources", public_id=study.public_id)
+
+
+@app_access_required(roles=WRITE_ROLES)
+def assignment_confirm(
+    request: HttpRequest, public_id: str, assignment_id: str
+) -> HttpResponse:
+    if request.method != "POST":
+        raise Http404
+    study = _study_or_404(request, public_id)
+    assignment = assignment_for_study(study, assignment_id)
+    if assignment is None:
+        raise Http404
+    form = AssignmentConfirmationForm(request.POST, study=study)
+    if form.is_valid():
+        try:
+            confirm_sample_source_assignment(
+                organization=request.organization,  # type: ignore[attr-defined]
+                study=study,
+                assignment=assignment,
+                sample=form.cleaned_data["sample"],
+                actor=request.user,
+                expected_revision=form.cleaned_data["revision"],
+            )
+        except StudyRevisionConflict:
+            messages.error(request, CONFLICT_MESSAGE)
+        except ValidationError as error:
+            messages.error(request, "; ".join(error.messages))
+        else:
+            messages.success(request, "L’affectation a été confirmée humainement.")
+    else:
+        messages.error(request, "Choisissez un échantillon actif de cette étude.")
+    return redirect("evidence:sources", public_id=study.public_id)
+
+
+@app_access_required(roles=WRITE_ROLES)
+def assignment_deactivate(
+    request: HttpRequest, public_id: str, assignment_id: str
+) -> HttpResponse:
+    if request.method != "POST":
+        raise Http404
+    study = _study_or_404(request, public_id)
+    assignment = assignment_for_study(study, assignment_id)
+    if assignment is None:
+        raise Http404
+    try:
+        deactivate_sample_source_assignment(
+            organization=request.organization,  # type: ignore[attr-defined]
+            study=study,
+            assignment=assignment,
+            actor=request.user,
+            expected_revision=int(request.POST.get("revision", "0")),
+        )
+    except (StudyRevisionConflict, ValueError):
+        messages.error(request, CONFLICT_MESSAGE)
+    except ValidationError as error:
+        messages.error(request, "; ".join(error.messages))
+    else:
+        messages.success(request, "L’affectation a été désactivée et reste tracée.")
+    return redirect("evidence:sources", public_id=study.public_id)
+
+
+@app_access_required(roles=WRITE_ROLES)
+def assignment_qualify(
+    request: HttpRequest, public_id: str, assignment_id: str
+) -> HttpResponse:
+    if request.method != "POST":
+        raise Http404
+    study = _study_or_404(request, public_id)
+    assignment = assignment_for_study(study, assignment_id)
+    if assignment is None:
+        raise Http404
+    try:
+        result = qualify_confirmed_source(
+            organization=request.organization,  # type: ignore[attr-defined]
+            study=study,
+            assignment=assignment,
+            actor=request.user,
+            expected_revision=int(request.POST.get("revision", "0")),
+        )
+    except (StudyRevisionConflict, ValueError):
+        messages.error(request, CONFLICT_MESSAGE)
+    except ValidationError as error:
+        messages.error(request, "; ".join(error.messages))
+    else:
+        if result.accepted:
+            messages.success(request, result.message)
+        else:
+            messages.error(request, f"{result.message} Code : {result.code}.")
+    return redirect("evidence:sources", public_id=study.public_id)
 
 
 @app_access_required(roles=WRITE_ROLES)
@@ -173,11 +313,15 @@ def _study_context(request: HttpRequest, study: Study) -> dict[str, Any]:
         "has_target": TargetVariant.objects.filter(study=study).exists(),
         "family_count": study.families.count(),
         "individual_count": study.individuals.count(),
+        "approved_group_count": study.analytical_groups.filter(
+            status=AnalyticalGroup.Status.APPROVED
+        ).count(),
         "source_count": study.source_files.filter(
             status__in=(SourceFile.Status.REFERENCED, SourceFile.Status.VALIDATED)
         ).count(),
-        "assigned_source_count": study.individual_sources.filter(
-            is_active=True
+        "assigned_source_count": study.sample_source_assignments.filter(
+            is_active=True,
+            status=SampleSourceAssignment.Status.CONFIRMED,
         ).count(),
         "genotype_count": study.genotype_evidence.filter(is_active=True).count(),
     }

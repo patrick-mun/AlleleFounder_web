@@ -13,7 +13,11 @@
 
 <article class="guide-content">
   <h2>Avant le lancement</h2>
-  <p>Seul un instantané approuvé peut être lancé. L’instantané fixe la révision de l’étude, les sources et les empreintes utilisées par le run.</p>
+  <p>Un instantané approuvé fixe les données, puis l’analyste prépare un plan séparé avec un profil publié, une release qualifiée, des références compatibles et les seules options autorisées.</p>
+  <p>Un autre relecteur approuve successivement les empreintes du registre, des affectations, des groupes et du plan complet. Seul ce plan approuvé peut créer un nouveau run. Les runs historiques antérieurs conservent leur lien direct au snapshot.</p>
+
+  <h2>Refus et modification</h2>
+  <p>Une décision porte sur le SHA-256 affiché et ne peut pas être modifiée. Un refus ferme le candidat ; toute correction produit un nouveau snapshot ou un nouveau plan, sans réécrire l’objet déjà revu.</p>
 
   <h2>Scénarios disponibles</h2>
   <dl>
@@ -34,7 +38,7 @@
   </ul>
 
   <h2>Reprise et actualisation</h2>
-  <p>Une reprise conserve l’instantané et l’historique des tentatives. Elle ne modifie aucun paramètre scientifique. Le suivi se recharge volontairement : la page n’interroge pas le serveur en boucle.</p>
+  <p>Une reprise conserve le plan, l’instantané et l’historique des tentatives. Elle ne modifie aucun paramètre scientifique. Le suivi se recharge volontairement : la page n’interroge pas le serveur en boucle.</p>
 
   <aside class="message" aria-label="Limite du lot 6">
     <strong>Limite actuelle</strong>

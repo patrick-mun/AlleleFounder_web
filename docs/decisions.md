@@ -50,7 +50,9 @@ Les écarts à ne pas masquer sont :
 - Schéma partagé avec `Organization` comme frontière obligatoire et testée.
 - Installation mono-CHU initiale, architecture portable sans cloud public
   obligatoire.
-- Un fichier source génétique par individu pour le contrat ACPA courant.
+- Un fichier source génétique principal par échantillon pour le contrat ACPA
+  courant ; le modèle actuel par individu sera migré sans réécrire les
+  snapshots historiques.
 - Une preuve explicite et sourcée du génotype cible par individu au gel.
 - Instantanés, runs, décisions et artefacts immuables par version.
 - Worker séparé pour le moteur et les outils scientifiques.
@@ -59,8 +61,10 @@ Les écarts à ne pas masquer sont :
 - Livraison progressive des pages à partir du lot 2, selon la carte décrite dans
   `ui_delivery_plan.md` ; le socle technique du lot 1 n'est pas l'interface
   produit.
-- Assistant d'étude en sept repères : Contexte, Cible, Familles, Sources,
-  Génotypes, Vérification, puis Gel et lancement.
+- Le parcours actuel en sept repères reste l’état livré. Le parcours cible
+  sépare onze responsabilités : Contexte, Cible, Familles/individus/
+  échantillons, Groupes analytiques, Sources ACPA, Génotypes, Vérification,
+  Profil, Références externes, Approbations, puis Gel et lancement.
 - `django-allauth[mfa]` 65.23.0 pour l'adresse vérifiée, TOTP, codes de
   récupération, passkeys et sessions ; les secrets MFA sont chiffrés au repos
   par un adaptateur AlleleFounder avec une clé de production distincte, et
@@ -88,11 +92,38 @@ Les écarts à ne pas masquer sont :
 - sélection native depuis le poste utilisateur puis copie segmentée vers un
   backend géré et partitionné par organisation ; le chemin absolu du poste
   client n'est jamais transmis ni conservé.
-- rattachement source–individu effectué lors de la création ou modification de
-  l'individu ; la source est explicitement sélectionnée et son empreinte est
-  calculée avant l'enregistrement atomique.
-- remplacement d'une source par désactivation du lien précédent ; l'ancienne
-  version reste traçable selon la politique de rétention.
+- `SampleSourceAssignment` sépare désormais individu, échantillon, fichier et
+  affectation versionnée. Le téléversement depuis une fiche et le
+  téléversement groupé alimentent le même service de rapprochement ;
+  `IndividualSource` reste un pont de compatibilité créé uniquement après
+  confirmation humaine.
+- Le nom du fichier peut produire une proposition de rapprochement avec une
+  référence de laboratoire, mais jamais une association silencieuse.
+- La qualification ACPA est déclenchée seulement après confirmation humaine.
+  Elle relit l’intégrité, reconnaît le contrat ChAS et conserve des diagnostics
+  sans valeur génétique. Une extension seule n’est jamais une preuve de format.
+- Un nouveau snapshot consomme les affectations échantillon–source confirmées
+  et acceptées. Sa copie canonique est un artefact privé réservé au worker ; le
+  manifest relie empreintes originale et matérialisée. `IndividualSource` et
+  les snapshots antérieurs restent lisibles sans réécriture.
+- Les témoins locaux sont des échantillons de l’étude dans un groupe analytique
+  explicite ; les panels 1000 Genomes ou équivalents sont des références
+  externes versionnées et ne sont pas des témoins de l’étude.
+- Les versions approuvées d’un groupe analytique sont immuables. Une nouvelle
+  version reprend explicitement leur composition et ne remplace la précédente
+  qu’après approbation humaine. `control_group_labels` provient uniquement des
+  groupes témoins approuvés, jamais du statut clinique ou du génotype.
+- Un run réel référence un plan résolu immuable combinant snapshot, profil
+  publié, références approuvées et release moteur qualifiée.
+- Les profils d’analyse et releases moteur sont des contrats globaux publiés
+  par l’administration de plateforme. Leur compatibilité porte sur une version
+  exacte et un assemblage ; leur retrait n’altère aucun usage historique.
+- Une option analyste n’est acceptée que si son chemin sous les paramètres
+  d’une étape, son type et ses bornes figurent dans la liste blanche empreintée
+  du profil. Les commandes, outils et politiques de sécurité restent interdits.
+- remplacement d'une source par désactivation datée du lien précédent et
+  filiation explicite vers celui-ci ; l'ancienne version reste traçable selon
+  la politique de rétention.
 - preuve de génotype cible explicitement liée à une source active, versionnée et
   limitée aux allèles REF/ALT déclarés ; aucune donnée clinique ou familiale ne
   participe à sa détermination.
@@ -104,6 +135,14 @@ Les écarts à ne pas masquer sont :
   avec conservation des tentatives et distinction explicite de
   `NOT_EVALUATED` au niveau des étapes ;
 - aucune annulation n'est exposée tant qu'un protocole sûr n'est pas défini.
+- les références scientifiques externes sont globales, versionnées et
+  immuables après qualification ; leur publication exige une compatibilité
+  exacte profil–release–assemblage, et leur résolution ne transporte que des
+  clés logiques et des empreintes, jamais un chemin ou une URL analyste ;
+- tout nouveau run exige un plan résolu approuvé ; quatre décisions immuables
+  portent sur le registre, les affectations, les groupes et le plan complet,
+  avec séparation obligatoire entre l’auteur du plan et son relecteur ; les
+  runs historiques gardent un plan nul et ne sont jamais migrés artificiellement ;
 
 ## 4. Proposé
 
@@ -184,3 +223,11 @@ Faire relire et accepter ce lot 0, puis ouvrir un lot 1 limité à la sélection
 documentée des versions, au squelette Django, au modèle utilisateur vide, à
 PostgreSQL et aux contrôles de santé. Ne pas commencer simultanément
 l’authentification complète, les études ou le raccordement du moteur.
+
+## 9. Audit fonctionnel du 9 décembre 2026
+
+Le [plan correctif](audit_corrections_plan.md) complète cet audit historique.
+Il est désormais la référence pour l’ordre des corrections à effectuer avant
+le lot 7 réel. En cas de divergence avec une description historique des lots 3
+à 6, l’état déjà livré reste vrai, mais la cible et les prérequis sont ceux du
+plan correctif.

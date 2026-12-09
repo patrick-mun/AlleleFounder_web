@@ -68,7 +68,8 @@
 - `manage.py check` réussi sans anomalie.
 - `makemigrations --check --dry-run` ne détecte aucun changement manquant.
 - Aucun fichier du dépôt `Effet_fondateur2` n’a été modifié.
-- Les changements des corrections 1 et 2 ne sont pas encore commités.
+- Les corrections 1 et 2 sont enregistrées dans le commit `2052d59` et
+  poussées sur `origin/feature/lot-7-engine-integration`.
 
 ## Blocages
 

@@ -59,21 +59,34 @@ validée en interne, d’individu, de source active ou de preuve cible active so
 bloquantes. La persistance des fichiers et l’approbation immuable appartiennent
 à la seconde partie du lot 5 ; aucun contenu compilé n’est stocké en base.
 
-Un `StudySnapshot` compile dans un espace isolé :
+Le lot 5 place actuellement quatre fichiers, dont un `pipeline.yaml`
+d’initialisation, dans le candidat snapshot. Dans la cible, un `StudySnapshot`
+compile seulement les données gelées dans un espace isolé ; le
+`ResolvedAnalysisPlan` finalise ensuite `pipeline.yaml`, car le profil, les
+références externes et la release moteur ne sont pas des données propres à
+l’étude. Le tableau décrit les sorties obtenues à travers ces deux objets.
 
 | Sortie | Source métier | Contrôle attendu |
 |---|---|---|
-| Répertoire de sources ACPA | `IndividualSource` + `SourceFile` | Résolution des clés du stockage géré, empreinte recalculée, une source par individu et noms internes déterministes. |
-| `samples.tsv` | `Family`, `Individual`, affectations de source | Colonnes et vocabulaire du schéma `samples_master`; aucun génotype déduit. |
+| Répertoire de sources ACPA | `SampleSourceAssignment` + `SourceFile` | Résolution des clés du stockage géré, empreinte recalculée, affectation confirmée à un échantillon et noms internes déterministes. Le modèle actuel `IndividualSource` est conservé seulement pendant la migration. |
+| `samples.tsv` | `Family`, `Individual`, `BiologicalSample`, groupes et affectations de source | Colonnes et vocabulaire du schéma `samples_master`; aucun génotype, témoin ou identifiant déduit. |
 | `variant.yaml` | `TargetVariant` | Assemblage, coordonnée `bp`, REF/ALT et validation interne documentée. Les sources internationales sont facultatives. |
 | `genotypes.tsv` | `TargetGenotypeEvidence` | Une ligne par individu, génotype explicite, source et méthode. |
-| `pipeline.yaml` | étude + politique exposée et bornée | `schema_version`, cible concordante, chemins internes à l'instantané, étapes autorisées. |
-| `snapshot.manifest.json` | ensemble compilé | Version du compilateur, liste triée des fichiers, taille et SHA-256. |
+| `pipeline.yaml` | snapshot + profil publié + références + release moteur | `schema_version`, cible concordante, chemins internes, graphe fermé, groupes témoins explicites et références compatibles. |
+| `snapshot.manifest.json` | données compilées | Version du compilateur, liste triée des sources et fichiers de données, taille et SHA-256. |
+| `plan.manifest.json` | plan résolu | Empreintes du snapshot, du profil, des références, de la release moteur et de `pipeline.yaml`. |
 
 Le compilateur ne copie pas les données dans le dépôt Git. Il matérialise un
 espace de travail temporaire ou un préfixe de stockage propre au snapshot. Les
 noms de fichiers internes sont générés par l'application et ne proviennent pas
 directement d'une entrée navigateur.
+
+Le nom original d’une source reste une métadonnée de provenance. Il ne sert
+jamais à produire `sample_id`, `FID` ou `IID`. Une correspondance avec une
+référence externe de laboratoire peut seulement proposer un
+`SampleSourceAssignment`, qui doit être confirmé avant le gel. Un fichier
+`.csv` ou `.tsv` n’est pas matérialisé en `.txt` par simple renommage : toute
+conversion est explicite, déterministe et déclarée dans le manifest.
 
 Le contrat V2 du moteur nomme encore ses deux blocs obligatoires
 `reference_validation` et `annotation_validation`. L’adaptateur web les
@@ -126,7 +139,7 @@ pas une autorisation d'importer une fonction privée.
 
 ## 6. Demande d'exécution
 
-La tâche interne contient uniquement :
+La tâche interne actuelle contient uniquement :
 
 - `analysis_run_id` ;
 - `organization_id` opaque ;
@@ -134,10 +147,19 @@ La tâche interne contient uniquement :
 - identifiant de compatibilité moteur ;
 - identifiant de corrélation.
 
+Après la correction 8, `resolved_analysis_plan_id` remplace
+`study_snapshot_id` et l’identifiant de compatibilité séparé : le plan référence
+déjà exactement le snapshot, la release moteur et leurs empreintes.
+
 Le worker recharge les objets, revérifie l'autorisation technique, prend un
 verrou/idempotency key, résout les références de stockage, recalcule les
 empreintes et prépare un dossier de travail non privilégié. Il lance ensuite la
 CLI avec une liste d'arguments, sans shell.
+
+Le plan résolu référence un `AnalysisProfileVersion`, les
+`ReferenceAssetVersion` sélectionnées et un `EngineRelease`. L’analyste ne
+fournit ni URL de panel, ni chemin hôte, ni commande. L’infrastructure résout
+les emplacements approuvés après vérification de leur empreinte.
 
 **Décidé au lot 6 :** le prototype publie la demande dans une table de file
 PostgreSQL au sein de la même transaction que le `AnalysisRun`. Le worker est

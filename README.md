@@ -29,6 +29,11 @@ Le lot 0 de conception est documenté dans [`docs/`](docs/README.md) :
 - contrats d’intégration progressifs avec le moteur ;
 - plan de développement en lots avec tests et critères de sortie.
 
+L’audit fonctionnel précédant le raccordement réel du moteur est consolidé
+dans le [plan correctif](docs/audit_corrections_plan.md). Il définit notamment
+les échantillons, le rapprochement des fichiers ACPA, les témoins locaux, les
+panels externes, les profils d’analyse et le plan résolu à approuver.
+
 La cible initiale de déploiement est une installation institutionnelle sur
 l’infrastructure interne du CHU. L’architecture devra rester portable vers une
 éventuelle offre SaaS ultérieure.
@@ -119,7 +124,9 @@ n’importe où sur son ordinateur. Le navigateur le transmet par flux et Django
 le stocke sous une clé opaque, calcule son empreinte SHA-256 et ne conserve que
 ses métadonnées dans PostgreSQL. Il n’existe pas de limite applicative arbitraire
 de 10 Mio ; les quotas et limites de l’infrastructure de production restent à
-fixer avec la DSI. La validation ACPA autoritative reste prévue au lot 5.
+fixer avec la DSI. La qualification réelle du contenu ACPA reste à implémenter
+dans la correction 5 du plan correctif ; les validations actuelles ne doivent
+pas être présentées comme scientifiques ou autoritatives.
 
 ### Demander et activer un compte utilisateur
 

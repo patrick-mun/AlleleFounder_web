@@ -209,6 +209,12 @@ source ni preuve de génotype.
 
 ## Lot 4 — sources et preuves de génotype
 
+**État historique livré :** ce lot décrit le rattachement direct actuellement
+implémenté. Il sera migré vers `BiologicalSample` et
+`SampleSourceAssignment`, avec téléversement groupé et rapprochement explicite,
+par les corrections 2 à 5 du
+[plan correctif fonctionnel](audit_corrections_plan.md).
+
 ### Livrables
 
 - stockage géré interchangeable, `SourceFile`, `IndividualSource` et
@@ -330,6 +336,12 @@ chaque état ; la couleur n'est jamais le seul signal.
 
 ## Lot 7 — adaptateur vers le moteur réel
 
+**Prérequis ajouté après l’audit du 9 décembre 2026 :** les corrections 1 à 8
+du [plan correctif fonctionnel](audit_corrections_plan.md) doivent être
+terminées sur données synthétiques avant d’activer ce lot. Le snapshot de
+données doit alors être séparé du profil d’analyse, des références externes et
+du plan résolu approuvé.
+
 ### Livrables
 
 - image scientifique épinglée par digest et matrice de compatibilité.
@@ -432,6 +444,11 @@ aux données synthétiques, même si les lots fonctionnels sont terminés.
 
 ## Prochaine action recommandée
 
-Le lot 6 étant clos, préparer le lot 7 sans activer le moteur tant que la
-version publiée, la révision Git, le digest de l'image scientifique et les
-tests contractuels de la CLI ne sont pas arrêtés ensemble.
+Le lot 6 étant clos, ne pas ouvrir directement le raccordement réel du lot 7.
+Commencer par la correction 1 du
+[plan correctif fonctionnel](audit_corrections_plan.md), puis livrer les
+corrections 2 à 8 dans l’ordre : échantillons, rapprochement des sources,
+groupes témoins, validation ACPA, profils, références externes et plan résolu
+approuvé. La version publiée du moteur, sa révision Git, le digest de l’image
+scientifique et les tests contractuels de la CLI sont qualifiés pendant les
+corrections 6 à 9.

@@ -50,7 +50,9 @@ Les écarts à ne pas masquer sont :
 - Schéma partagé avec `Organization` comme frontière obligatoire et testée.
 - Installation mono-CHU initiale, architecture portable sans cloud public
   obligatoire.
-- Un fichier source génétique par individu pour le contrat ACPA courant.
+- Un fichier source génétique principal par échantillon pour le contrat ACPA
+  courant ; le modèle actuel par individu sera migré sans réécrire les
+  snapshots historiques.
 - Une preuve explicite et sourcée du génotype cible par individu au gel.
 - Instantanés, runs, décisions et artefacts immuables par version.
 - Worker séparé pour le moteur et les outils scientifiques.
@@ -59,8 +61,10 @@ Les écarts à ne pas masquer sont :
 - Livraison progressive des pages à partir du lot 2, selon la carte décrite dans
   `ui_delivery_plan.md` ; le socle technique du lot 1 n'est pas l'interface
   produit.
-- Assistant d'étude en sept repères : Contexte, Cible, Familles, Sources,
-  Génotypes, Vérification, puis Gel et lancement.
+- Le parcours actuel en sept repères reste l’état livré. Le parcours cible
+  sépare onze responsabilités : Contexte, Cible, Familles/individus/
+  échantillons, Groupes analytiques, Sources ACPA, Génotypes, Vérification,
+  Profil, Références externes, Approbations, puis Gel et lancement.
 - `django-allauth[mfa]` 65.23.0 pour l'adresse vérifiée, TOTP, codes de
   récupération, passkeys et sessions ; les secrets MFA sont chiffrés au repos
   par un adaptateur AlleleFounder avec une clé de production distincte, et
@@ -88,9 +92,17 @@ Les écarts à ne pas masquer sont :
 - sélection native depuis le poste utilisateur puis copie segmentée vers un
   backend géré et partitionné par organisation ; le chemin absolu du poste
   client n'est jamais transmis ni conservé.
-- rattachement source–individu effectué lors de la création ou modification de
-  l'individu ; la source est explicitement sélectionnée et son empreinte est
-  calculée avant l'enregistrement atomique.
+- Le rattachement source–individu décrit l’implémentation actuelle. La cible
+  décidée sépare individu, échantillon, fichier et affectation versionnée. Le
+  téléversement depuis une fiche et le téléversement groupé alimentent le même
+  service de rapprochement fichier–échantillon.
+- Le nom du fichier peut produire une proposition de rapprochement avec une
+  référence de laboratoire, mais jamais une association silencieuse.
+- Les témoins locaux sont des échantillons de l’étude dans un groupe analytique
+  explicite ; les panels 1000 Genomes ou équivalents sont des références
+  externes versionnées et ne sont pas des témoins de l’étude.
+- Un run réel référence un plan résolu immuable combinant snapshot, profil
+  publié, références approuvées et release moteur qualifiée.
 - remplacement d'une source par désactivation du lien précédent ; l'ancienne
   version reste traçable selon la politique de rétention.
 - preuve de génotype cible explicitement liée à une source active, versionnée et
@@ -184,3 +196,11 @@ Faire relire et accepter ce lot 0, puis ouvrir un lot 1 limité à la sélection
 documentée des versions, au squelette Django, au modèle utilisateur vide, à
 PostgreSQL et aux contrôles de santé. Ne pas commencer simultanément
 l’authentification complète, les études ou le raccordement du moteur.
+
+## 9. Audit fonctionnel du 9 décembre 2026
+
+Le [plan correctif](audit_corrections_plan.md) complète cet audit historique.
+Il est désormais la référence pour l’ordre des corrections à effectuer avant
+le lot 7 réel. En cas de divergence avec une description historique des lots 3
+à 6, l’état déjà livré reste vrai, mais la cible et les prérequis sont ceux du
+plan correctif.

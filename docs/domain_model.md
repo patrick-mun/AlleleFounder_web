@@ -15,14 +15,20 @@ User ──< Membership >── Organization
                            │      │
                            │      ├──< Family ──< Individual
                            │      │                  │
-                           │      │                  ├──0..1 IndividualSource >── SourceFile
+                           │      │                  ├──< BiologicalSample
+                           │      │                  │       ├──< SampleExternalIdentifier
+                           │      │                  │       └──< SampleSourceAssignment >── SourceFile
                            │      │                  └──0..1 TargetGenotypeEvidence
                            │      │
-                           │      └──< StudySnapshot ──< AnalysisRun
+                           │      ├──< AnalyticalGroup ──< GroupMembership
+                           │      └──< StudySnapshot ──< ResolvedAnalysisPlan ──< AnalysisRun
                            │                               │
                            │                               ├──< AnalysisStep
                            │                               └──< HumanDecision
                            │
+                           ├──< AnalysisProfileVersion
+                           ├──< ReferenceAssetVersion
+                           ├──< EngineRelease
                            ├──< Artifact
                            └──< AuditEvent
 ```
@@ -94,13 +100,13 @@ par une autre relation.
 
 - Appartient à une famille et, par elle, à une étude et une organisation.
 - Possède un `individual_code` stable, un futur `IID`, le sexe selon le
-  vocabulaire du moteur, un statut clinique descriptif, un groupe et des
-  métadonnées de lot nécessaires au contrat.
+  vocabulaire du moteur, un statut clinique descriptif et les métadonnées de
+  lot nécessaires au contrat.
 - `father` et `mother` sont optionnels et doivent référencer des individus de la
   même famille ; une personne ne peut être son propre ancêtre.
-- Unicité de `individual_code`, `sample_id` et du couple futur `(FID, IID)` dans
-  l'étude.
-- Le statut clinique et le groupe ne sont jamais une source de génotype.
+- Unicité de `individual_code` et du couple futur `(FID, IID)` dans l'étude.
+- Le statut clinique et le groupe analytique ne sont jamais une source de
+  génotype ou d’identité d’échantillon.
 
 **Décidé au lot 3 :** `Study`, `TargetVariant`, `Family` et `Individual` sont
 implémentés dans l’application `studies`. `Individual` conserve aussi une
@@ -109,6 +115,28 @@ relation directe vers `Study` afin que PostgreSQL garantisse l’unicité de
 est celle de la famille. Un `StudyRevisionEvent` minimal conserve l’auteur,
 l’action, la date et le numéro de chaque révision sans recopier la charge
 métier.
+
+**Cible décidée après audit, non implémentée :** `sample_id` devient la
+responsabilité de `BiologicalSample`. La valeur publique existante doit être
+migrée sans changement. Un individu peut posséder plusieurs échantillons, même
+si un seul échantillon principal actif est autorisé au premier gel.
+
+### BiologicalSample et SampleExternalIdentifier
+
+- `BiologicalSample` appartient à un individu et porte le `sample_id` unique
+  dans l’étude.
+- `SampleExternalIdentifier` conserve une référence typée de laboratoire, de
+  tube, de plaque, de puits ou de système historique, avec son émetteur.
+- Une référence externe peut proposer un rapprochement avec un fichier, mais
+  elle ne remplace jamais `sample_id` et ne valide jamais seule l’association.
+
+### AnalyticalGroup et GroupMembership
+
+- Un groupe appartient à une étude et possède une version, un libellé et un
+  rôle analytique explicite : étudié, témoin indépendant, descriptif ou exclu.
+- Une appartenance relie explicitement un échantillon au groupe approuvé.
+- Le rôle témoin n’est jamais déduit du statut clinique, du génotype ou du nom
+  libre du groupe.
 
 ## 4. Sources et preuves
 
@@ -121,35 +149,47 @@ métier.
 - Le navigateur sélectionne le fichier sur le poste utilisateur et transmet son
   contenu par flux ; le chemin local n'est jamais fourni au serveur.
 - Le stockage calcule la taille et l’empreinte SHA-256 pendant la copie.
-  La validation ACPA autoritative reste une opération du worker au lot 5.
+  La qualification réelle du contenu ACPA appartient à la correction 5 du
+  plan correctif et reste distincte des contrôles de stockage déjà livrés.
 
-### IndividualSource
+### SampleSourceAssignment
 
-- Association explicite entre un `Individual` et un `SourceFile`.
-- Cardinalité initiale : zéro ou une source active par individu, et une source
-  active affectée à au plus un individu dans une étude.
-- Conserve l'acteur, la date et le mode d'affectation. Le rattachement est créé
-  dans la même transaction que l'individu ou sa modification.
+- Association explicite entre un `BiologicalSample` et un `SourceFile`.
+- Cardinalité initiale : zéro ou une source principale active par échantillon,
+  et une source active affectée à au plus un échantillon dans une étude.
+- Conserve l’acteur, la date, la méthode, l’état de confirmation et les
+  références ayant produit une éventuelle proposition.
+- Le rattachement peut être préparé depuis la fiche de l’échantillon ou depuis
+  un téléversement groupé. Une proposition automatique exige toujours une
+  confirmation humaine.
 - Un remplacement désactive l'association antérieure sans modifier le fichier
   ou l'historique.
 
+`IndividualSource` reste le modèle actuellement migré. Il sera remplacé de
+manière compatible par `BiologicalSample` et `SampleSourceAssignment` selon le
+[plan correctif](audit_corrections_plan.md), sans réécrire les snapshots
+existants.
+
 ### TargetGenotypeEvidence
 
-- Relation zéro-ou-un active par individu et par révision d'étude.
+- Relation actuellement zéro-ou-un active par individu et par révision
+  d’étude. Dans la cible, la preuve référence aussi le `BiologicalSample` sur
+  lequel la mesure a été réalisée.
 - Contient le génotype diploïde explicite (`REF/REF`, `REF/ALT`, `ALT/ALT` ou
-  valeur manquante autorisée par le contrat), la source individuelle, la méthode
+  valeur manquante autorisée par le contrat), l’échantillon source, la méthode
   de mesure, la date, le statut de vérification et l'acteur.
 - La provenance clinique ou le groupe sont interdits comme origine.
 - Les anciennes preuves ne sont pas écrasées : une correction crée une nouvelle
   version et invalide les aperçus non gelés concernés.
 
-**Décidé au lot 4 :** ces trois objets sont implémentés dans l’application
-`evidence` avec une relation directe vers l’organisation et l’étude. Le blob
-reste dans le stockage géré et hors de PostgreSQL. L'utilisateur choisit la
-source depuis la fiche de l'individu ; le serveur génère une clé opaque bornée
-à l'espace de l'organisation et enregistre l'empreinte. Une preuve cible référence obligatoirement cette
-association active et n’accepte que les deux allèles de la cible définie pour
-l’étude.
+**État livré au lot 4 :** `SourceFile`, `IndividualSource` et
+`TargetGenotypeEvidence` sont implémentés dans l’application `evidence` avec
+une relation directe vers l’organisation et l’étude. Le blob reste dans le
+stockage géré et hors de PostgreSQL. L’utilisateur choisit actuellement la
+source depuis la fiche de l’individu ; le serveur génère une clé opaque bornée
+à l’espace de l’organisation et enregistre l’empreinte. Une preuve cible
+référence obligatoirement cette association active et n’accepte que les deux
+allèles de la cible définie pour l’étude.
 
 ## 5. Gel et analyses
 
@@ -171,7 +211,9 @@ l’étude.
 
 ### AnalysisRun
 
-- Référence exactement un `StudySnapshot` approuvé.
+- Référence actuellement un `StudySnapshot` approuvé. Après le programme
+  correctif, il référence exactement un `ResolvedAnalysisPlan` approuvé, lequel
+  référence un unique snapshot approuvé.
 - Conserve initiateur, état, dates, identifiant de run moteur, version du paquet,
   révision Git, digest de l'image scientifique et empreinte de configuration.
 - États décidés au lot 6 : `QUEUED`, `RUNNING`, `FAILED`, `BLOCKED` et
@@ -181,6 +223,23 @@ l’étude.
   indiquent explicitement `not-executed` dans ce lot.
 - `CANCELLED` reste interdit tant qu'un protocole worker/moteur sûr n'existe
   pas ; l'interface ne propose aucune annulation fictive.
+
+### AnalysisProfileVersion, ReferenceAssetVersion et EngineRelease
+
+- `AnalysisProfileVersion` publie un graphe d’étapes immuable, ses paramètres,
+  ses dépendances et les modifications autorisées à l’analyste.
+- `ReferenceAssetVersion` publie un panel, une carte ou une autre référence
+  externe avec assemblage, usage, licence, empreintes et compatibilités.
+- `EngineRelease` identifie paquet, révision, schémas publics, digest de
+  l’image scientifique, adaptateur et versions des outils externes.
+
+### ResolvedAnalysisPlan
+
+- Combine un snapshot de données, un profil publié, des options autorisées,
+  des références publiées et une release moteur compatible.
+- Conserve le `pipeline.yaml` résolu et les empreintes de toutes ses entrées.
+- Devient immuable à l’approbation ; tout changement crée un nouveau plan et
+  un nouveau run.
 
 ### AnalysisStep
 
@@ -242,14 +301,17 @@ l’étude.
 1. Toute lecture ou écriture d'un objet tenanté vérifie l'organisation.
 2. Un `StudySnapshot` et un `AnalysisRun` appartiennent à la même organisation
    que l'étude source.
-3. Un run ne peut référencer qu'un instantané `APPROVED`.
+3. Dans la cible, un run ne peut référencer qu’un plan approuvé construit
+   depuis un instantané `APPROVED`.
 4. Toute décision référence une empreinte immuable et un contrat connu.
 5. Une source génétique active n'est jamais partagée silencieusement entre deux
-   individus.
+   échantillons.
 6. Une preuve de génotype est explicite et indépendante du statut clinique.
 7. Les suppressions métier sensibles sont logiques ; les politiques de purge
    physique restent à définir avec le cadre institutionnel.
 8. Les transitions d'état passent par des services explicites et sont testées.
+9. Le nom d’un fichier n’est jamais une identité d’échantillon.
+10. Un panel externe n’est jamais modélisé comme un groupe de témoins locaux.
 
 ## 8. Points ouverts non bloquants pour les premières migrations
 

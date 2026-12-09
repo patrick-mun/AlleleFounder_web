@@ -1,7 +1,7 @@
 # Modèle métier initial
 
-**Statut :** décidé et migré pour les entités des lots 1 à 3 ; proposé pour les
-entités des lots suivants
+**Statut :** décidé et migré jusqu’à la qualification ACPA et sa matérialisation
+dans les snapshots ; proposé pour les entités des lots suivants
 
 **Principe :** le domaine web décrit la préparation et la traçabilité ; il ne
 reproduit pas le modèle scientifique interne du moteur.
@@ -140,11 +140,24 @@ principal actif est autorisé au premier gel.
 
 ### AnalyticalGroup et GroupMembership
 
-- Un groupe appartient à une étude et possède une version, un libellé et un
-  rôle analytique explicite : étudié, témoin indépendant, descriptif ou exclu.
-- Une appartenance relie explicitement un échantillon au groupe approuvé.
+- Un groupe appartient à une étude et possède un `group_code` stable compatible
+  avec `GROUP_LABEL`, une version, un libellé et un rôle analytique explicite :
+  étudié, témoin indépendant, descriptif ou exclu.
+- Une version commence en brouillon, devient approuvée après confirmation
+  humaine et devient remplacée seulement lorsque sa version suivante est
+  approuvée. Une version approuvée n’est jamais modifiée sur place.
+- Une appartenance relie explicitement un échantillon à une version. Le service
+  vérifie l’organisation, l’étude et l’égalité entre `group_code` et le
+  `Individual.group_label` historique sans déduire le rôle de cette égalité.
 - Le rôle témoin n’est jamais déduit du statut clinique, du génotype ou du nom
   libre du groupe.
+- L’import groupé de témoins accepte un registre synthétique borné contenant
+  `FID`, `IID`, `SAMPLE_ID`, et facultativement le sexe et une référence de
+  laboratoire. Chaque témoin devient une famille unitaire ; aucune colonne de
+  statut clinique ou de génotype n’est acceptée.
+- `control_group_labels` est la liste triée des `group_code` des seules versions
+  approuvées portant le rôle témoin indépendant. Les panels externes n’entrent
+  jamais dans cette liste par le registre local.
 
 ## 4. Sources et preuves
 
@@ -157,8 +170,14 @@ principal actif est autorisé au premier gel.
 - Le navigateur sélectionne le fichier sur le poste utilisateur et transmet son
   contenu par flux ; le chemin local n'est jamais fourni au serveur.
 - Le stockage calcule la taille et l’empreinte SHA-256 pendant la copie.
-  La qualification réelle du contenu ACPA appartient à la correction 5 du
-  plan correctif et reste distincte des contrôles de stockage déjà livrés.
+- La progression `UPLOADED`, `STORAGE_VERIFIED`, `SECURITY_SCANNED`,
+  `FORMAT_RECOGNIZED`, `CONTENT_PARSED`, `SAMPLE_CONSISTENT` puis
+  `ACCEPTED_FOR_SNAPSHOT` reste distincte du statut de stockage historique.
+- `SourceQualificationEvent` conserve chaque réussite ou échec, son acteur, un
+  code stable et un message sûr sans recopier de génotype ni d’identité.
+- La qualification structurelle vérifie l’UTF-8, les métadonnées ChAS, les
+  colonnes ACPA obligatoires, l’assemblage et la présence de lignes. Elle ne
+  reproduit aucun contrôle scientifique du moteur.
 
 ### SampleSourceAssignment
 
@@ -173,10 +192,19 @@ principal actif est autorisé au premier gel.
 - Un remplacement désactive l'association antérieure sans modifier le fichier
   ou l'historique.
 
-`IndividualSource` reste le modèle actuellement migré. Il sera remplacé de
-manière compatible par `BiologicalSample` et `SampleSourceAssignment` selon le
-[plan correctif](audit_corrections_plan.md), sans réécrire les snapshots
-existants.
+**Transition livrée avec la correction 3 :** `SampleSourceAssignment` porte les
+états `UNASSIGNED`, `PENDING_CONFIRMATION`, `CONFIRMED` et `CONFLICT`, la méthode
+de proposition, la référence externe éventuellement détectée, les acteurs et
+dates, ainsi que la filiation d’un remplacement et le motif d’une désactivation.
+Une affectation confirmée active est unique par échantillon et une source ne
+possède qu’une affectation active. `IndividualSource` reste le pont historique
+temporaire : il est créé après confirmation humaine afin que les preuves,
+snapshots et runs existants restent lisibles sans réécriture.
+
+**Transition livrée avec la correction 5 :** une affectation confirmée ne peut
+alimenter un nouveau gel qu’après `ACCEPTED_FOR_SNAPSHOT`. Le contenu ne fournit
+pas une identité implicite : l’état `SAMPLE_CONSISTENT` atteste la confirmation
+humaine déjà enregistrée, et non une déduction depuis le fichier.
 
 ### TargetGenotypeEvidence
 
@@ -190,14 +218,14 @@ existants.
 - Les anciennes preuves ne sont pas écrasées : une correction crée une nouvelle
   version et invalide les aperçus non gelés concernés.
 
-**État livré au lot 4 :** `SourceFile`, `IndividualSource` et
-`TargetGenotypeEvidence` sont implémentés dans l’application `evidence` avec
+**État livré au lot 4 puis corrigé :** `SourceFile`, `IndividualSource`,
+`SampleSourceAssignment` et `TargetGenotypeEvidence` sont implémentés dans
+l’application `evidence` avec
 une relation directe vers l’organisation et l’étude. Le blob reste dans le
-stockage géré et hors de PostgreSQL. L’utilisateur choisit actuellement la
-source depuis la fiche de l’individu ; le serveur génère une clé opaque bornée
-à l’espace de l’organisation et enregistre l’empreinte. Une preuve cible
-référence obligatoirement cette association active et n’accepte que les deux
-allèles de la cible définie pour l’étude.
+stockage géré et hors de PostgreSQL. Le dépôt individuel et le dépôt multiple
+utilisent le même rapprochement ; aucune proposition n’est utilisable avant
+confirmation. Une preuve cible référence encore le pont historique actif et
+n’accepte que les deux allèles de la cible définie pour l’étude.
 
 ## 5. Gel et analyses
 
@@ -214,6 +242,10 @@ allèles de la cible définie pour l’étude.
   empreintes. Les fichiers compilés et le manifest restent dans le stockage
   privé ; les sources ACPA sont épinglées par individu, identifiant opaque et
   SHA-256 sans recopier leur contenu en base.
+- Les nouveaux candidats recopient dans leur stockage privé une matérialisation
+  UTF-8 tabulée réellement vérifiée. Le manifest lie son empreinte et sa taille
+  à celles du blob original et à l’affectation confirmée. Les lignes historiques
+  de `SnapshotSource` restent valides avec ces nouveaux champs laissés vides.
 - Un instantané approuvé n'est jamais modifié. Tout changement produit un nouvel
   instantané.
 

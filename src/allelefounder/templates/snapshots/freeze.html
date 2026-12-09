@@ -4,7 +4,7 @@
 <!-- ── GEL DE L’ÉTUDE ── -->
 <header class="page-heading">
   <div>
-    <p class="eyebrow">Étape 7 sur 7 · {{ study.code }}</p>
+    <p class="eyebrow">Étape 8 sur 8 · {{ study.code }}</p>
     <h1>Geler les entrées</h1>
     <p>Un instantané approuvé est immuable et servira d’unique entrée au futur lancement scientifique.</p>
   </div>
@@ -20,7 +20,7 @@
   <p class="eyebrow">Révision {{ study.revision }}</p>
   <h2>État de la préparation</h2>
   {% if result.is_ready %}
-  <p>La révision est compilable avec l’empreinte <code>{{ result.review_digest }}</code>.</p>
+  <p>La révision est compilable avec {{ result.sources|length }} source{{ result.sources|length|pluralize }} ACPA confirmée{{ result.sources|length|pluralize }} et qualifiée{{ result.sources|length|pluralize }}. Empreinte : <code>{{ result.review_digest }}</code>.</p>
   <a class="button" href="{% url 'snapshots:review' study.public_id %}">Relire puis préparer un candidat</a>
   {% else %}
   <p>Des corrections restent nécessaires avant le gel.</p>

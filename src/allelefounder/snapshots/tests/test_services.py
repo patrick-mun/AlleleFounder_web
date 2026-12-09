@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 import tempfile
 from datetime import UTC, datetime
 from pathlib import Path
@@ -15,6 +17,7 @@ from django.urls import reverse
 from allelefounder.accounts.models import AuditEvent, Membership, Organization, User
 from allelefounder.evidence.models import (
     IndividualSource,
+    SampleSourceAssignment,
     SourceFile,
     TargetGenotypeEvidence,
 )
@@ -27,7 +30,21 @@ from allelefounder.snapshots.services import (
     prepare_snapshot_candidate,
     read_snapshot_artifact,
 )
-from allelefounder.studies.models import Family, Individual, Study, TargetVariant
+from allelefounder.studies.models import (
+    BiologicalSample,
+    Family,
+    Individual,
+    Study,
+    TargetVariant,
+)
+
+SYNTHETIC_ACPA = (
+    b"# Array Type Name: CytoScan 750K Accel Array\n"
+    b"# UCSC Genomic Version: hg38\n"
+    b"Probe Set ID\tForward Strand Base Calls\tdbSNP RS ID\tChromosome\t"
+    b"Chromosomal Position\n"
+    b"probe-001\tAA\trs000001\t1\t123\n"
+)
 
 
 class SnapshotServiceTests(TestCase):
@@ -79,16 +96,49 @@ class SnapshotServiceTests(TestCase):
             sample_id="SAMPLE-01",
             group_label="GROUP-A",
         )
+        self.evidence_root = self.enterContext(tempfile.TemporaryDirectory())
+        self.enterContext(override_settings(EVIDENCE_STORAGE_ROOT=self.evidence_root))
+        storage_key = "managed/synthetic/source.blob"
+        stored_source = Path(self.evidence_root, storage_key)
+        stored_source.parent.mkdir(parents=True)
+        stored_source.write_bytes(SYNTHETIC_ACPA)
+        source_sha256 = hashlib.sha256(SYNTHETIC_ACPA).hexdigest()
         source = SourceFile.objects.create(
             organization=self.organization,
             study=self.study,
             original_name="synthetic.tsv",
-            storage_key="managed/synthetic/source.blob",
-            sha256="a" * 64,
-            size_bytes=42,
+            storage_key=storage_key,
+            sha256=source_sha256,
+            size_bytes=len(SYNTHETIC_ACPA),
             status=SourceFile.Status.VALIDATED,
             scan_status=SourceFile.ScanStatus.SIMULATED_CLEAN,
+            qualification_status=(SourceFile.QualificationStatus.ACCEPTED_FOR_SNAPSHOT),
+            qualification_version="acpa-structure-v1",
+            array_type="CytoScan 750K Accel Array",
+            genomic_build="hg38",
+            row_count=1,
+            materialized_sha256=source_sha256,
+            materialized_size_bytes=len(SYNTHETIC_ACPA),
             registered_by=self.user,
+            qualified_by=self.user,
+            qualified_at=datetime(2026, 1, 1, tzinfo=UTC),
+        )
+        sample = BiologicalSample.objects.create(
+            organization=self.organization,
+            study=self.study,
+            individual=self.individual,
+            sample_id=self.individual.sample_id,
+        )
+        SampleSourceAssignment.objects.create(
+            organization=self.organization,
+            study=self.study,
+            sample=sample,
+            source_file=source,
+            status=SampleSourceAssignment.Status.CONFIRMED,
+            assignment_method=SampleSourceAssignment.AssignmentMethod.MANUAL,
+            proposed_by=self.user,
+            confirmed_by=self.user,
+            confirmed_at=datetime(2026, 1, 1, tzinfo=UTC),
         )
         link = IndividualSource.objects.create(
             organization=self.organization,
@@ -112,7 +162,10 @@ class SnapshotServiceTests(TestCase):
 
     def _prepare(self, root: str) -> StudySnapshot:
         result = compile_study_inputs(self.study)
-        with override_settings(SNAPSHOT_STORAGE_ROOT=root):
+        with override_settings(
+            EVIDENCE_STORAGE_ROOT=self.evidence_root,
+            SNAPSHOT_STORAGE_ROOT=root,
+        ):
             return prepare_snapshot_candidate(
                 organization=self.organization,
                 study=self.study,
@@ -133,11 +186,28 @@ class SnapshotServiceTests(TestCase):
             snapshot = self._prepare(root)
 
             self.assertEqual(snapshot.status, StudySnapshot.Status.CANDIDATE)
-            self.assertEqual(snapshot.artifacts.count(), 5)
+            self.assertEqual(snapshot.artifacts.count(), 6)
             self.assertEqual(snapshot.source_references.count(), 1)
+            materialized = snapshot.source_references.get()
+            self.assertEqual(
+                snapshot.artifacts.get(name=materialized.internal_name).sha256,
+                hashlib.sha256(SYNTHETIC_ACPA).hexdigest(),
+            )
             manifest = snapshot.artifacts.get(name="snapshot.manifest.json")
             with override_settings(SNAPSHOT_STORAGE_ROOT=root):
-                self.assertIn(b'"review_digest"', read_snapshot_artifact(manifest))
+                manifest_payload = json.loads(read_snapshot_artifact(manifest))
+                self.assertEqual(
+                    manifest_payload["sources"][0]["original"]["sha256"],
+                    hashlib.sha256(SYNTHETIC_ACPA).hexdigest(),
+                )
+                self.assertEqual(
+                    manifest_payload["sources"][0]["materialized"]["sha256"],
+                    hashlib.sha256(SYNTHETIC_ACPA).hexdigest(),
+                )
+                self.assertIn(
+                    materialized.internal_name,
+                    {item["name"] for item in manifest_payload["files"]},
+                )
                 approved = approve_snapshot(
                     organization=self.organization,
                     snapshot=snapshot,
@@ -208,6 +278,50 @@ class SnapshotServiceTests(TestCase):
                     reviewed_digest=snapshot.review_digest,
                 )
 
+    def test_tampered_materialized_source_cannot_be_approved(self) -> None:
+        with tempfile.TemporaryDirectory() as root:
+            snapshot = self._prepare(root)
+            source = snapshot.source_references.get()
+            artifact = snapshot.artifacts.get(name=source.internal_name)
+            Path(root, artifact.storage_key).write_bytes(b"tampered")
+            with (
+                override_settings(SNAPSHOT_STORAGE_ROOT=root),
+                self.assertRaises(SnapshotIntegrityError),
+            ):
+                approve_snapshot(
+                    organization=self.organization,
+                    snapshot=snapshot,
+                    actor=self.user,
+                    expected_revision=self.study.revision,
+                    reviewed_digest=snapshot.review_digest,
+                )
+
+        snapshot.refresh_from_db()
+        self.assertEqual(snapshot.status, StudySnapshot.Status.CANDIDATE)
+
+    def test_source_changed_after_preparation_cannot_be_approved(self) -> None:
+        with tempfile.TemporaryDirectory() as root:
+            snapshot = self._prepare(root)
+            source = snapshot.source_references.get().source_file
+            Path(self.evidence_root, source.storage_key).write_bytes(b"tampered")
+            with (
+                override_settings(
+                    EVIDENCE_STORAGE_ROOT=self.evidence_root,
+                    SNAPSHOT_STORAGE_ROOT=root,
+                ),
+                self.assertRaises(SnapshotOutdated),
+            ):
+                approve_snapshot(
+                    organization=self.organization,
+                    snapshot=snapshot,
+                    actor=self.user,
+                    expected_revision=self.study.revision,
+                    reviewed_digest=snapshot.review_digest,
+                )
+
+        snapshot.refresh_from_db()
+        self.assertEqual(snapshot.status, StudySnapshot.Status.CANDIDATE)
+
     @override_settings(SNAPSHOT_STORAGE_ROOT=None)
     def test_unavailable_storage_prevents_preparation(self) -> None:
         result = compile_study_inputs(self.study)
@@ -250,7 +364,10 @@ class SnapshotServiceTests(TestCase):
         self._activate()
         with (
             tempfile.TemporaryDirectory() as root,
-            override_settings(SNAPSHOT_STORAGE_ROOT=root),
+            override_settings(
+                EVIDENCE_STORAGE_ROOT=self.evidence_root,
+                SNAPSHOT_STORAGE_ROOT=root,
+            ),
         ):
             prepared = self.client.post(
                 reverse("snapshots:prepare", args=(self.study.public_id,)),

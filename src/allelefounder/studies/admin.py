@@ -3,8 +3,10 @@
 from django.contrib import admin
 
 from .models import (
+    AnalyticalGroup,
     BiologicalSample,
     Family,
+    GroupMembership,
     Individual,
     SampleExternalIdentifier,
     Study,
@@ -26,4 +28,6 @@ admin.site.register(Family)
 admin.site.register(Individual)
 admin.site.register(BiologicalSample)
 admin.site.register(SampleExternalIdentifier)
+admin.site.register(AnalyticalGroup)
+admin.site.register(GroupMembership)
 admin.site.register(StudyRevisionEvent)

@@ -57,6 +57,12 @@ def families_help(request: HttpRequest) -> HttpResponse:
 
 
 @app_access_required()
+def groups_help(request: HttpRequest) -> HttpResponse:
+    """Explique les rôles, versions et imports de témoins locaux."""
+    return render(request, "guides/groups.html", _app_context(request))
+
+
+@app_access_required()
 def sources_help(request: HttpRequest) -> HttpResponse:
     """Explique la sélection locale et le rattachement des sources gérées."""
     return render(request, "guides/sources.html", _app_context(request))

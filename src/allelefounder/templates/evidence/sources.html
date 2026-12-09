@@ -4,9 +4,9 @@
 <!-- ── SOURCES GÉRÉES ── -->
 <header class="page-heading">
   <div>
-    <p class="eyebrow">Étape 4 sur 7 · {{ study.code }}</p>
-    <h1>Sources des individus</h1>
-    <p>Les individus et leurs échantillons peuvent être préparés avant les fichiers. Le raccourci de leur fiche permet ensuite d’ajouter une source disponible.</p>
+    <p class="eyebrow">Étape 5 sur 8 · {{ study.code }}</p>
+    <h1>Rapprochement fichier–échantillon</h1>
+    <p>Un nom de fichier ou une référence externe peut suggérer un échantillon, mais seule une confirmation humaine rend l’affectation utilisable.</p>
   </div>
   <div class="action-group">
     <a class="button button-secondary" href="{% url 'guides-app:sources' %}?next={{ request.get_full_path|urlencode }}">Aide sur cette étape</a>
@@ -15,65 +15,114 @@
   </div>
 </header>
 
-<!-- ── PRINCIPE DE RATTACHEMENT ── -->
+<!-- ── DÉPÔT MULTIPLE ── -->
 <div class="settings-grid">
   {% include "studies/_study_steps.html" %}
   <section class="settings-card">
-    <p class="eyebrow">Sélection depuis l’ordinateur</p>
-    <h2>Un raccourci facultatif depuis chaque individu</h2>
-    <p>
-      Créez d’abord l’individu, son échantillon et ses éventuelles références de
-      laboratoire. Lorsque la source est disponible, modifiez l’individu et
-      choisissez le fichier ACPA sur votre ordinateur. Son nom n’a pas besoin de
-      correspondre au SAMPLE_ID ou à une référence externe. AlleleFounder le
-      copie vers le stockage géré et conserve sa taille et son empreinte SHA-256.
-    </p>
+    <p class="eyebrow">Dépôt groupé</p>
+    <h2>Ajouter plusieurs fichiers ACPA</h2>
+    <p>Les fichiers sont conservés sous une clé opaque. Leur empreinte détecte les contenus dupliqués. Aucun statut clinique, groupe ou génotype n’est utilisé pour proposer un rapprochement.</p>
+    {% if can_write_studies %}
+    <form method="post" enctype="multipart/form-data" action="{% url 'evidence:source-batch-upload' study.public_id %}">
+      {% csrf_token %}
+      {{ upload_form.revision }}
+      <label for="{{ upload_form.files.id_for_label }}">{{ upload_form.files.label }}</label>
+      {{ upload_form.files }}
+      <button type="submit">Téléverser et préparer le rapprochement</button>
+    </form>
+    {% else %}
+    <p>Votre rôle permet de consulter les rapprochements, sans les modifier.</p>
+    {% endif %}
   </section>
 </div>
 
-<!-- ── INVENTAIRE ET RATTACHEMENTS ── -->
+<!-- ── TABLE DE RAPPROCHEMENT ── -->
 <section class="list-section settings-card">
-  <p class="eyebrow">{{ assigned_source_count }} rattachement{{ assigned_source_count|pluralize }} actif{{ assigned_source_count|pluralize }}</p>
-  <h2>Inventaire des références</h2>
-  {% if sources %}
+  <p class="eyebrow">{{ assigned_source_count }} affectation{{ assigned_source_count|pluralize }} confirmée{{ assigned_source_count|pluralize }}</p>
+  <h2>Fichiers et échantillons</h2>
+  <p>Deux validations restent distinctes : l’analyste confirme le bon échantillon, puis la qualification vérifie l’intégrité et la structure ChAS ACPA. Seules les sources ayant réussi les deux peuvent entrer dans un nouveau gel.</p>
+  {% if assignments %}
   <div class="table-wrap">
     <table>
       <thead>
         <tr>
-          <th scope="col">Nom affiché</th>
-          <th scope="col">État</th>
+          <th scope="col">Fichier</th>
           <th scope="col">Intégrité</th>
-          <th scope="col">Famille et individu</th>
-          {% if can_write_studies %}<th scope="col">Action</th>{% endif %}
+          <th scope="col">Proposition</th>
+          <th scope="col">Qualification ACPA</th>
+          <th scope="col">État et historique</th>
+          {% if can_write_studies %}<th scope="col">Action humaine</th>{% endif %}
         </tr>
       </thead>
       <tbody>
-        {% for source in sources %}
+        {% for assignment in assignments %}
         <tr>
-          <td>{{ source.original_name }}</td>
-          <td>{{ source.get_status_display }}<br /><small>{{ source.get_scan_status_display }}</small></td>
-          <td>SHA-256 {{ source.sha256|slice:":12" }}… · {{ source.size_bytes|filesizeformat }}</td>
+          <td>{{ assignment.source_file.original_name }}<br /><small>{{ assignment.source_file.get_status_display }}</small></td>
+          <td>SHA-256 {{ assignment.source_file.sha256|slice:":12" }}…<br /><small>{{ assignment.source_file.size_bytes|filesizeformat }}</small></td>
           <td>
-            {% for link in source.active_links %}
-              {{ link.individual.family.family_code }} / {{ link.individual.individual_code }} / {{ link.individual.sample_id }}
-            {% empty %}
-              Référence historique non active
-            {% endfor %}
+            {% if assignment.sample %}
+              {{ assignment.sample.individual.family.family_code }} / {{ assignment.sample.individual.individual_code }} / {{ assignment.sample.sample_id }}
+              {% if assignment.matched_external_identifier %}<br /><small>Référence externe : {{ assignment.matched_external_identifier.issuer }} · {{ assignment.matched_external_identifier.value }}</small>{% endif %}
+            {% else %}
+              Aucun échantillon proposé
+            {% endif %}
+          </td>
+          <td>
+            <strong>{{ assignment.source_file.get_qualification_status_display }}</strong>
+            {% if assignment.source_file.is_accepted_for_snapshot %}
+              <br /><small>{{ assignment.source_file.row_count }} ligne{{ assignment.source_file.row_count|pluralize }} · {{ assignment.source_file.genomic_build }} · {{ assignment.source_file.array_type }}</small>
+            {% elif assignment.source_file.error_code %}
+              <br /><small>Blocage : {{ assignment.source_file.error_code }}</small>
+            {% endif %}
+            {% if assignment.source_file.qualification_history %}
+            <ul>
+              {% for event in assignment.source_file.qualification_history %}
+              <li><small>{{ event.get_stage_display }} · {{ event.get_outcome_display }}{% if event.diagnostic_code %} · {{ event.diagnostic_code }}{% endif %}</small></li>
+              {% endfor %}
+            </ul>
+            {% endif %}
+          </td>
+          <td>
+            <strong>{{ assignment.get_status_display }}</strong> · {{ assignment.get_assignment_method_display }}
+            <br /><small>Proposé le {{ assignment.proposed_at|date:"d/m/Y H:i" }} par {{ assignment.proposed_by.email }}</small>
+            {% if assignment.confirmed_at %}<br /><small>Confirmé le {{ assignment.confirmed_at|date:"d/m/Y H:i" }} par {{ assignment.confirmed_by.email }}</small>{% endif %}
+            {% if assignment.conflict_code %}<br /><small>{{ assignment.get_conflict_code_display }}</small>{% endif %}
+            {% if assignment.obsolescence_reason %}<br /><small>Obsolète : {{ assignment.obsolescence_reason }}</small>{% endif %}
+            {% if not assignment.is_active %}<br /><small>Désactivé le {{ assignment.deactivated_at|date:"d/m/Y H:i" }} · {{ assignment.get_deactivation_reason_display }}</small>{% endif %}
           </td>
           {% if can_write_studies %}
           <td>
-            {% for link in source.active_links %}
-            <div class="action-group">
-              <a class="button button-secondary button-small" href="{% url 'studies:individual-edit' study.public_id link.individual.family.public_id link.individual.public_id %}">Changer la source</a>
-              <form method="post" action="{% url 'evidence:unassign' study.public_id link.public_id %}">
+            {% if assignment.is_active %}
+              {% if assignment.status != "CONFIRMED" and assignment.status != "CONFLICT" %}
+              <form method="post" action="{% url 'evidence:assignment-confirm' study.public_id assignment.public_id %}">
                 {% csrf_token %}
                 <input type="hidden" name="revision" value="{{ study.revision }}" />
-                <button class="button button-secondary button-small" type="submit">Retirer le lien</button>
+                <label>
+                  Échantillon vérifié
+                  <select name="sample">
+                  {% for sample in samples %}
+                  <option value="{{ sample.pk }}">{{ sample.individual.family.family_code }} / {{ sample.individual.individual_code }} / {{ sample.sample_id }}</option>
+                  {% endfor %}
+                  </select>
+                </label>
+                <button class="button button-small" type="submit">Confirmer</button>
               </form>
-            </div>
-            {% empty %}
-            <small>Conservée pour la traçabilité.</small>
-            {% endfor %}
+              {% endif %}
+              {% if assignment.status == "CONFIRMED" and not assignment.source_file.is_accepted_for_snapshot and assignment.source_file.status != "REJECTED" %}
+              <form method="post" action="{% url 'evidence:assignment-qualify' study.public_id assignment.public_id %}">
+                {% csrf_token %}
+                <input type="hidden" name="revision" value="{{ study.revision }}" />
+                <button class="button button-small" type="submit">Qualifier le contenu ACPA</button>
+              </form>
+              {% endif %}
+              <form method="post" action="{% url 'evidence:assignment-deactivate' study.public_id assignment.public_id %}">
+                {% csrf_token %}
+                <input type="hidden" name="revision" value="{{ study.revision }}" />
+                <button class="button button-secondary button-small" type="submit">Désactiver</button>
+              </form>
+            {% else %}
+              <small>Historique conservé.</small>
+            {% endif %}
           </td>
           {% endif %}
         </tr>
@@ -82,7 +131,7 @@
     </table>
   </div>
   {% else %}
-  <p class="empty-state">Aucune source n’est encore rattachée à un individu.</p>
+  <p class="empty-state">Aucun fichier n’a encore été téléversé pour cette étude.</p>
   {% endif %}
 </section>
 
@@ -90,7 +139,7 @@
 <nav class="settings-card list-section" aria-label="Continuer la préparation de l’étude">
   <p class="eyebrow">Étape suivante</p>
   <h2>Preuves du génotype cible</h2>
-  <p>Après avoir vérifié les rattachements, renseignez la preuve cible de chaque individu.</p>
+  <p>Seules les affectations confirmées peuvent servir de source aux preuves et aux contrats historiques.</p>
   <a class="button" href="{% url 'evidence:genotypes' study.public_id %}">Continuer vers les génotypes</a>
 </nav>
 {% endblock %}

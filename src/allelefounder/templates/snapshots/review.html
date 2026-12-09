@@ -4,9 +4,9 @@
 <!-- ── VÉRIFICATION AVANT GEL ── -->
 <header class="page-heading">
   <div>
-    <p class="eyebrow">Étape 6 sur 7 · {{ study.code }}</p>
+    <p class="eyebrow">Étape 7 sur 8 · {{ study.code }}</p>
     <h1>Vérifier l’étude</h1>
-    <p>Relisez les diagnostics et les quatre entrées V2 compilées sans lancer le moteur scientifique.</p>
+    <p>Relisez les diagnostics, les quatre entrées V2 et les matérialisations ACPA qualifiées sans lancer le moteur scientifique.</p>
   </div>
   <div class="action-group">
     <a class="button button-secondary" href="{% url 'guides-app:review' %}?next={{ request.get_full_path|urlencode }}">Aide sur cette étape</a>
@@ -34,6 +34,35 @@
   <p>Les entrées locales sont cohérentes. Empreinte de revue : <code>{{ result.review_digest }}</code></p>
 </section>
 
+<!-- ── SOURCES MATÉRIALISÉES ── -->
+<section class="settings-card list-section">
+  <p class="eyebrow">{{ result.sources|length }} source{{ result.sources|length|pluralize }} qualifiée{{ result.sources|length|pluralize }}</p>
+  <h2>Matérialisations réservées au snapshot</h2>
+  <p>Le contenu génétique n’est pas affiché. Le futur bundle contiendra les octets ACPA canoniques sous les noms internes suivants.</p>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Échantillon</th>
+          <th scope="col">Nom interne</th>
+          <th scope="col">Empreinte originale</th>
+          <th scope="col">Empreinte matérialisée</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for source in result.sources %}
+        <tr>
+          <td>{{ source.assignment.sample.sample_id }}</td>
+          <td><code>{{ source.internal_name }}</code></td>
+          <td><code>{{ source.assignment.source_file.sha256 }}</code></td>
+          <td><code>{{ source.assignment.source_file.materialized_sha256 }}</code></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
 <!-- ── APERÇUS COMPILÉS ── -->
 {% for preview in previews %}
 <section class="settings-card list-section">
@@ -49,7 +78,7 @@
 <section class="settings-card list-section">
   <p class="eyebrow">Étape suivante</p>
   <h2>Gel de l’instantané</h2>
-  <p>Préparez un candidat contenant exactement les fichiers affichés et leurs empreintes. L’approbation se fera après relecture du manifest.</p>
+  <p>Préparez un candidat contenant exactement les fichiers affichés, les sources matérialisées et leurs empreintes. L’approbation se fera après relecture du manifest.</p>
   {% if can_write_snapshots %}
   <form method="post" action="{% url 'snapshots:prepare' study.public_id %}">
     {% csrf_token %}

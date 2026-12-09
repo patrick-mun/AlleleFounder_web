@@ -1,6 +1,6 @@
 # Plan correctif issu de l’audit fonctionnel
 
-**Statut :** orientation fonctionnelle décidée, corrections 1 et 2 implémentées
+**Statut :** orientation fonctionnelle décidée, corrections 1 à 4 implémentées
 
 **Date de consolidation :** 9 décembre 2026
 
@@ -319,6 +319,17 @@ historique `IndividualSource` est conservé jusqu’à la correction 3.
 **Sortie :** les sources d’une cohorte synthétique sont rapprochées sans
 renommage préalable et sans déduction silencieuse.
 
+**État :** implémentée le 9 décembre 2026. La migration
+`evidence.0005_samplesourceassignment` reprend les liens historiques vers des
+affectations confirmées sans modifier `IndividualSource`, `SnapshotSource` ou
+les runs existants. Les dépôts depuis une fiche et les dépôts groupés créent
+désormais une affectation non associée, à confirmer ou en conflit. Seule une
+confirmation humaine crée le pont `IndividualSource` encore consommé par les
+snapshots historiques. Une égalité exacte entre le nom de base du fichier et
+une `SampleExternalIdentifier` active produit uniquement une proposition. Les
+doublons de contenu, ambiguïtés, remplacements et désactivations restent
+explicites et datés.
+
 ### Correction 4 — créer les groupes analytiques et les témoins
 
 - Ajouter groupes versionnés, rôles et appartenances.
@@ -327,6 +338,15 @@ renommage préalable et sans déduction silencieuse.
 
 **Sortie :** le registre distingue les témoins locaux des références externes
 et interdit toute inférence depuis le statut clinique.
+
+**État :** implémentée le 9 décembre 2026. `AnalyticalGroup` conserve un code
+`GROUP_LABEL` stable, un rôle explicite et des versions brouillon, approuvée ou
+remplacée ; `GroupMembership` relie chaque version aux échantillons de l’étude.
+Une version approuvée est immuable et seule l’approbation de sa remplaçante la
+rend historique. L’import CSV borné crée des témoins synthétiques comme
+familles unitaires et refuse les colonnes cliniques ou de génotype. Le
+compilateur ne produit `control_group_labels` que depuis les groupes témoins
+approuvés, sans modifier les snapshots déjà stockés.
 
 ### Correction 5 — qualifier réellement les sources et recompiler le snapshot
 
@@ -337,6 +357,16 @@ et interdit toute inférence depuis le statut clinique.
 
 **Sortie :** golden files déterministes, validation de contenu et vérification
 des empreintes réussies ; aucune simple substitution d’extension.
+
+**État :** implémentée le 9 décembre 2026. La migration
+`evidence.0006_source_qualification` ajoute la progression explicite, les
+diagnostics sûrs et un historique append-only. Une qualification relit le blob,
+reconnaît le contrat ChAS ACPA public, exige une affectation confirmée et
+n’enregistre aucun appel génétique. La migration
+`snapshots.0002_materialized_sources` laisse les gels historiques inchangés ;
+les nouveaux candidats utilisent uniquement les `SampleSourceAssignment`
+confirmées et acceptées, matérialisent les octets UTF-8 tabulés sous `sources/`
+et lient dans le manifest les empreintes originale et matérialisée.
 
 ### Correction 6 — publier les profils d’analyse et versions moteur
 

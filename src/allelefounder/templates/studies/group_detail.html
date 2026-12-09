@@ -1,0 +1,93 @@
+{% extends "base_app.html" %}
+{% block title %}{{ group.group_code }} v{{ group.version }} · Groupes — AlleleFounder{% endblock %}
+{% block content %}
+<!-- ── VERSION DU GROUPE ── -->
+<header class="page-heading">
+  <div>
+    <p class="eyebrow">Étape 4 sur 8 · {{ study.code }}</p>
+    <h1>{{ group.group_code }} · version {{ group.version }}</h1>
+    <p>{{ group.get_role_display }} · {{ group.get_status_display }}. Les versions approuvées sont immuables et restent consultables après leur remplacement.</p>
+  </div>
+  <div class="action-group">
+    <a class="button button-secondary" href="{% url 'studies:groups' study.public_id %}">Tous les groupes</a>
+    <a class="button button-secondary" href="{% url 'studies:detail' study.public_id %}">Voir la synthèse</a>
+  </div>
+</header>
+
+{% if group.status == "DRAFT" and can_write_studies %}
+<!-- ── BROUILLON ── -->
+<div class="settings-grid">
+  <form class="form-card" method="post" action="{% url 'studies:group-update' study.public_id group.public_id %}">
+    {% csrf_token %}
+    <h2>Composition explicite</h2>
+    {% include "studies/_form_fields.html" with form=group_form %}
+    <button type="submit">Enregistrer le brouillon</button>
+  </form>
+  <section class="settings-card">
+    <h2>Approbation humaine</h2>
+    <p>Vérifiez le rôle et chaque appartenance. Le statut clinique et le génotype ne sont jamais consultés pour décider du rôle.</p>
+    <form method="post" action="{% url 'studies:group-approve' study.public_id group.public_id %}">
+      {% csrf_token %}
+      <input type="hidden" name="revision" value="{{ study.revision }}" />
+      <button type="submit">Approuver cette version</button>
+    </form>
+  </section>
+</div>
+
+{% if group.role == "INDEPENDENT_CONTROL" %}
+<!-- ── IMPORT DES TÉMOINS ── -->
+<section class="list-section settings-card">
+  <h2>Importer plusieurs témoins</h2>
+  <p>Chaque ligne crée une famille unitaire, un individu, son échantillon et son appartenance. Aucune colonne clinique ou de génotype n’est acceptée.</p>
+  <form method="post" enctype="multipart/form-data" action="{% url 'studies:group-import-controls' study.public_id group.public_id %}">
+    {% csrf_token %}
+    {% include "studies/_form_fields.html" with form=import_form %}
+    <button type="submit">Importer le registre synthétique</button>
+  </form>
+</section>
+{% endif %}
+{% elif group.status == "APPROVED" and can_write_studies %}
+<!-- ── NOUVELLE VERSION ── -->
+<section class="settings-card">
+  <h2>Faire évoluer ce groupe</h2>
+  <p>Une nouvelle version reprend les membres actuels dans un brouillon. Cette version approuvée ne sera remplacée qu’à la prochaine approbation.</p>
+  <form method="post" action="{% url 'studies:group-new-version' study.public_id group.public_id %}">
+    {% csrf_token %}
+    <input type="hidden" name="revision" value="{{ study.revision }}" />
+    <button type="submit">Créer la version suivante</button>
+  </form>
+</section>
+{% endif %}
+
+<!-- ── APPARTENANCES ── -->
+<section class="list-section settings-card">
+  <p class="eyebrow">{{ group.memberships.count }} échantillon{{ group.memberships.count|pluralize }}</p>
+  <h2>Appartenances enregistrées</h2>
+  {% if group.memberships.all %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Famille</th>
+          <th scope="col">Individu</th>
+          <th scope="col">Échantillon</th>
+          <th scope="col">GROUP_LABEL</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for membership in group.memberships.all %}
+        <tr>
+          <td>{{ membership.sample.individual.family.family_code }}</td>
+          <td>{{ membership.sample.individual.individual_code }}</td>
+          <td>{{ membership.sample.sample_id }}</td>
+          <td>{{ membership.sample.individual.group_label }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="empty-state">Aucun échantillon n’appartient encore à cette version.</p>
+  {% endif %}
+</section>
+{% endblock %}

@@ -92,19 +92,32 @@ Les écarts à ne pas masquer sont :
 - sélection native depuis le poste utilisateur puis copie segmentée vers un
   backend géré et partitionné par organisation ; le chemin absolu du poste
   client n'est jamais transmis ni conservé.
-- Le rattachement source–individu décrit l’implémentation actuelle. La cible
-  décidée sépare individu, échantillon, fichier et affectation versionnée. Le
-  téléversement depuis une fiche et le téléversement groupé alimentent le même
-  service de rapprochement fichier–échantillon.
+- `SampleSourceAssignment` sépare désormais individu, échantillon, fichier et
+  affectation versionnée. Le téléversement depuis une fiche et le
+  téléversement groupé alimentent le même service de rapprochement ;
+  `IndividualSource` reste un pont de compatibilité créé uniquement après
+  confirmation humaine.
 - Le nom du fichier peut produire une proposition de rapprochement avec une
   référence de laboratoire, mais jamais une association silencieuse.
+- La qualification ACPA est déclenchée seulement après confirmation humaine.
+  Elle relit l’intégrité, reconnaît le contrat ChAS et conserve des diagnostics
+  sans valeur génétique. Une extension seule n’est jamais une preuve de format.
+- Un nouveau snapshot consomme les affectations échantillon–source confirmées
+  et acceptées. Sa copie canonique est un artefact privé réservé au worker ; le
+  manifest relie empreintes originale et matérialisée. `IndividualSource` et
+  les snapshots antérieurs restent lisibles sans réécriture.
 - Les témoins locaux sont des échantillons de l’étude dans un groupe analytique
   explicite ; les panels 1000 Genomes ou équivalents sont des références
   externes versionnées et ne sont pas des témoins de l’étude.
+- Les versions approuvées d’un groupe analytique sont immuables. Une nouvelle
+  version reprend explicitement leur composition et ne remplace la précédente
+  qu’après approbation humaine. `control_group_labels` provient uniquement des
+  groupes témoins approuvés, jamais du statut clinique ou du génotype.
 - Un run réel référence un plan résolu immuable combinant snapshot, profil
   publié, références approuvées et release moteur qualifiée.
-- remplacement d'une source par désactivation du lien précédent ; l'ancienne
-  version reste traçable selon la politique de rétention.
+- remplacement d'une source par désactivation datée du lien précédent et
+  filiation explicite vers celui-ci ; l'ancienne version reste traçable selon
+  la politique de rétention.
 - preuve de génotype cible explicitement liée à une source active, versionnée et
   limitée aux allèles REF/ALT déclarés ; aucune donnée clinique ou familiale ne
   participe à sa détermination.

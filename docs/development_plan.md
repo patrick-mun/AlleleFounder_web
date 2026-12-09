@@ -209,12 +209,18 @@ source ni preuve de génotype.
 
 ## Lot 4 — sources et preuves de génotype
 
-**État historique livré :** ce lot décrit le rattachement direct actuellement
-implémenté. Les corrections 1 et 2 ont ajouté `BiologicalSample`, les références
-externes et le téléversement facultatif. Le rattachement sera migré vers
-`SampleSourceAssignment`, avec téléversement groupé et rapprochement explicite,
-par les corrections 3 à 5 du
-[plan correctif fonctionnel](audit_corrections_plan.md).
+**État historique livré puis corrigé :** les corrections 1 à 5 ont ajouté
+`BiologicalSample`, les références externes, `SampleSourceAssignment`, le dépôt
+multiple et la confirmation humaine. `IndividualSource` reste temporairement
+le pont de compatibilité des preuves et snapshots historiques. La correction 5
+qualifie la structure ChAS ACPA et matérialise les sources des
+nouveaux snapshots à partir des affectations confirmées. Les contrôles
+scientifiques autoritatifs restent dans le moteur, hors du processus web.
+
+Le registre `AnalyticalGroup` / `GroupMembership` ajoute les rôles versionnés,
+l’approbation immuable et l’import groupé de témoins synthétiques en familles
+unitaires. Les labels de contrôle compilés proviennent exclusivement des
+versions témoins approuvées.
 
 ### Livrables
 
@@ -446,14 +452,14 @@ aux données synthétiques, même si les lots fonctionnels sont terminés.
 ## Prochaine action recommandée
 
 Le lot 6 étant clos, ne pas ouvrir directement le raccordement réel du lot 7.
-Les corrections 1 et 2 du
+Les corrections 1 à 4 du
 [plan correctif fonctionnel](audit_corrections_plan.md) sont terminées : le
 modèle de compatibilité et le backfill réversible préservent les contrats
 historiques ; les services garantissent désormais l’échantillon principal, les
-références externes sont auditables et la source est facultative à l’étape 3.
-Commencer la correction 3 avec `SampleSourceAssignment`, le téléversement
-groupé et le rapprochement explicite fichier–échantillon, puis livrer les
-corrections 4 à 8 dans l’ordre : groupes témoins, validation ACPA, profils,
+références externes sont auditables, la source est facultative à l’étape 3 et
+les rapprochements groupés exigent une confirmation humaine ; les groupes
+analytiques et témoins sont versionnés et approuvés. Livrer les corrections 5
+à 8 dans l’ordre : validation ACPA, profils,
 références externes et plan résolu approuvé. La version publiée du moteur, sa
 révision Git, le digest de l’image scientifique et les tests contractuels de la
 CLI sont qualifiés pendant les corrections 6 à 9.

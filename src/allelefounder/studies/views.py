@@ -15,6 +15,9 @@ from allelefounder.evidence.selectors import active_source_for_individual
 from allelefounder.evidence.services import save_individual_with_upload
 
 from .forms import (
+    AnalyticalGroupActionForm,
+    AnalyticalGroupForm,
+    ControlImportForm,
     FamilyDeleteForm,
     FamilyForm,
     IndividualForm,
@@ -22,6 +25,7 @@ from .forms import (
     TargetVariantForm,
 )
 from .models import (
+    AnalyticalGroup,
     Family,
     Individual,
     SampleExternalIdentifier,
@@ -29,6 +33,8 @@ from .models import (
     TargetVariant,
 )
 from .selectors import (
+    analytical_group_for_study,
+    analytical_groups_for_study,
     family_for_study,
     individual_for_family,
     studies_for_organization,
@@ -36,10 +42,15 @@ from .selectors import (
 )
 from .services import (
     StudyRevisionConflict,
+    approve_analytical_group,
+    create_analytical_group,
+    create_analytical_group_version,
     create_family,
     create_study,
     delete_empty_family,
+    import_control_samples,
     save_target_variant,
+    update_analytical_group_draft,
     update_study_context,
 )
 
@@ -194,6 +205,229 @@ def families(request: HttpRequest, public_id: str) -> HttpResponse:
         "studies/families.html",
         {**_study_context(request, study), "family_form": family_form},
     )
+
+
+@app_access_required()
+def groups(request: HttpRequest, public_id: str) -> HttpResponse:
+    """Présente le registre versionné des groupes analytiques."""
+    study = _study_or_404(request, public_id)
+    group_form = AnalyticalGroupForm(
+        instance=AnalyticalGroup(
+            organization=request.organization,  # type: ignore[attr-defined]
+            study=study,
+            created_by=request.user,
+        ),
+        study=study,
+        initial={"revision": study.revision},
+    )
+    return render(
+        request,
+        "studies/groups.html",
+        {
+            **_study_context(request, study),
+            "groups": analytical_groups_for_study(study),
+            "group_form": group_form,
+        },
+    )
+
+
+@app_access_required(roles=WRITE_ROLES)
+def group_create(request: HttpRequest, public_id: str) -> HttpResponse:
+    """Crée un groupe analytique en brouillon."""
+    if request.method != "POST":
+        raise Http404
+    study = _study_or_404(request, public_id)
+    form = AnalyticalGroupForm(
+        request.POST,
+        instance=AnalyticalGroup(
+            organization=request.organization,  # type: ignore[attr-defined]
+            study=study,
+            created_by=request.user,
+        ),
+        study=study,
+    )
+    if form.is_valid():
+        try:
+            group = create_analytical_group(
+                organization=request.organization,  # type: ignore[attr-defined]
+                study=study,
+                actor=request.user,
+                expected_revision=form.cleaned_data["revision"],
+                values=_cleaned_values(form, exclude={"samples"}),
+                samples=form.cleaned_data["samples"],
+            )
+        except StudyRevisionConflict:
+            form.add_error(None, CONFLICT_MESSAGE)
+        except ValidationError as error:
+            _add_validation_error(form, error)
+        else:
+            messages.success(request, "Le groupe analytique est en préparation.")
+            return redirect(
+                "studies:group-detail",
+                public_id=study.public_id,
+                group_id=group.public_id,
+            )
+    return render(
+        request,
+        "studies/groups.html",
+        {
+            **_study_context(request, study),
+            "groups": analytical_groups_for_study(study),
+            "group_form": form,
+        },
+        status=409 if form.non_field_errors() else 200,
+    )
+
+
+@app_access_required()
+def group_detail(request: HttpRequest, public_id: str, group_id: str) -> HttpResponse:
+    """Affiche une version et ses appartenances sans résolution inter-tenant."""
+    study = _study_or_404(request, public_id)
+    group = analytical_group_for_study(study, group_id)
+    if group is None:
+        raise Http404
+    return _group_detail_response(request, study, group)
+
+
+@app_access_required(roles=WRITE_ROLES)
+def group_update(request: HttpRequest, public_id: str, group_id: str) -> HttpResponse:
+    """Met à jour les métadonnées et membres d'un brouillon."""
+    if request.method != "POST":
+        raise Http404
+    study = _study_or_404(request, public_id)
+    group = analytical_group_for_study(study, group_id)
+    if group is None:
+        raise Http404
+    form = AnalyticalGroupForm(request.POST, instance=group, study=study)
+    if form.is_valid():
+        try:
+            update_analytical_group_draft(
+                organization=request.organization,  # type: ignore[attr-defined]
+                study=study,
+                group=group,
+                actor=request.user,
+                expected_revision=form.cleaned_data["revision"],
+                values=_cleaned_values(form, exclude={"samples"}),
+                samples=form.cleaned_data["samples"],
+            )
+        except StudyRevisionConflict:
+            form.add_error(None, CONFLICT_MESSAGE)
+        except ValidationError as error:
+            _add_validation_error(form, error)
+        else:
+            messages.success(request, "Le brouillon du groupe a été enregistré.")
+            return redirect(
+                "studies:group-detail",
+                public_id=study.public_id,
+                group_id=group.public_id,
+            )
+    return _group_detail_response(request, study, group, group_form=form)
+
+
+@app_access_required(roles=WRITE_ROLES)
+def group_approve(request: HttpRequest, public_id: str, group_id: str) -> HttpResponse:
+    """Approuve une version après confirmation humaine."""
+    if request.method != "POST":
+        raise Http404
+    study = _study_or_404(request, public_id)
+    group = analytical_group_for_study(study, group_id)
+    if group is None:
+        raise Http404
+    form = AnalyticalGroupActionForm(request.POST)
+    if form.is_valid():
+        try:
+            approve_analytical_group(
+                organization=request.organization,  # type: ignore[attr-defined]
+                study=study,
+                group=group,
+                actor=request.user,
+                expected_revision=form.cleaned_data["revision"],
+            )
+        except (StudyRevisionConflict, ValidationError) as error:
+            messages.error(request, str(error))
+        else:
+            messages.success(request, "La version du groupe a été approuvée.")
+    return redirect(
+        "studies:group-detail",
+        public_id=study.public_id,
+        group_id=group.public_id,
+    )
+
+
+@app_access_required(roles=WRITE_ROLES)
+def group_new_version(
+    request: HttpRequest, public_id: str, group_id: str
+) -> HttpResponse:
+    """Crée un brouillon successeur sans modifier la version approuvée."""
+    if request.method != "POST":
+        raise Http404
+    study = _study_or_404(request, public_id)
+    group = analytical_group_for_study(study, group_id)
+    if group is None:
+        raise Http404
+    form = AnalyticalGroupActionForm(request.POST)
+    if form.is_valid():
+        try:
+            new_group = create_analytical_group_version(
+                organization=request.organization,  # type: ignore[attr-defined]
+                study=study,
+                group=group,
+                actor=request.user,
+                expected_revision=form.cleaned_data["revision"],
+            )
+        except (StudyRevisionConflict, ValidationError) as error:
+            messages.error(request, str(error))
+        else:
+            messages.success(request, "Une nouvelle version est en préparation.")
+            return redirect(
+                "studies:group-detail",
+                public_id=study.public_id,
+                group_id=new_group.public_id,
+            )
+    return redirect(
+        "studies:group-detail",
+        public_id=study.public_id,
+        group_id=group.public_id,
+    )
+
+
+@app_access_required(roles=WRITE_ROLES)
+def group_import_controls(
+    request: HttpRequest, public_id: str, group_id: str
+) -> HttpResponse:
+    """Importe un registre borné dans un groupe témoin en brouillon."""
+    if request.method != "POST":
+        raise Http404
+    study = _study_or_404(request, public_id)
+    group = analytical_group_for_study(study, group_id)
+    if group is None:
+        raise Http404
+    form = ControlImportForm(request.POST, request.FILES)
+    if form.is_valid():
+        try:
+            imported = import_control_samples(
+                organization=request.organization,  # type: ignore[attr-defined]
+                study=study,
+                group=group,
+                actor=request.user,
+                expected_revision=form.cleaned_data["revision"],
+                rows=form.parsed_rows,
+            )
+        except StudyRevisionConflict:
+            form.add_error(None, CONFLICT_MESSAGE)
+        except ValidationError as error:
+            _add_validation_error(form, error)
+        else:
+            messages.success(
+                request,
+                f"{len(imported)} témoin(s) synthétique(s) ont été importés.",
+            )
+            return redirect(
+                "studies:group-detail",
+                public_id=study.public_id,
+                group_id=group.public_id,
+            )
+    return _group_detail_response(request, study, group, import_form=form)
 
 
 @app_access_required(roles=WRITE_ROLES)
@@ -363,7 +597,10 @@ def _individual_form_response(
                 else "L’individu et son échantillon ont été ajoutés."
             )
             if source_was_uploaded:
-                message += " La source ACPA facultative a aussi été enregistrée."
+                message += (
+                    " La source ACPA a été enregistrée et doit encore être "
+                    "confirmée dans la table de rapprochement."
+                )
         except EvidenceInspectionError as error:
             form.add_error("source_file", error.message)
         except StudyRevisionConflict:
@@ -397,6 +634,36 @@ def _individual_form_response(
     )
 
 
+def _group_detail_response(
+    request: HttpRequest,
+    study: Study,
+    group: AnalyticalGroup,
+    *,
+    group_form: AnalyticalGroupForm | None = None,
+    import_form: ControlImportForm | None = None,
+) -> HttpResponse:
+    """Construit la page d'une version avec des formulaires tenantés."""
+    if group_form is None:
+        group_form = AnalyticalGroupForm(
+            instance=group,
+            study=study,
+            initial={"revision": study.revision},
+        )
+    if import_form is None:
+        import_form = ControlImportForm(initial={"revision": study.revision})
+    return render(
+        request,
+        "studies/group_detail.html",
+        {
+            **_study_context(request, study),
+            "group": group,
+            "group_form": group_form,
+            "import_form": import_form,
+        },
+        status=409 if group_form.non_field_errors() else 200,
+    )
+
+
 def _study_or_404(request: HttpRequest, public_id: str) -> Study:
     study = study_for_organization(
         request.organization,
@@ -427,6 +694,13 @@ def _study_context(request: HttpRequest, study: Study) -> dict[str, Any]:
             "has_target": TargetVariant.objects.filter(study=study).exists(),
             "family_count": study.families.count(),
             "individual_count": study.individuals.count(),
+            "approved_group_count": study.analytical_groups.filter(
+                status=AnalyticalGroup.Status.APPROVED
+            ).count(),
+            "control_group_count": study.analytical_groups.filter(
+                status=AnalyticalGroup.Status.APPROVED,
+                role=AnalyticalGroup.Role.INDEPENDENT_CONTROL,
+            ).count(),
             "source_count": study.source_files.filter(
                 status__in=(SourceFile.Status.REFERENCED, SourceFile.Status.VALIDATED)
             ).count(),

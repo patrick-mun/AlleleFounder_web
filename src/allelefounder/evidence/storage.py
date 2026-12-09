@@ -48,6 +48,8 @@ class EvidenceStorage(Protocol):
 
     def delete(self, storage_key: str) -> None: ...
 
+    def read(self, storage_key: str) -> bytes: ...
+
 
 class FileSystemEvidenceStorage:
     """Adaptateur local utilisant exclusivement des clés générées."""
@@ -102,6 +104,13 @@ class FileSystemEvidenceStorage:
         if target.is_symlink():
             raise EvidenceStorageError("Un lien symbolique est interdit.")
         target.unlink(missing_ok=True)
+
+    def read(self, storage_key: str) -> bytes:
+        """Relit une source gérée sans exposer son chemin physique."""
+        target = self._resolve_key(storage_key)
+        if target.is_symlink() or not target.is_file():
+            raise EvidenceStorageError("La source stockée est indisponible.")
+        return target.read_bytes()
 
     def _resolve_key(self, storage_key: str) -> Path:
         key = PurePosixPath(storage_key)

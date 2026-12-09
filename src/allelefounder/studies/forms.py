@@ -2,7 +2,10 @@
 
 from django import forms
 
+from .imports import ControlImportRow, parse_control_import
 from .models import (
+    AnalyticalGroup,
+    BiologicalSample,
     Family,
     Individual,
     SampleExternalIdentifier,
@@ -131,6 +134,64 @@ class FamilyForm(RevisionFormMixin, forms.ModelForm):
 
 class FamilyDeleteForm(RevisionFormMixin):
     """Confirme la révision avant la suppression d'une famille vide."""
+
+
+class AnalyticalGroupForm(RevisionFormMixin, forms.ModelForm):
+    """Édite une version de groupe et ses appartenances explicites."""
+
+    samples = forms.ModelMultipleChoiceField(
+        label="Échantillons membres",
+        queryset=BiologicalSample.objects.none(),
+        required=False,
+        widget=forms.CheckboxSelectMultiple,
+    )
+
+    class Meta:
+        model = AnalyticalGroup
+        fields = ("group_code", "label", "role")
+
+    def __init__(self, *args: object, study: Study, **kwargs: object) -> None:
+        super().__init__(*args, **kwargs)
+        self.fields["samples"].queryset = (
+            BiologicalSample.objects.filter(study=study, is_active=True)
+            .select_related("individual__family")
+            .order_by(
+                "individual__family__family_code",
+                "individual__individual_code",
+            )
+        )
+        if self.instance.pk:
+            self.fields["samples"].initial = self.instance.memberships.values_list(
+                "sample_id", flat=True
+            )
+        if self.instance.supersedes_id:
+            self.fields["group_code"].disabled = True
+
+    def clean_group_code(self) -> str:
+        return self.cleaned_data["group_code"].strip().upper()
+
+
+class AnalyticalGroupActionForm(RevisionFormMixin):
+    """Confirme la révision pour une transition de groupe."""
+
+
+class ControlImportForm(RevisionFormMixin, forms.Form):
+    """Charge un registre CSV borné de témoins indépendants."""
+
+    registry = forms.FileField(
+        label="Registre CSV des témoins",
+        widget=forms.ClearableFileInput(attrs={"accept": ".csv,text/csv"}),
+        help_text=(
+            "Colonnes : FID, IID, SAMPLE_ID, puis SEX, LAB_ISSUER et "
+            "LAB_REFERENCE facultatives."
+        ),
+    )
+    parsed_rows: tuple[ControlImportRow, ...] = ()
+
+    def clean_registry(self) -> object:
+        upload = self.cleaned_data["registry"]
+        self.parsed_rows = parse_control_import(upload)
+        return upload
 
 
 class IndividualForm(RevisionFormMixin, forms.ModelForm):

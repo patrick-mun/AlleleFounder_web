@@ -4,7 +4,7 @@
 <!-- ── FAMILLES ET INDIVIDUS ── -->
 <header class="page-heading">
   <div>
-    <p class="eyebrow">Étape 3 sur 7 · {{ study.code }}</p>
+    <p class="eyebrow">Étape 3 sur 8 · {{ study.code }}</p>
     <h1>Familles et individus</h1>
     <p>Déclarez les FID, IID, SAMPLE_ID, relations familiales et références externes connues, sans génotype ni fichier obligatoire.</p>
   </div>
@@ -106,8 +106,8 @@
 <!-- ── ÉTAPE SUIVANTE ── -->
 <nav class="settings-card list-section" aria-label="Continuer la préparation de l’étude">
   <p class="eyebrow">Étape suivante</p>
-  <h2>Sources des individus</h2>
-  <p>Lorsque les individus, leurs échantillons et leurs références sont prêts, ajoutez ou vérifiez les fichiers ACPA. Leur nom n’a pas besoin de correspondre au SAMPLE_ID.</p>
-  <a class="button" href="{% url 'evidence:sources' study.public_id %}">Continuer vers les sources</a>
+  <h2>Groupes analytiques</h2>
+  <p>Attribuez maintenant un rôle explicite et versionné aux échantillons, sans le déduire du statut clinique ou du génotype.</p>
+  <a class="button" href="{% url 'studies:groups' study.public_id %}">Continuer vers les groupes</a>
 </nav>
 {% endblock %}

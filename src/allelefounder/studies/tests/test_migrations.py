@@ -158,3 +158,88 @@ class BiologicalSampleMigrationTests(TransactionTestCase):
         )
         self.assertTrue(StudySnapshot.objects.filter(pk=self.snapshot_id).exists())
         self.assertTrue(AnalysisRun.objects.filter(pk=self.run_id).exists())
+
+
+class AnalyticalGroupMigrationTests(TransactionTestCase):
+    """Vérifie que le registre n'infère aucun rôle depuis les données historiques."""
+
+    migrate_from = ("studies", "0004_sampleexternalidentifier")
+    migrate_to = ("studies", "0005_analytical_groups")
+
+    def setUp(self) -> None:
+        super().setUp()
+        executor = MigrationExecutor(connection)
+        executor.migrate([self.migrate_from])
+        old_apps = executor.loader.project_state([self.migrate_from]).apps
+        user_model = old_apps.get_model("accounts", "User")
+        organization_model = old_apps.get_model("accounts", "Organization")
+        study_model = old_apps.get_model("studies", "Study")
+        family_model = old_apps.get_model("studies", "Family")
+        individual_model = old_apps.get_model("studies", "Individual")
+
+        user = user_model.objects.create(
+            email="groups-migration@example.test", password="!"
+        )
+        organization = organization_model.objects.create(name="Migration groupes")
+        study = study_model.objects.create(
+            organization_id=organization.pk,
+            created_by_id=user.pk,
+            code="MIGRATION-GROUPS",
+            name="Étude historique",
+            assembly="GRCh38",
+        )
+        family = family_model.objects.create(
+            study_id=study.pk,
+            family_code="FAM-HISTORICAL",
+        )
+        individual = individual_model.objects.create(
+            study_id=study.pk,
+            family_id=family.pk,
+            individual_code="IND-HISTORICAL",
+            sample_id="SAMPLE-HISTORICAL",
+            group_label="CONTROL-LIKE-LABEL",
+            clinical_status="UNAFFECTED",
+        )
+        snapshot = StudySnapshot.objects.create(
+            organization_id=organization.pk,
+            study_id=study.pk,
+            version=1,
+            study_revision=1,
+            review_digest="e" * 64,
+            manifest_sha256="f" * 64,
+            storage_prefix="migration/groups-snapshot",
+            compiler_version="historical-test/1",
+            contract_version="1",
+            created_by_id=user.pk,
+        )
+        self.individual_id = individual.pk
+        self.snapshot_id = snapshot.pk
+
+    def tearDown(self) -> None:
+        executor = MigrationExecutor(connection)
+        executor.migrate(executor.loader.graph.leaf_nodes())
+        super().tearDown()
+
+    def test_forward_and_reverse_preserve_history_without_role_inference(self) -> None:
+        executor = MigrationExecutor(connection)
+        executor.migrate([self.migrate_to])
+        migrated_apps = executor.loader.project_state([self.migrate_to]).apps
+        group_model = migrated_apps.get_model("studies", "AnalyticalGroup")
+        individual_model = migrated_apps.get_model("studies", "Individual")
+
+        self.assertFalse(group_model.objects.exists())
+        individual = individual_model.objects.get(pk=self.individual_id)
+        self.assertEqual(individual.group_label, "CONTROL-LIKE-LABEL")
+        self.assertEqual(individual.clinical_status, "UNAFFECTED")
+        self.assertTrue(StudySnapshot.objects.filter(pk=self.snapshot_id).exists())
+
+        executor = MigrationExecutor(connection)
+        executor.migrate([self.migrate_from])
+        restored_apps = executor.loader.project_state([self.migrate_from]).apps
+        restored_individual_model = restored_apps.get_model("studies", "Individual")
+
+        self.assertEqual(
+            restored_individual_model.objects.get(pk=self.individual_id).group_label,
+            "CONTROL-LIKE-LABEL",
+        )
+        self.assertTrue(StudySnapshot.objects.filter(pk=self.snapshot_id).exists())

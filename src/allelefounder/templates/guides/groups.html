@@ -1,0 +1,45 @@
+{% extends "base_app.html" %}
+{% block title %}Groupes analytiques — Aide AlleleFounder{% endblock %}
+{% block content %}
+<!-- ── PRÉSENTATION DU GUIDE ── -->
+<header class="page-heading">
+  <div>
+    <p class="eyebrow">Étape 4</p>
+    <h1>Définir les groupes analytiques</h1>
+    <p>Cette étape attribue des rôles explicites et versionnés aux échantillons de l’étude, sans interpréter leur statut clinique ni leur génotype.</p>
+  </div>
+  {% if return_url %}
+  <a class="button button-secondary" href="{{ return_url }}">Revenir à l’étape</a>
+  {% else %}
+  <a class="button button-secondary" href="{% url 'studies:list' %}">Revenir aux études</a>
+  {% endif %}
+</header>
+
+<!-- ── RÔLES ET VERSIONS ── -->
+<article class="guide-content settings-card list-section">
+  <h2>Choisir un rôle explicite</h2>
+  <dl>
+    <dt>Groupe étudié</dt>
+    <dd>Familles ou échantillons qui constituent le groupe principal étudié.</dd>
+    <dt>Témoins indépendants</dt>
+    <dd>Participants locaux possédant chacun leur famille, leur échantillon et leurs futures sources.</dd>
+    <dt>Groupe descriptif</dt>
+    <dd>Regroupement documenté sans rôle comparatif principal.</dd>
+    <dt>Exclus</dt>
+    <dd>Échantillons conservés dans le registre mais exclus de l’analyse principale.</dd>
+  </dl>
+  <p>Le code du groupe correspond au GROUP_LABEL enregistré sur ses échantillons. Cette égalité assure le contrat technique ; elle ne suffit jamais à conférer un rôle. Seule une version approuvée est utilisable.</p>
+
+  <h2>Faire évoluer un groupe</h2>
+  <p>Une version approuvée est immuable. « Créer la version suivante » copie sa composition dans un nouveau brouillon. L’ancienne version reste active jusqu’à l’approbation humaine de la nouvelle.</p>
+
+  <h2>Importer des témoins synthétiques</h2>
+  <p>L’import CSV est disponible uniquement dans un groupe « Témoins indépendants » encore en brouillon. Les colonnes obligatoires sont FID, IID et SAMPLE_ID. SEX, LAB_ISSUER et LAB_REFERENCE sont facultatives.</p>
+  <p>Chaque FID doit être distinct : un témoin local est créé comme une famille unitaire. Les colonnes cliniques et de génotype sont refusées afin d’empêcher toute inférence.</p>
+
+  <aside class="message" aria-label="Différence entre témoins locaux et références externes">
+    <strong>Un panel externe n’est pas un groupe local</strong>
+    <p>1000 Genomes et les panels comparables seront sélectionnés plus tard dans un catalogue de références versionnées. Ne les importez pas comme individus ou témoins de l’étude.</p>
+  </aside>
+</article>
+{% endblock %}

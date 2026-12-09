@@ -110,7 +110,7 @@ class GuideViewTests(TestCase):
             ),
             (
                 "guides-app:sources",
-                "Aucun nom standardisé",
+                "Seule une confirmation humaine",
                 "sources.png",
             ),
             (
@@ -162,6 +162,15 @@ class GuideViewTests(TestCase):
         self.assertContains(response, "individual-create.png")
         self.assertContains(response, "création d’un individu en taille réelle")
         self.assertContains(response, "Aucun génotype n’est saisi")
+
+    def test_group_guide_separates_local_controls_from_external_panels(self) -> None:
+        self._activate_ready_member()
+
+        response = self.client.get(reverse("guides-app:groups"))
+
+        self.assertContains(response, "Définir les groupes analytiques")
+        self.assertContains(response, "Un panel externe n’est pas un groupe local")
+        self.assertContains(response, "colonnes cliniques et de génotype sont refusées")
 
     def test_contextual_guide_returns_to_its_study_step(self) -> None:
         self._activate_ready_member()

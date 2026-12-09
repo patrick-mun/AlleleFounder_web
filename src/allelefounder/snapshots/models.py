@@ -10,8 +10,8 @@ from django.db import models
 from django.db.models import Q
 
 from allelefounder.accounts.models import Organization
-from allelefounder.evidence.models import SourceFile
-from allelefounder.studies.models import Individual, Study
+from allelefounder.evidence.models import SampleSourceAssignment, SourceFile
+from allelefounder.studies.models import BiologicalSample, Individual, Study
 
 
 class StudySnapshot(models.Model):
@@ -105,7 +105,7 @@ class SnapshotArtifact(models.Model):
     snapshot = models.ForeignKey(
         StudySnapshot, on_delete=models.CASCADE, related_name="artifacts"
     )
-    name = models.CharField(max_length=120)
+    name = models.CharField(max_length=240)
     storage_key = models.CharField(max_length=500)
     sha256 = models.CharField(max_length=64)
     size_bytes = models.PositiveBigIntegerField()
@@ -118,6 +118,11 @@ class SnapshotArtifact(models.Model):
                 fields=("snapshot", "name"), name="unique_artifact_name_per_snapshot"
             )
         ]
+
+    @property
+    def is_source_materialization(self) -> bool:
+        """Distingue les données génétiques réservées au worker isolé."""
+        return self.name.startswith("sources/")
 
     def save(self, *args: object, **kwargs: object) -> None:
         if (
@@ -148,10 +153,25 @@ class SnapshotSource(models.Model):
         StudySnapshot, on_delete=models.CASCADE, related_name="source_references"
     )
     individual = models.ForeignKey(Individual, on_delete=models.PROTECT)
+    sample = models.ForeignKey(
+        BiologicalSample,
+        on_delete=models.PROTECT,
+        blank=True,
+        null=True,
+    )
     source_file = models.ForeignKey(SourceFile, on_delete=models.PROTECT)
+    assignment = models.ForeignKey(
+        SampleSourceAssignment,
+        on_delete=models.PROTECT,
+        blank=True,
+        null=True,
+    )
     internal_name = models.CharField(max_length=240)
     sha256 = models.CharField(max_length=64)
     size_bytes = models.PositiveBigIntegerField()
+    materialized_sha256 = models.CharField(max_length=64, blank=True)
+    materialized_size_bytes = models.PositiveBigIntegerField(default=0)
+    materialization_version = models.CharField(max_length=32, blank=True)
 
     class Meta:
         ordering = ("internal_name",)

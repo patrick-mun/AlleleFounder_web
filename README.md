@@ -17,8 +17,11 @@ une application de codes. Les organisations restent isolées avec quatre rôles.
 
 Le lot 3 introduit les brouillons d’étude, la cible autosomale, les familles et
 les individus. Le lot 4 permet de sélectionner les sources synthétiques depuis
-le poste utilisateur, les copie vers un stockage géré, les rattache explicitement
-aux individus et conserve les preuves versionnées du génotype cible. Les Administrateurs et Analystes modifient ces objets ; les
+le poste utilisateur et de les copier vers un stockage géré. La correction 3
+ajoute le dépôt multiple et le rapprochement versionné avec les échantillons :
+une proposition n’est utilisable qu’après confirmation humaine. Les preuves
+versionnées du génotype cible restent compatibles avec les liens historiques.
+Les Administrateurs et Analystes modifient ces objets ; les
 Relecteurs et Lecteurs les consultent. Les révisions concurrentes sont refusées
 sans écrasement silencieux. Aucun calcul scientifique n’est exécuté par Django.
 
@@ -33,6 +36,12 @@ L’audit fonctionnel précédant le raccordement réel du moteur est consolidé
 dans le [plan correctif](docs/audit_corrections_plan.md). Il définit notamment
 les échantillons, le rapprochement des fichiers ACPA, les témoins locaux, les
 panels externes, les profils d’analyse et le plan résolu à approuver.
+
+Les corrections 1 à 5 sont implémentées dans l’arbre de travail : échantillons
+biologiques, références externes, rapprochements confirmés et groupes
+analytiques versionnés avec import synthétique de témoins locaux. Les sources
+confirmées suivent désormais une qualification ACPA explicite avant d’entrer
+dans un nouveau snapshot.
 
 La cible initiale de déploiement est une installation institutionnelle sur
 l’infrastructure interne du CHU. L’architecture devra rester portable vers une
@@ -119,14 +128,17 @@ fonction est désactivée par défaut hors du réglage local et n’est jamais a
 par les réglages de production.
 
 Le compose local crée un volume `evidence_data` réservé aux sources. Depuis la
-fiche de l’individu, l’utilisateur choisit un fichier `.txt`, `.tsv` ou `.csv`
-n’importe où sur son ordinateur. Le navigateur le transmet par flux et Django
-le stocke sous une clé opaque, calcule son empreinte SHA-256 et ne conserve que
-ses métadonnées dans PostgreSQL. Il n’existe pas de limite applicative arbitraire
+fiche de l’individu ou le dépôt multiple, l’utilisateur choisit un ou plusieurs
+fichiers `.txt`, `.tsv` ou `.csv` sur son ordinateur. Le navigateur les transmet
+par flux et Django les stocke sous des clés opaques, calcule leurs empreintes
+SHA-256 et ne conserve que leurs métadonnées dans PostgreSQL. La table de
+rapprochement exige ensuite une confirmation humaine. Il n’existe pas de limite applicative arbitraire
 de 10 Mio ; les quotas et limites de l’infrastructure de production restent à
-fixer avec la DSI. La qualification réelle du contenu ACPA reste à implémenter
-dans la correction 5 du plan correctif ; les validations actuelles ne doivent
-pas être présentées comme scientifiques ou autoritatives.
+fixer avec la DSI. Après confirmation, l’analyste déclenche une qualification
+qui relit taille et empreinte, vérifie le contrôle de sécurité, reconnaît
+l’encodage et la structure ChAS ACPA, puis lie une matérialisation déterministe
+à l’empreinte originale. Cette qualification structurelle ne remplace pas les
+contrôles scientifiques du moteur.
 
 ### Demander et activer un compte utilisateur
 

@@ -10,11 +10,15 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from types import MappingProxyType
 
-from allelefounder.evidence.models import IndividualSource, TargetGenotypeEvidence
+from allelefounder.evidence.models import (
+    SampleSourceAssignment,
+    TargetGenotypeEvidence,
+)
 from allelefounder.studies.models import Individual, Study, TargetVariant
+from allelefounder.studies.selectors import control_group_labels
 
-CONTRACT_VERSION = "1.0.0"
-COMPILER_VERSION = "allelefounder-web-v1"
+CONTRACT_VERSION = "1.1.0"
+COMPILER_VERSION = "allelefounder-web-v2"
 SAMPLE_COLUMNS = (
     "SAMPLE_ID",
     "SOURCE_FILE",
@@ -49,12 +53,21 @@ class CompilationResult:
     """Aperçu canonique et diagnostics d'une révision d'étude."""
 
     files: Mapping[str, bytes]
+    sources: tuple[CompiledSource, ...]
     diagnostics: tuple[CompilationDiagnostic, ...]
     review_digest: str
 
     @property
     def is_ready(self) -> bool:
         return not self.diagnostics
+
+
+@dataclass(frozen=True)
+class CompiledSource:
+    """Source confirmée et qualifiée référencée par un nouveau gel."""
+
+    assignment: SampleSourceAssignment
+    internal_name: str
 
 
 def compile_study_inputs(study: Study) -> CompilationResult:
@@ -65,11 +78,17 @@ def compile_study_inputs(study: Study) -> CompilationResult:
         .select_related("family", "father", "mother")
         .order_by("family__family_code", "individual_code")
     )
-    links = {
-        link.individual_id: link
-        for link in IndividualSource.objects.filter(study=study, is_active=True)
-        .select_related("source_file")
-        .order_by("individual_id")
+    assignments = {
+        assignment.sample.individual_id: assignment
+        for assignment in SampleSourceAssignment.objects.filter(
+            study=study,
+            status=SampleSourceAssignment.Status.CONFIRMED,
+            is_active=True,
+            sample__is_active=True,
+            sample__is_primary=True,
+        )
+        .select_related("sample__individual__family", "source_file")
+        .order_by("sample__individual_id")
     }
     evidence = {
         item.individual_id: item
@@ -77,26 +96,41 @@ def compile_study_inputs(study: Study) -> CompilationResult:
         .select_related("individual_source")
         .order_by("individual_id")
     }
-    diagnostics = _diagnose(target, individuals, links, evidence)
+    diagnostics = _diagnose(target, individuals, assignments, evidence)
     if diagnostics or target is None:
-        return CompilationResult(MappingProxyType({}), diagnostics, "")
+        return CompilationResult(MappingProxyType({}), (), diagnostics, "")
+
+    compiled_sources = tuple(
+        CompiledSource(
+            assignment=assignments[individual.pk],
+            internal_name=source_internal_name(individual),
+        )
+        for individual in individuals
+    )
 
     files = {
-        "samples.tsv": _samples_tsv(individuals, links),
+        "samples.tsv": _samples_tsv(individuals),
         "variant.yaml": _variant_yaml(target),
         "genotypes.tsv": _genotypes_tsv(individuals, evidence),
-        "pipeline.yaml": _pipeline_yaml(study, target),
+        "pipeline.yaml": _pipeline_yaml(study, target, control_group_labels(study)),
     }
-    digest = hashlib.sha256(
-        b"".join(name.encode() + b"\0" + files[name] for name in sorted(files))
-    ).hexdigest()
-    return CompilationResult(MappingProxyType(files), (), digest)
+    digest_input = [name.encode() + b"\0" + files[name] for name in sorted(files)]
+    digest_input.extend(
+        source.internal_name.encode()
+        + b"\0"
+        + source.assignment.source_file.materialized_sha256.encode()
+        + b"\0"
+        + str(source.assignment.source_file.materialized_size_bytes).encode()
+        for source in compiled_sources
+    )
+    digest = hashlib.sha256(b"".join(digest_input)).hexdigest()
+    return CompilationResult(MappingProxyType(files), compiled_sources, (), digest)
 
 
 def _diagnose(
     target: TargetVariant | None,
     individuals: list[Individual],
-    links: dict[int, IndividualSource],
+    assignments: dict[int, SampleSourceAssignment],
     evidence: dict[int, TargetGenotypeEvidence],
 ) -> tuple[CompilationDiagnostic, ...]:
     diagnostics: list[CompilationDiagnostic] = []
@@ -124,13 +158,24 @@ def _diagnose(
             )
         )
     for individual in individuals:
-        link = links.get(individual.pk)
+        assignment = assignments.get(individual.pk)
         proof = evidence.get(individual.pk)
-        if link is None:
+        if assignment is None:
             diagnostics.append(
                 CompilationDiagnostic(
                     "SOURCE_MISSING",
                     "Une source active manque pour au moins un individu.",
+                    "sources",
+                )
+            )
+        elif not assignment.source_file.is_accepted_for_snapshot:
+            diagnostics.append(
+                CompilationDiagnostic(
+                    "SOURCE_NOT_ACCEPTED",
+                    (
+                        "Une source confirmée doit réussir la qualification ACPA "
+                        "avant le gel."
+                    ),
                     "sources",
                 )
             )
@@ -142,7 +187,11 @@ def _diagnose(
                     "genotypes",
                 )
             )
-        elif link is None or proof.individual_source_id != link.pk:
+        elif (
+            assignment is None
+            or not proof.individual_source.is_active
+            or proof.individual_source.source_file_id != assignment.source_file_id
+        ):
             diagnostics.append(
                 CompilationDiagnostic(
                     "GENOTYPE_SOURCE_STALE",
@@ -160,9 +209,7 @@ def _diagnose(
     )
 
 
-def _samples_tsv(
-    individuals: list[Individual], links: dict[int, IndividualSource]
-) -> bytes:
+def _samples_tsv(individuals: list[Individual]) -> bytes:
     rows = []
     for individual in individuals:
         rows.append(
@@ -218,7 +265,10 @@ def _tsv(columns: tuple[str, ...], rows: list[dict[str, str]]) -> bytes:
 
 def source_internal_name(individual: Individual) -> str:
     """Retourne le nom interne stable de la source dans un instantané."""
-    return f"sources/{individual.family.family_code}__{individual.individual_code}.txt"
+    return (
+        f"sources/{individual.family.family_code}__"
+        f"{individual.individual_code}.acpa.txt"
+    )
 
 
 def _variant_yaml(target: TargetVariant) -> bytes:
@@ -266,7 +316,9 @@ def _target_validation_source(target: TargetVariant) -> str:
     return method
 
 
-def _pipeline_yaml(study: Study, target: TargetVariant) -> bytes:
+def _pipeline_yaml(
+    study: Study, target: TargetVariant, control_labels: tuple[str, ...]
+) -> bytes:
     lines = [
         f"schema_version: {CONTRACT_VERSION}",
         "project:",
@@ -307,6 +359,16 @@ def _pipeline_yaml(study: Study, target: TargetVariant) -> bytes:
         "    enabled: true",
         "    parameters: {}",
     ]
+    if control_labels:
+        lines.extend(
+            [
+                "  freeze_cohorts:",
+                "    enabled: false",
+                "    parameters:",
+                "      control_group_labels:",
+                *[f"        - {_yaml_scalar(label)}" for label in control_labels],
+            ]
+        )
     return ("\n".join(lines) + "\n").encode()
 
 

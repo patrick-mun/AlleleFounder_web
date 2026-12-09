@@ -39,6 +39,9 @@
 <section class="message list-section">
   <h2>Instantané approuvé</h2>
   <p>Approuvé par {{ snapshot.approved_by.email }} le {{ snapshot.approved_at|date:"d/m/Y H:i" }}. Son contenu ne peut plus être modifié.</p>
+  {% if can_write_snapshots %}
+  <a class="button" href="{% url 'analyses:launch' snapshot.public_id %}">Lancer une analyse simulée</a>
+  {% endif %}
 </section>
 {% endif %}
 
@@ -106,9 +109,9 @@
   </div>
 </section>
 
-<!-- ── LIMITE DU LOT ── -->
-<aside class="message list-section" aria-label="Limite de l’instantané">
-  <strong>Aucune analyse scientifique lancée</strong>
-  <p>La validation affichée est locale et simulée. Le worker et le moteur scientifique seront introduits dans les lots suivants.</p>
+<!-- ── LIMITE DE L’EXÉCUTION ── -->
+<aside class="message list-section" aria-label="Limite de l’exécution">
+  <strong>Exécution simulée uniquement</strong>
+  <p>Le worker du lot 6 vérifie les états asynchrones sans appeler le moteur scientifique ni un outil externe.</p>
 </aside>
 {% endblock %}

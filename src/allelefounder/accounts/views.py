@@ -329,10 +329,21 @@ def organization_select(request: HttpRequest) -> HttpResponse:
 @app_access_required()
 def dashboard(request: HttpRequest) -> HttpResponse:
     """Affiche la synthèse fonctionnelle de l'organisation active."""
+    from allelefounder.analyses.selectors import (
+        recent_analyses,
+        running_analysis_count,
+    )
+
     context = _app_context(request)
     context["study_count"] = request.organization.studies.filter(  # type: ignore[attr-defined]
         status="DRAFT"
     ).count()
+    context["running_analysis_count"] = running_analysis_count(
+        request.organization  # type: ignore[attr-defined]
+    )
+    context["recent_analyses"] = recent_analyses(
+        request.organization  # type: ignore[attr-defined]
+    )
     context["can_write_studies"] = (
         not context["developer_preview"] or context["developer_preview_writable"]
     ) and request.membership.role in (  # type: ignore[attr-defined]

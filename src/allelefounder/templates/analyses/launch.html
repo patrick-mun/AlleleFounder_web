@@ -1,0 +1,40 @@
+{% extends "base_app.html" %}
+{% block title %}Lancer une analyse simulée — AlleleFounder{% endblock %}
+{% block content %}
+<!-- ── LANCEMENT SIMULÉ ── -->
+<header class="page-heading">
+  <div>
+    <p class="eyebrow">{{ snapshot.study.code }} · instantané {{ snapshot.version }}</p>
+    <h1>Lancer une analyse simulée</h1>
+    <p>La requête crée un run durable. Un worker séparé le prendra ensuite en charge.</p>
+  </div>
+  <div class="action-group">
+    <a class="button button-secondary" href="{% url 'guides-app:analyses' %}?next={{ request.get_full_path|urlencode }}">Aide sur les analyses</a>
+    <a class="button button-secondary" href="{% url 'snapshots:detail' snapshot.public_id %}">Revenir à l’instantané</a>
+  </div>
+</header>
+
+<!-- ── SCÉNARIO DE DÉMONSTRATION ── -->
+<section class="settings-card list-section">
+  <p class="eyebrow">Environnement synthétique</p>
+  <h2>Choisir le comportement à vérifier</h2>
+  <form method="post">
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    {{ form.launch_token }}
+    <div class="field-group">
+      <label for="{{ form.simulation_scenario.id_for_label }}">{{ form.simulation_scenario.label }}</label>
+      {{ form.simulation_scenario }}
+      {% if form.simulation_scenario.help_text %}<p class="helptext">{{ form.simulation_scenario.help_text }}</p>{% endif %}
+      {{ form.simulation_scenario.errors }}
+    </div>
+    <button type="submit">Mettre l’analyse en file</button>
+  </form>
+</section>
+
+<!-- ── FRONTIÈRE SCIENTIFIQUE ── -->
+<aside class="message" aria-label="Frontière scientifique">
+  <strong>Aucun calcul scientifique</strong>
+  <p>PLINK, KING, bcftools, SHAPEIT5, Java et le moteur Effet_fondateur2 ne sont jamais appelés par ce lot.</p>
+</aside>
+{% endblock %}

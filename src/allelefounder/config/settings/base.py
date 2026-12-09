@@ -27,6 +27,7 @@ INSTALLED_APPS = [
     "allelefounder.studies.apps.StudiesConfig",
     "allelefounder.evidence.apps.EvidenceConfig",
     "allelefounder.snapshots.apps.SnapshotsConfig",
+    "allelefounder.analyses.apps.AnalysesConfig",
     "allelefounder.guides.apps.GuidesConfig",
 ]
 
@@ -117,6 +118,12 @@ DEVELOPER_PREVIEW_ENABLED = False
 DEVELOPER_PREVIEW_WRITE_ENABLED = False
 EVIDENCE_STORAGE_ROOT = None
 SNAPSHOT_STORAGE_ROOT = None
+ANALYSIS_TASK_LEASE_SECONDS = integer(
+    "ALLELEFOUNDER_ANALYSIS_TASK_LEASE_SECONDS",
+    default=300,
+    minimum=30,
+    maximum=3600,
+)
 EVIDENCE_ALLOWED_EXTENSIONS = frozenset({".csv", ".tsv", ".txt"})
 EVIDENCE_SCANNER_MODE = "unavailable"
 LANGUAGE_CODE = "fr-fr"

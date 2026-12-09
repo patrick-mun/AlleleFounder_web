@@ -15,4 +15,5 @@ urlpatterns = [
     path("etudes/genotypes/", views.genotypes_help, name="genotypes"),
     path("etudes/verification/", views.review_help, name="review"),
     path("etudes/gel/", views.freeze_help, name="freeze"),
+    path("analyses/suivi/", views.analyses_help, name="analyses"),
 ]

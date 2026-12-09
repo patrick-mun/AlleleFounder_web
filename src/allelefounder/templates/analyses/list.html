@@ -1,0 +1,92 @@
+{% extends "base_app.html" %}
+{% block title %}Analyses — AlleleFounder{% endblock %}
+{% block content %}
+<!-- ── LISTE DES ANALYSES ── -->
+<header class="page-heading">
+  <div>
+    <p class="eyebrow">{{ organization.name }}</p>
+    <h1>Analyses</h1>
+    <p>Suivez les runs simulés sans confondre état technique et résultat scientifique.</p>
+  </div>
+  <div class="action-group">
+    {% if can_launch_analysis %}
+    <a class="button" href="{% url 'snapshots:list' %}">Choisir un instantané approuvé</a>
+    {% else %}
+    <a class="button" href="{% url 'snapshots:list' %}">Voir les instantanés</a>
+    {% endif %}
+    <a class="button button-secondary" href="{% url 'guides-app:analyses' %}?next={{ request.get_full_path|urlencode }}">Aide sur les analyses</a>
+  </div>
+</header>
+
+<!-- ── FILTRES ── -->
+{% if has_any_analysis %}
+<section class="settings-card list-section">
+  <h2>Filtrer les analyses</h2>
+  <p>Ces champs sont facultatifs et servent uniquement à retrouver une analyse déjà lancée.</p>
+  <form method="get">
+    <div class="field-group">
+      <label for="{{ form.query.id_for_label }}">{{ form.query.label }}</label>
+      {{ form.query }}
+    </div>
+    <div class="field-group">
+      <label for="{{ form.status.id_for_label }}">{{ form.status.label }}</label>
+      {{ form.status }}
+    </div>
+    <div class="action-group">
+      <button type="submit">Filtrer</button>
+      <a class="button button-secondary" href="{% url 'analyses:list' %}">Réinitialiser</a>
+    </div>
+  </form>
+</section>
+{% endif %}
+
+<!-- ── RÉSULTATS ── -->
+<section class="list-section" aria-labelledby="analyses-resultats">
+  <h2 id="analyses-resultats">Runs de l’organisation</h2>
+  {% if analysis_rows %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">État</th>
+          <th scope="col">Étude</th>
+          <th scope="col">Instantané</th>
+          <th scope="col">Auteur</th>
+          <th scope="col">Date</th>
+          <th scope="col">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in analysis_rows %}
+        <tr>
+          <td><span aria-hidden="true">{{ row.symbol }}</span> {{ row.run.get_status_display }}</td>
+          <td>{{ row.run.study.code }} — {{ row.run.study.name }}</td>
+          <td>Version {{ row.run.snapshot.version }}</td>
+          <td>{{ row.run.initiated_by.email }}</td>
+          <td>{{ row.run.queued_at|date:"d/m/Y H:i" }}</td>
+          <td><a href="{% url 'analyses:detail' row.run.public_id %}">Ouvrir le suivi</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-panel">
+    <p class="eyebrow">Aucun résultat</p>
+    {% if has_any_analysis %}
+    <h2>Aucune analyse ne correspond aux filtres</h2>
+    <p>Modifiez les filtres ou affichez de nouveau toutes les analyses.</p>
+    <a class="button button-secondary" href="{% url 'analyses:list' %}">Afficher toutes les analyses</a>
+    {% else %}
+    <h2>Aucune analyse n’a encore été lancée</h2>
+    <p>Vous n’avez rien à saisir sur cette page. Pour créer un run, ouvrez un instantané approuvé puis choisissez « Lancer une analyse simulée ».</p>
+    {% if can_launch_analysis %}
+    <a class="button" href="{% url 'snapshots:list' %}">Choisir un instantané approuvé</a>
+    {% else %}
+    <a class="button button-secondary" href="{% url 'snapshots:list' %}">Consulter les instantanés</a>
+    {% endif %}
+    {% endif %}
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

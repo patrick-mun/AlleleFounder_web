@@ -1,7 +1,7 @@
 # Contrats d'intégration avec Effet_fondateur2
 
-**Statut :** frontière décidée, compilation locale d’aperçu implémentée ;
-adaptateur moteur non implémenté
+**Statut :** frontière décidée, compilation et orchestration simulée
+implémentées ; adaptateur du moteur réel non implémenté
 
 **Moteur audité :** paquet `effet-fondateur` 0.1.0, copie locale à la révision
 `192614ebe621` sur une branche de travail ; cette copie n'est pas une release à
@@ -138,6 +138,17 @@ Le worker recharge les objets, revérifie l'autorisation technique, prend un
 verrou/idempotency key, résout les références de stockage, recalcule les
 empreintes et prépare un dossier de travail non privilégié. Il lance ensuite la
 CLI avec une liste d'arguments, sans shell.
+
+**Décidé au lot 6 :** le prototype publie la demande dans une table de file
+PostgreSQL au sein de la même transaction que le `AnalysisRun`. Le worker est
+un processus Django séparé ; il réserve une tâche avec un bail borné, conserve
+chaque tentative et remet en file les baux expirés. Le message ne contient
+aucune charge scientifique. Cette implémentation est un port remplaçable : le
+broker institutionnel final reste à choisir avant préproduction.
+
+L'adaptateur `simulated-adapter/1` ne lance aucune CLI. Il vérifie uniquement
+l'intégrité des fichiers de l'instantané et produit quatre états d'étape
+synthétiques permettant de tester succès, échec, blocage, timeout et reprise.
 
 ## 7. Retour du moteur
 

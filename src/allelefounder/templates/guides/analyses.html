@@ -1,0 +1,44 @@
+{% extends "base_app.html" %}
+{% block title %}Aide — Analyses simulées — AlleleFounder{% endblock %}
+{% block content %}
+<!-- ── AIDE DU SUIVI DES ANALYSES ── -->
+<header class="page-heading">
+  <div>
+    <p class="eyebrow">Aide contextuelle</p>
+    <h1>Lancer et suivre une analyse simulée</h1>
+    <p>Cette étape vérifie l’orchestration asynchrone sans produire de résultat scientifique.</p>
+  </div>
+  {% if return_url %}<a class="button button-secondary" href="{{ return_url }}">Revenir à l’analyse</a>{% endif %}
+</header>
+
+<article class="guide-content">
+  <h2>Avant le lancement</h2>
+  <p>Seul un instantané approuvé peut être lancé. L’instantané fixe la révision de l’étude, les sources et les empreintes utilisées par le run.</p>
+
+  <h2>Scénarios disponibles</h2>
+  <dl>
+    <dt>Succès simulé</dt><dd>Les quatre contrôles techniques se terminent sans appeler le moteur.</dd>
+    <dt>Échec technique</dt><dd>La première tentative échoue ; une reprise permet de tester une seconde livraison.</dd>
+    <dt>Blocage contractuel</dt><dd>Le run s’arrête explicitement sans transformer l’absence de résultat en résultat négatif.</dd>
+    <dt>Délai dépassé</dt><dd>Le worker simule un dépassement de délai et conserve le diagnostic sûr.</dd>
+  </dl>
+
+  <h2>Comprendre les états</h2>
+  <ul>
+    <li><strong>En attente :</strong> la tâche durable attend un worker.</li>
+    <li><strong>En cours :</strong> un worker possède un bail temporaire.</li>
+    <li><strong>Réussie :</strong> le scénario technique est terminé ; ce n’est pas une conclusion scientifique.</li>
+    <li><strong>Échouée :</strong> une erreur technique a interrompu la tentative.</li>
+    <li><strong>Bloquée :</strong> une porte explicite interdit la poursuite.</li>
+    <li><strong>Non évaluée :</strong> l’étape n’a pas été exécutée à cause d’une étape antérieure.</li>
+  </ul>
+
+  <h2>Reprise et actualisation</h2>
+  <p>Une reprise conserve l’instantané et l’historique des tentatives. Elle ne modifie aucun paramètre scientifique. Le suivi se recharge volontairement : la page n’interroge pas le serveur en boucle.</p>
+
+  <aside class="message" aria-label="Limite du lot 6">
+    <strong>Limite actuelle</strong>
+    <p>Le moteur Effet_fondateur2 et les outils externes seront raccordés dans un lot distinct, depuis un worker scientifique isolé.</p>
+  </aside>
+</article>
+{% endblock %}

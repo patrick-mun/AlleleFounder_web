@@ -1,0 +1,51 @@
+{% extends "base_app.html" %}
+{% block title %}Plans résolus — AlleleFounder{% endblock %}
+{% block content %}
+<!-- ── LISTE DES PLANS ── -->
+<header class="page-heading">
+  <div>
+    <p class="eyebrow">{{ organization.name }}</p>
+    <h1>Plans résolus</h1>
+    <p>Chaque plan sépare le snapshot de données de la configuration scientifique versionnée et conserve ses décisions de revue.</p>
+  </div>
+  <div class="action-group">
+    <a class="button button-secondary" href="{% url 'snapshots:list' %}">Choisir un instantané</a>
+    <a class="button button-secondary" href="{% url 'analyses:list' %}">Voir les runs</a>
+  </div>
+</header>
+
+<!-- ── PLANS DU TENANT ── -->
+<section class="list-section">
+  <h2>Plans de l’organisation</h2>
+  {% if plans %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Étude</th>
+          <th scope="col">Snapshot</th>
+          <th scope="col">Profil</th>
+          <th scope="col">Release</th>
+          <th scope="col">État</th>
+          <th scope="col">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for plan in plans %}
+        <tr>
+          <td>{{ plan.study.code }}</td>
+          <td>Version {{ plan.snapshot.version }}</td>
+          <td>{{ plan.profile.code }} {{ plan.profile.version }}</td>
+          <td>{{ plan.engine_release.release_id }}</td>
+          <td>{{ plan.get_status_display }}</td>
+          <td><a href="{% url 'analyses:plan-detail' plan.public_id %}">Ouvrir la revue</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="empty-state">Aucun plan n’a encore été préparé dans cette organisation.</p>
+  {% endif %}
+</section>
+{% endblock %}

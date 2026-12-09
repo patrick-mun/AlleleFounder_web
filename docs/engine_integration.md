@@ -147,9 +147,19 @@ La tâche interne actuelle contient uniquement :
 - identifiant de compatibilité moteur ;
 - identifiant de corrélation.
 
-Après la correction 8, `resolved_analysis_plan_id` remplace
-`study_snapshot_id` et l’identifiant de compatibilité séparé : le plan référence
-déjà exactement le snapshot, la release moteur et leurs empreintes.
+Depuis la correction 8, `resolved_analysis_plan_id` porte le contrat de tout
+nouveau lancement : le plan référence déjà exactement le snapshot, la release
+moteur et leurs empreintes. `study_snapshot_id` reste présent pour les runs
+historiques et comme lien de lecture redondant contrôlé pour les nouveaux runs ;
+aucun objet historique n’est réécrit.
+
+**Décidé et implémenté à la correction 8 :** la préparation produit un document
+canonique compatible YAML, une résolution de références sans chemin physique
+et des empreintes séparées du registre, des affectations, des groupes, de la
+configuration et du plan complet. Un relecteur distinct approuve ces empreintes
+dans l’ordre, et le service de lancement refuse tout plan incomplet, refusé ou
+non approuvé. Le worker reste simulé et revérifie le lien plan–snapshot avant
+toute tentative.
 
 Le worker recharge les objets, revérifie l'autorisation technique, prend un
 verrou/idempotency key, résout les références de stockage, recalcule les
@@ -160,6 +170,24 @@ Le plan résolu référence un `AnalysisProfileVersion`, les
 `ReferenceAssetVersion` sélectionnées et un `EngineRelease`. L’analyste ne
 fournit ni URL de panel, ni chemin hôte, ni commande. L’infrastructure résout
 les emplacements approuvés après vérification de leur empreinte.
+
+**Décidé et implémenté à la correction 6 :** le catalogue global publie chaque
+profil avec une empreinte canonique de son graphe fermé, de sa configuration de
+base et de sa liste blanche de paramètres. Une release moteur n’est qualifiée
+qu’avec une révision Git complète, un digest OCI, l’empreinte des schémas
+publics, un adaptateur, un inventaire d’outils et au moins une compatibilité
+profil–assemblage. Le résolveur Django ne valide que cette enveloppe publique et
+n’importe aucune fonction du moteur. La validation autoritative par la CLI
+reste une responsabilité du worker à la correction 9.
+
+**Décidé et implémenté à la correction 7 :** une référence externe suit un
+cycle qualification, publication et retrait. Son manifest canonique conserve
+les fichiers constitutifs et leurs SHA-256 sous des clés logiques ; son contrat
+publié inclut la matrice exacte profil–release–assemblage. Le sélecteur analyste
+ne retourne que les références publiées pour le triplet demandé et le
+résolveur produit un document empreinté sans URL ni chemin d’infrastructure.
+Le stockage résoudra ces clés au moment de matérialiser le plan, sans exposer
+son adressage au navigateur.
 
 **Décidé au lot 6 :** le prototype publie la demande dans une table de file
 PostgreSQL au sein de la même transaction que le `AnalysisRun`. Le worker est

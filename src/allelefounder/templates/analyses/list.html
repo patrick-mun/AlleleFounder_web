@@ -14,6 +14,8 @@
     {% else %}
     <a class="button" href="{% url 'snapshots:list' %}">Voir les instantanés</a>
     {% endif %}
+    <a class="button button-secondary" href="{% url 'analyses:catalog' %}">Voir les profils et versions moteur</a>
+    <a class="button button-secondary" href="{% url 'analyses:plan-list' %}">Voir les plans résolus</a>
     <a class="button button-secondary" href="{% url 'guides-app:analyses' %}?next={{ request.get_full_path|urlencode }}">Aide sur les analyses</a>
   </div>
 </header>
@@ -79,7 +81,7 @@
     <a class="button button-secondary" href="{% url 'analyses:list' %}">Afficher toutes les analyses</a>
     {% else %}
     <h2>Aucune analyse n’a encore été lancée</h2>
-    <p>Vous n’avez rien à saisir sur cette page. Pour créer un run, ouvrez un instantané approuvé puis choisissez « Lancer une analyse simulée ».</p>
+    <p>Vous n’avez rien à saisir sur cette page. Pour créer un run, préparez puis faites approuver un plan depuis un instantané approuvé.</p>
     {% if can_launch_analysis %}
     <a class="button" href="{% url 'snapshots:list' %}">Choisir un instantané approuvé</a>
     {% else %}

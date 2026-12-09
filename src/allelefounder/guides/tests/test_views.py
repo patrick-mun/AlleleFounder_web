@@ -172,6 +172,16 @@ class GuideViewTests(TestCase):
         self.assertContains(response, "Un panel externe n’est pas un groupe local")
         self.assertContains(response, "colonnes cliniques et de génotype sont refusées")
 
+    def test_analysis_catalog_guide_explains_bounded_parameters(self) -> None:
+        self._activate_ready_member()
+
+        response = self.client.get(reverse("guides-app:analysis-catalog"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Comprendre le catalogue d’analyse")
+        self.assertContains(response, "liste blanche du profil")
+        self.assertContains(response, reverse("analyses:catalog"))
+
     def test_contextual_guide_returns_to_its_study_step(self) -> None:
         self._activate_ready_member()
         step_url = "/app/studies/synthetic-study/context/"

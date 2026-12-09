@@ -26,6 +26,18 @@
       <span>Comptes actifs</span>
       <strong>{{ active_accounts }}</strong>
     </li>
+    <li class="metric-card">
+      <span>Profils publiés</span>
+      <strong>{{ published_analysis_profiles }}</strong>
+    </li>
+    <li class="metric-card">
+      <span>Releases qualifiées</span>
+      <strong>{{ qualified_engine_releases }}</strong>
+    </li>
+    <li class="metric-card">
+      <span>Références publiées</span>
+      <strong>{{ published_reference_assets }}</strong>
+    </li>
   </ul>
   <section class="empty-panel">
     <p class="eyebrow">Actions de la plateforme</p>
@@ -40,6 +52,15 @@
       >
       <a class="button button-secondary" href="{% url 'admin:index' %}"
         >Ouvrir l’administration Django</a
+      >
+      <a class="button button-secondary" href="{% url 'admin:analyses_analysisprofileversion_changelist' %}"
+        >Publier les profils</a
+      >
+      <a class="button button-secondary" href="{% url 'admin:analyses_enginerelease_changelist' %}"
+        >Qualifier les releases</a
+      >
+      <a class="button button-secondary" href="{% url 'admin:analyses_referenceassetversion_changelist' %}"
+        >Publier les références</a
       >
     </div>
   </section>

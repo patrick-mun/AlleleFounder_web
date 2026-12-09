@@ -1,6 +1,6 @@
 # Plan correctif issu de l’audit fonctionnel
 
-**Statut :** orientation fonctionnelle décidée, corrections 1 à 4 implémentées
+**Statut :** orientation fonctionnelle décidée, corrections 1 à 6 implémentées
 
 **Date de consolidation :** 9 décembre 2026
 
@@ -377,6 +377,16 @@ et lient dans le manifest les empreintes originale et matérialisée.
 **Sortie :** un profil publié et une release moteur qualifiée produisent une
 configuration complète sur données synthétiques.
 
+**État :** implémentée le 9 décembre 2026. `AnalysisProfileVersion` publie une
+configuration de base, un graphe fermé et acyclique, les assemblages pris en
+charge et une liste blanche de paramètres analyste typés et bornés.
+`EngineRelease` conserve paquet, révision Git complète, digest OCI, empreinte
+des schémas publics, adaptateur et inventaire des outils. La compatibilité
+profil–release–assemblage est explicite. Publication, qualification et retrait
+sont transactionnels, auditables et conservent les empreintes historiques ; le
+résolveur synthétique refuse toute section ou option non autorisée. Aucun
+profil ni release réels ne sont prépubliés par la migration.
+
 ### Correction 7 — publier le catalogue de références externes
 
 - Créer `ReferenceAssetVersion` et son cycle de qualification.
@@ -386,6 +396,15 @@ configuration complète sur données synthétiques.
 **Sortie :** aucune URL ou chemin arbitraire n’entre dans le formulaire de
 lancement ; les empreintes des références sont résolues et enregistrées.
 
+**État :** implémentée le 9 décembre 2026. `ReferenceAssetVersion` distingue
+qualification, publication et retrait non destructif. Chaque version conserve
+usage, assemblage, population, liste d’échantillons versionnée, licence,
+fichiers constitutifs, emplacements logiques et empreintes canoniques. Une
+publication exige au moins une compatibilité exacte vers un triplet
+profil–release–assemblage encore qualifié. Le filtre analyste n’expose que ces
+versions compatibles ; aucune URL ni aucun chemin libre n’entre dans ce
+contrat. Aucun panel réel n’est prépublié par la migration.
+
 ### Correction 8 — créer le plan résolu et les approbations
 
 - Créer `ResolvedAnalysisPlan` et l’écran de revue.
@@ -394,6 +413,15 @@ lancement ; les empreintes des références sont résolues et enregistrées.
 
 **Sortie :** un run ne peut être demandé que depuis un plan immuable, complet,
 compatible et approuvé.
+
+**État :** implémentée le 9 décembre 2026. `ResolvedAnalysisPlan` sépare le
+snapshot approuvé de la configuration calculée, épingle profil, release,
+références, options autorisées et documents canoniques, puis conserve les
+empreintes du registre, des affectations, des groupes, de la configuration et
+du plan complet. Un relecteur distinct de l’analyste décide immuablement sur
+chaque SHA-256 exact ; le plan complet ne peut être approuvé qu’après les trois
+revues préalables. Les nouveaux runs exigent ce plan approuvé. Le champ ajouté
+à `AnalysisRun` reste nullable uniquement pour préserver les runs historiques.
 
 ### Correction 9 — raccorder le moteur réel
 

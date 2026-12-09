@@ -115,6 +115,12 @@ Les écarts à ne pas masquer sont :
   groupes témoins approuvés, jamais du statut clinique ou du génotype.
 - Un run réel référence un plan résolu immuable combinant snapshot, profil
   publié, références approuvées et release moteur qualifiée.
+- Les profils d’analyse et releases moteur sont des contrats globaux publiés
+  par l’administration de plateforme. Leur compatibilité porte sur une version
+  exacte et un assemblage ; leur retrait n’altère aucun usage historique.
+- Une option analyste n’est acceptée que si son chemin sous les paramètres
+  d’une étape, son type et ses bornes figurent dans la liste blanche empreintée
+  du profil. Les commandes, outils et politiques de sécurité restent interdits.
 - remplacement d'une source par désactivation datée du lien précédent et
   filiation explicite vers celui-ci ; l'ancienne version reste traçable selon
   la politique de rétention.
@@ -129,6 +135,14 @@ Les écarts à ne pas masquer sont :
   avec conservation des tentatives et distinction explicite de
   `NOT_EVALUATED` au niveau des étapes ;
 - aucune annulation n'est exposée tant qu'un protocole sûr n'est pas défini.
+- les références scientifiques externes sont globales, versionnées et
+  immuables après qualification ; leur publication exige une compatibilité
+  exacte profil–release–assemblage, et leur résolution ne transporte que des
+  clés logiques et des empreintes, jamais un chemin ou une URL analyste ;
+- tout nouveau run exige un plan résolu approuvé ; quatre décisions immuables
+  portent sur le registre, les affectations, les groupes et le plan complet,
+  avec séparation obligatoire entre l’auteur du plan et son relecteur ; les
+  runs historiques gardent un plan nul et ne sont jamais migrés artificiellement ;
 
 ## 4. Proposé
 

@@ -4,11 +4,13 @@
 <!-- ── LANCEMENT SIMULÉ ── -->
 <header class="page-heading">
   <div>
-    <p class="eyebrow">{{ snapshot.study.code }} · instantané {{ snapshot.version }}</p>
+    <p class="eyebrow">{{ snapshot.study.code }} · plan {{ plan.public_id|slice:":8" }}</p>
     <h1>Lancer une analyse simulée</h1>
     <p>La requête crée un run durable. Un worker séparé le prendra ensuite en charge.</p>
   </div>
   <div class="action-group">
+    <a class="button button-secondary" href="{% url 'analyses:catalog' %}">Voir le catalogue qualifié</a>
+    <a class="button button-secondary" href="{% url 'analyses:plan-detail' plan.public_id %}">Revenir au plan approuvé</a>
     <a class="button button-secondary" href="{% url 'guides-app:analyses' %}?next={{ request.get_full_path|urlencode }}">Aide sur les analyses</a>
     <a class="button button-secondary" href="{% url 'snapshots:detail' snapshot.public_id %}">Revenir à l’instantané</a>
   </div>
@@ -31,6 +33,12 @@
     <button type="submit">Mettre l’analyse en file</button>
   </form>
 </section>
+
+<!-- ── CONTRAT DE CONFIGURATION ── -->
+<aside class="message" aria-label="Configuration du futur plan">
+  <strong>Plan résolu approuvé</strong>
+  <p>Ce run référencera exactement le snapshot, le profil, la release, les références et la configuration empreintée du plan approuvé.</p>
+</aside>
 
 <!-- ── FRONTIÈRE SCIENTIFIQUE ── -->
 <aside class="message" aria-label="Frontière scientifique">

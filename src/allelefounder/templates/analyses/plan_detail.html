@@ -1,0 +1,83 @@
+{% extends "base_app.html" %}
+{% block title %}Plan {{ plan.public_id|slice:":8" }} — AlleleFounder{% endblock %}
+{% block content %}
+<!-- ── IDENTITÉ DU PLAN ── -->
+<header class="page-heading">
+  <div>
+    <p class="eyebrow">{{ plan.study.code }} · snapshot {{ plan.snapshot.version }}</p>
+    <h1>Plan résolu {{ plan.public_id|slice:":8" }}</h1>
+    <p>Empreinte complète : <code>{{ plan.content_sha256 }}</code></p>
+  </div>
+  <div class="action-group">
+    <span class="status">{{ plan.get_status_display }}</span>
+    <a class="button button-secondary" href="{% url 'analyses:plan-list' %}">Tous les plans</a>
+    {% if can_launch %}<a class="button" href="{% url 'analyses:launch' plan.public_id %}">Demander un run simulé</a>{% endif %}
+  </div>
+</header>
+
+<!-- ── CONTRATS RÉSOLUS ── -->
+<section class="settings-card list-section">
+  <p class="eyebrow">Provenance immuable</p>
+  <h2>Contrats du plan</h2>
+  <dl>
+    <dt>Snapshot approuvé</dt><dd>Version {{ plan.snapshot.version }} · <code>{{ plan.snapshot.manifest_sha256 }}</code></dd>
+    <dt>Profil publié</dt><dd>{{ plan.profile.code }} {{ plan.profile.version }} · <code>{{ plan.profile.content_sha256 }}</code></dd>
+    <dt>Release qualifiée</dt><dd>{{ plan.engine_release.release_id }} · <code>{{ plan.engine_release.content_sha256 }}</code></dd>
+    <dt>Assemblage</dt><dd>{{ plan.assembly }}</dd>
+    <dt>Configuration</dt><dd><code>{{ plan.configuration_sha256 }}</code></dd>
+    <dt>Références</dt><dd><code>{{ plan.references_sha256 }}</code></dd>
+  </dl>
+</section>
+
+<!-- ── RÉFÉRENCES ÉPINGLÉES ── -->
+<section class="list-section">
+  <h2>Références externes épinglées</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th scope="col">Usage</th><th scope="col">Version</th><th scope="col">SHA-256 publié</th></tr></thead>
+      <tbody>
+        {% for link in plan.reference_links.all %}
+        <tr><td>{{ link.get_usage_display }}</td><td>{{ link.reference_asset.code }} {{ link.reference_asset.version }}</td><td><code>{{ link.content_sha256 }}</code></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ── DÉCISIONS HUMAINES ── -->
+<section class="list-section">
+  <h2>Approbations sur empreintes exactes</h2>
+  {% if plan.created_by_id == request.user.id %}<p>La séparation des tâches interdit à la personne ayant préparé ce plan de l’approuver.</p>{% endif %}
+  {% for row in approval_rows %}
+  <article class="settings-card list-section">
+    <p class="eyebrow">{{ row.label }}</p>
+    <h3><code>{{ row.sha256 }}</code></h3>
+    {% if row.decision %}
+    <p>{{ row.decision.get_verdict_display }} par {{ row.decision.reviewer.email }} le {{ row.decision.created_at|date:"d/m/Y H:i" }}.</p>
+    {% if row.decision.justification %}<p>{{ row.decision.justification }}</p>{% endif %}
+    {% elif can_review %}
+    <form method="post" action="{% url 'analyses:plan-decide' plan.public_id %}">
+      {% csrf_token %}
+      <input type="hidden" name="kind" value="{{ row.kind }}" />
+      <input type="hidden" name="reviewed_sha256" value="{{ row.sha256 }}" />
+      <div class="field-group">
+        <label>Décision <select name="verdict"><option value="APPROVED">Approuver</option><option value="REJECTED">Refuser</option></select></label>
+      </div>
+      <div class="field-group">
+        <label>Justification en cas de refus <textarea name="justification" rows="3"></textarea></label>
+      </div>
+      <button type="submit">Enregistrer cette décision</button>
+    </form>
+    {% else %}
+    <p>Cette composante attend une décision d’un autre relecteur autorisé.</p>
+    {% endif %}
+  </article>
+  {% endfor %}
+</section>
+
+<!-- ── CONFIGURATION FINALE ── -->
+<section class="list-section">
+  <h2>Configuration finale empreintée</h2>
+  <pre><code>{{ plan.pipeline_yaml }}</code></pre>
+</section>
+{% endblock %}

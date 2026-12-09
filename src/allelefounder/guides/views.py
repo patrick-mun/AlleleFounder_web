@@ -92,6 +92,12 @@ def analyses_help(request: HttpRequest) -> HttpResponse:
     return render(request, "guides/analyses.html", _app_context(request))
 
 
+@app_access_required()
+def analysis_catalog_help(request: HttpRequest) -> HttpResponse:
+    """Explique la publication des profils et releases sans exécution scientifique."""
+    return render(request, "guides/analysis_catalog.html", _app_context(request))
+
+
 def _app_context(request: HttpRequest) -> dict[str, object]:
     return {
         "organization": request.organization,  # type: ignore[attr-defined]

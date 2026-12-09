@@ -40,7 +40,7 @@
   <h2>Instantané approuvé</h2>
   <p>Approuvé par {{ snapshot.approved_by.email }} le {{ snapshot.approved_at|date:"d/m/Y H:i" }}. Son contenu ne peut plus être modifié.</p>
   {% if can_write_snapshots %}
-  <a class="button" href="{% url 'analyses:launch' snapshot.public_id %}">Lancer une analyse simulée</a>
+  <a class="button" href="{% url 'analyses:plan-prepare' snapshot.public_id %}">Préparer un plan d’analyse</a>
   {% endif %}
 </section>
 {% endif %}

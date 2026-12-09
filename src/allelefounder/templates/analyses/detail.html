@@ -22,6 +22,7 @@
     <dt>Identifiant</dt><dd><code>{{ analysis_run.public_id }}</code></dd>
     <dt>Corrélation support</dt><dd><code>{{ analysis_run.correlation_id }}</code></dd>
     <dt>Scénario</dt><dd>{{ analysis_run.get_simulation_scenario_display }}</dd>
+    <dt>Plan résolu</dt><dd>{% if analysis_run.resolved_plan %}<a href="{% url 'analyses:plan-detail' analysis_run.resolved_plan.public_id %}">{{ analysis_run.resolved_plan.public_id }}</a>{% else %}Run historique antérieur aux plans résolus{% endif %}</dd>
     <dt>Tentatives</dt><dd>{{ analysis_run.attempt_count }}</dd>
     <dt>Adaptateur</dt><dd><code>{{ analysis_run.adapter_version }}</code></dd>
     <dt>Moteur scientifique</dt><dd>Non exécuté</dd>

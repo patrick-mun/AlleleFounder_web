@@ -37,11 +37,15 @@ dans le [plan correctif](docs/audit_corrections_plan.md). Il définit notamment
 les échantillons, le rapprochement des fichiers ACPA, les témoins locaux, les
 panels externes, les profils d’analyse et le plan résolu à approuver.
 
-Les corrections 1 à 5 sont implémentées dans l’arbre de travail : échantillons
+Les corrections 1 à 8 sont implémentées dans l’arbre de travail : échantillons
 biologiques, références externes, rapprochements confirmés et groupes
 analytiques versionnés avec import synthétique de témoins locaux. Les sources
 confirmées suivent désormais une qualification ACPA explicite avant d’entrer
-dans un nouveau snapshot.
+dans un nouveau snapshot. Le catalogue expose aussi les profils d’analyse
+publiés, les releases moteur qualifiées et les références externes compatibles
+résolues par clés logiques et empreintes. Tout nouveau run part d’un plan séparé
+du snapshot et approuvé par un autre relecteur sur quatre empreintes exactes,
+sans appeler le moteur réel.
 
 La cible initiale de déploiement est une installation institutionnelle sur
 l’infrastructure interne du CHU. L’architecture devra rester portable vers une

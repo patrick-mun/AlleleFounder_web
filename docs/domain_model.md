@@ -251,9 +251,10 @@ n’accepte que les deux allèles de la cible définie pour l’étude.
 
 ### AnalysisRun
 
-- Référence actuellement un `StudySnapshot` approuvé. Après le programme
-  correctif, il référence exactement un `ResolvedAnalysisPlan` approuvé, lequel
-  référence un unique snapshot approuvé.
+- Un nouveau run référence exactement un `ResolvedAnalysisPlan` approuvé,
+  lequel référence un unique snapshot approuvé. La relation directe au
+  snapshot reste conservée pour la lecture et la compatibilité des runs
+  historiques ; leur nouveau champ plan reste nul et n’est jamais réécrit.
 - Conserve initiateur, état, dates, identifiant de run moteur, version du paquet,
   révision Git, digest de l'image scientifique et empreinte de configuration.
 - États décidés au lot 6 : `QUEUED`, `RUNNING`, `FAILED`, `BLOCKED` et
@@ -267,11 +268,29 @@ n’accepte que les deux allèles de la cible définie pour l’étude.
 ### AnalysisProfileVersion, ReferenceAssetVersion et EngineRelease
 
 - `AnalysisProfileVersion` publie un graphe d’étapes immuable, ses paramètres,
-  ses dépendances et les modifications autorisées à l’analyste.
+  ses dépendances et les modifications autorisées à l’analyste. La publication
+  exige un graphe fermé, acyclique et cohérent avec les étapes de la
+  configuration de base, puis calcule une empreinte canonique.
 - `ReferenceAssetVersion` publie un panel, une carte ou une autre référence
   externe avec assemblage, usage, licence, empreintes et compatibilités.
+- Son cycle explicite est `DRAFT`, `QUALIFIED`, `PUBLISHED`, puis éventuellement
+  `WITHDRAWN`. La qualification fige les métadonnées et le manifest ; la
+  publication fige la matrice exacte vers `ProfileEngineCompatibility`.
+- Les fichiers constitutifs portent nom sûr, type média, taille, SHA-256 et clé
+  logique. Une URL ou un chemin physique n’appartient ni au modèle publié ni à
+  la résolution proposée à l’analyste.
 - `EngineRelease` identifie paquet, révision, schémas publics, digest de
   l’image scientifique, adaptateur et versions des outils externes.
+- `ProfileEngineCompatibility` déclare exactement le profil, la release et
+  l’assemblage compatibles. Une release ne peut être qualifiée sans au moins
+  une compatibilité vers un profil publié.
+- Les versions publiées ou qualifiées sont immuables. Leur retrait les exclut
+  des nouveaux plans sans supprimer leur contenu, leur empreinte ou leur
+  matrice de compatibilité.
+- Les paramètres analyste sont limités à des chemins
+  `stages.<étape>.parameters.<paramètre>` déclarés, typés et bornés. Les outils,
+  politiques interdites, chemins et commandes ne sont pas modifiables par ce
+  mécanisme.
 
 ### ResolvedAnalysisPlan
 
@@ -280,6 +299,11 @@ n’accepte que les deux allèles de la cible définie pour l’étude.
 - Conserve le `pipeline.yaml` résolu et les empreintes de toutes ses entrées.
 - Devient immuable à l’approbation ; tout changement crée un nouveau plan et
   un nouveau run.
+- Les décisions `REGISTRY`, `ASSIGNMENTS`, `GROUPS` et `PLAN` épinglent chacune
+  l’empreinte affichée, le verdict, le relecteur, son rôle et la date. La
+  décision du plan n’est possible qu’après les trois approbations préalables.
+- La séparation des tâches interdit à l’auteur du plan de l’approuver. Un refus
+  ferme le candidat et impose la préparation d’un nouvel objet.
 
 ### AnalysisStep
 

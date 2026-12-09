@@ -1,0 +1,94 @@
+{% extends "base_app.html" %}
+{% block title %}Analyse {{ analysis_run.public_id|slice:":8" }} — AlleleFounder{% endblock %}
+{% block content %}
+<!-- ── ÉTAT GLOBAL ── -->
+<header class="page-heading">
+  <div>
+    <p class="eyebrow">{{ analysis_run.study.code }} · instantané {{ analysis_run.snapshot.version }}</p>
+    <h1><span aria-hidden="true">{{ run_symbol }}</span> Analyse {{ analysis_run.get_status_display|lower }}</h1>
+    <p>{{ run_explanation }}</p>
+  </div>
+  <div class="action-group">
+    <a class="button button-secondary" href="{% url 'guides-app:analyses' %}?next={{ request.get_full_path|urlencode }}">Aide sur le suivi</a>
+    <a class="button button-secondary" href="{% url 'analyses:list' %}">Toutes les analyses</a>
+  </div>
+</header>
+
+<!-- ── PROVENANCE DU RUN ── -->
+<section class="settings-card list-section">
+  <p class="eyebrow">Provenance technique</p>
+  <h2>Identité du run</h2>
+  <dl>
+    <dt>Identifiant</dt><dd><code>{{ analysis_run.public_id }}</code></dd>
+    <dt>Corrélation support</dt><dd><code>{{ analysis_run.correlation_id }}</code></dd>
+    <dt>Scénario</dt><dd>{{ analysis_run.get_simulation_scenario_display }}</dd>
+    <dt>Tentatives</dt><dd>{{ analysis_run.attempt_count }}</dd>
+    <dt>Adaptateur</dt><dd><code>{{ analysis_run.adapter_version }}</code></dd>
+    <dt>Moteur scientifique</dt><dd>Non exécuté</dd>
+  </dl>
+  {% if analysis_run.error_code %}
+  <aside class="message" aria-label="Diagnostic sûr">
+    <strong>{{ analysis_run.error_code }}</strong>
+    <p>{{ analysis_run.safe_diagnostic }}</p>
+  </aside>
+  {% endif %}
+  {% if can_resume %}
+  <form method="post" action="{% url 'analyses:resume' analysis_run.public_id %}">
+    {% csrf_token %}
+    <button type="submit">Demander une reprise simulée</button>
+  </form>
+  {% endif %}
+</section>
+
+<!-- ── PROGRESSION PAR ÉTAPE ── -->
+<section class="list-section" aria-labelledby="progression-analyse">
+  <h2 id="progression-analyse">Progression</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Étape</th>
+          <th scope="col">État</th>
+          <th scope="col">Tentative</th>
+          <th scope="col">Explication</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in step_rows %}
+        <tr>
+          <td>{{ row.step.position }}. {{ row.step.label }}</td>
+          <td><span aria-hidden="true">{{ row.symbol }}</span> {{ row.step.get_status_display }}</td>
+          <td>{{ row.step.attempt_count|default:"—" }}</td>
+          <td>{{ row.step.safe_diagnostic|default:"En attente de traitement." }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ── HISTORIQUE DES TENTATIVES ── -->
+<section class="list-section" aria-labelledby="tentatives-analyse">
+  <h2 id="tentatives-analyse">Tentatives conservées</h2>
+  {% if analysis_run.attempts.all %}
+  <ul class="simple-list">
+    {% for attempt in analysis_run.attempts.all %}
+    <li>
+      <span>Tentative {{ attempt.number }} · {{ attempt.get_status_display }}</span>
+      <span class="status">{{ attempt.started_at|date:"d/m/Y H:i:s" }}</span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p>Aucune tentative n’a encore été prise en charge par le worker.</p>
+  {% endif %}
+</section>
+
+<!-- ── ACTUALISATION EXPLICITE ── -->
+{% if analysis_run.status == "QUEUED" or analysis_run.status == "RUNNING" %}
+<aside class="message" aria-label="Actualisation du suivi">
+  <strong>Suivi sans actualisation agressive</strong>
+  <p>Rechargez cette page lorsque vous souhaitez vérifier le nouvel état. Aucun traitement n’est lancé par cette page.</p>
+</aside>
+{% endif %}
+{% endblock %}

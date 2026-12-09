@@ -8,6 +8,10 @@ from allelefounder.accounts.tests.test_services import (
     MFAAdapterTests,
 )
 from allelefounder.accounts.tests.test_views import AccountViewTests
+from allelefounder.analyses.tests.test_services import (
+    AnalysisServiceTests,
+    ConcurrentAnalysisLaunchTests,
+)
 from allelefounder.common.tests.test_logging import SafeJsonFormatterTests
 from allelefounder.config.tests.test_environment import EnvironmentTests
 from allelefounder.config.tests.test_health import HealthTests
@@ -24,6 +28,8 @@ from allelefounder.studies.tests.test_views import StudyViewTests
 
 __all__ = [
     "AccessRequestServiceTests",
+    "AnalysisServiceTests",
+    "ConcurrentAnalysisLaunchTests",
     "EnvironmentTests",
     "HealthTests",
     "InvitationServiceTests",

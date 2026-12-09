@@ -174,10 +174,13 @@ l’étude.
 - Référence exactement un `StudySnapshot` approuvé.
 - Conserve initiateur, état, dates, identifiant de run moteur, version du paquet,
   révision Git, digest de l'image scientifique et empreinte de configuration.
-- États web proposés : `QUEUED`, `STARTING`, `RUNNING`, `WAITING_DECISION`,
-  `FAILED`, `SUCCEEDED`, `CANCEL_REQUESTED`, `CANCELLED`.
-- `CANCELLED` ne sera activé qu'après existence d'un protocole worker/moteur
-  sûr ; l'UI ne l'invente pas.
+- États décidés au lot 6 : `QUEUED`, `RUNNING`, `FAILED`, `BLOCKED` et
+  `SUCCEEDED`. L'état `BLOCKED` n'est ni un échec scientifique ni un succès.
+- Conserve une clé de lancement idempotente, un identifiant de corrélation et
+  le scénario synthétique employé. Les valeurs de version moteur et digest
+  indiquent explicitement `not-executed` dans ce lot.
+- `CANCELLED` reste interdit tant qu'un protocole worker/moteur sûr n'existe
+  pas ; l'interface ne propose aucune annulation fictive.
 
 ### AnalysisStep
 
@@ -187,6 +190,20 @@ l’étude.
   références aux audits. Les sorties brutes ne sont pas recopiées en colonnes
   métier.
 - `NOT_EVALUATED` est distinct de `SUCCEEDED` et de `SKIPPED`.
+
+### AnalysisAttempt et AnalysisTask
+
+- `AnalysisAttempt` conserve chaque prise en charge commencée, son numéro, son
+  identifiant de livraison, son état et un diagnostic filtré.
+- `AnalysisTask` est le message durable minimal du prototype. Il ne contient
+  aucune donnée génétique : seulement la relation interne vers le run, l'état
+  de livraison et un bail temporaire.
+- La création du run et de la tâche est atomique dans PostgreSQL. Un worker
+  séparé utilise `SELECT … FOR UPDATE SKIP LOCKED`; un bail expiré remet la
+  tâche en file après perte ou redémarrage du worker.
+- La file PostgreSQL est **décidée** pour le prototype synthétique. Le broker
+  institutionnel de préproduction reste **ouvert** avec la DSI et devra
+  préserver la même sémantique idempotente.
 
 ### HumanDecision
 

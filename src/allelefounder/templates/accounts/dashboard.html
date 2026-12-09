@@ -8,7 +8,7 @@
       {{ organization.name }} · {{ membership.get_role_display }}
     </p>
     <h1>Bonjour {{ user.first_name|default:user.email }}</h1>
-    <p>Préparez les études, leurs cibles et leurs familles.</p>
+    <p>Préparez les études et suivez leurs analyses simulées.</p>
   </div>
   {% if can_write_studies %}
   <a class="button" href="{% url 'studies:create' %}">Nouvelle étude</a>
@@ -18,18 +18,29 @@
 </header>
 <ul class="metric-grid">
   <li class="metric-card"><span>Études en brouillon</span><strong>{{ study_count }}</strong></li>
-  <li class="metric-card"><span>Analyses en cours</span><strong>0</strong></li>
+  <li class="metric-card"><span>Analyses en cours</span><strong>{{ running_analysis_count }}</strong></li>
   <li class="metric-card">
     <span>Décisions attendues</span><strong>0</strong>
   </li>
 </ul>
-<section class="empty-panel">
+<section class="list-section" aria-labelledby="analyses-recentes">
   <p class="eyebrow">Mes actions</p>
-  <h2>Préparer une étude</h2>
-  <p>
-    Commencez par le contexte et la variante cible, puis décrivez les familles
-    avec des identifiants synthétiques. Les sources seront ajoutées au lot 4.
-  </p>
-  <a class="button button-secondary" href="{% url 'studies:list' %}">Voir les études</a>
+  <h2 id="analyses-recentes">Analyses récentes</h2>
+  {% if recent_analyses %}
+  <ul class="simple-list">
+    {% for analysis in recent_analyses %}
+    <li>
+      <a href="{% url 'analyses:detail' analysis.public_id %}">{{ analysis.study.code }} · {{ analysis.get_status_display }}</a>
+      <span class="status">{{ analysis.queued_at|date:"d/m/Y H:i" }}</span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p>Aucune analyse n’a encore été lancée depuis un instantané approuvé.</p>
+  {% endif %}
+  <div class="action-group">
+    <a class="button button-secondary" href="{% url 'studies:list' %}">Voir les études</a>
+    <a class="button button-secondary" href="{% url 'analyses:list' %}">Voir les analyses</a>
+  </div>
 </section>
 {% endblock %}

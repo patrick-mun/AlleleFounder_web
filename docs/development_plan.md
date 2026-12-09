@@ -292,6 +292,10 @@ les fichiers générés, les limites et les blocages avant gel.
 
 ## Lot 6 — analyses asynchrones simulées
 
+**Terminé et vérifié le 8 décembre 2026 :** une file transactionnelle
+PostgreSQL alimente un worker applicatif séparé. L'adaptateur est entièrement
+simulé et n'importe ni n'exécute le moteur scientifique.
+
 ### Livrables
 
 - file de tâches choisie, worker applicatif séparé et adaptateur moteur factice.
@@ -428,6 +432,6 @@ aux données synthétiques, même si les lots fonctionnels sont terminés.
 
 ## Prochaine action recommandée
 
-Le lot 5 étant clos, préparer le lot 6 en choisissant la file de tâches et le
-protocole idempotent du worker applicatif simulé avant d'activer l'action de
-lancement depuis un instantané approuvé.
+Le lot 6 étant clos, préparer le lot 7 sans activer le moteur tant que la
+version publiée, la révision Git, le digest de l'image scientifique et les
+tests contractuels de la CLI ne sont pas arrêtés ensemble.

@@ -52,6 +52,35 @@ services:
       - evidence_data:/var/lib/allelefounder/evidence
       - snapshot_data:/var/lib/allelefounder/snapshots
 
+  worker:
+    build:
+      context: ../..
+      dockerfile: infra/docker/web.Dockerfile
+    command:
+      - python
+      - manage.py
+      - process_analysis_tasks
+      - --poll-interval
+      - "2"
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DJANGO_ALLOWED_HOSTS: localhost
+      DJANGO_DEBUG: "false"
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?DJANGO_SECRET_KEY is required}
+      DJANGO_SETTINGS_MODULE: allelefounder.config.settings.local
+      ALLELEFOUNDER_ANALYSIS_TASK_LEASE_SECONDS: 300
+      ALLELEFOUNDER_SNAPSHOT_STORAGE_ROOT: /var/lib/allelefounder/snapshots
+      POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB is required}
+      POSTGRES_HOST: db
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      POSTGRES_PORT: 5432
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER is required}
+    restart: unless-stopped
+    volumes:
+      - snapshot_data:/var/lib/allelefounder/snapshots:ro
+
 volumes:
   evidence_data:
   snapshot_data:

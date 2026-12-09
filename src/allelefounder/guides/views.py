@@ -80,6 +80,12 @@ def freeze_help(request: HttpRequest) -> HttpResponse:
     return render(request, "guides/freeze.html", _app_context(request))
 
 
+@app_access_required()
+def analyses_help(request: HttpRequest) -> HttpResponse:
+    """Explique la file, les états simulés, les tentatives et la reprise."""
+    return render(request, "guides/analyses.html", _app_context(request))
+
+
 def _app_context(request: HttpRequest) -> dict[str, object]:
     return {
         "organization": request.organization,  # type: ignore[attr-defined]
@@ -95,7 +101,7 @@ def _app_context(request: HttpRequest) -> dict[str, object]:
 def _safe_study_return_url(request: HttpRequest) -> str:
     """Accepte uniquement un retour relatif vers le parcours d'une étude."""
     candidate = request.GET.get("next", "")
-    if not candidate.startswith("/app/studies/"):
+    if not candidate.startswith(("/app/studies/", "/app/analyses/")):
         return ""
     if not url_has_allowed_host_and_scheme(
         url=candidate,

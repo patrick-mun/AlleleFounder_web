@@ -96,6 +96,14 @@ Les écarts à ne pas masquer sont :
 - preuve de génotype cible explicitement liée à une source active, versionnée et
   limitée aux allèles REF/ALT déclarés ; aucune donnée clinique ou familiale ne
   participe à sa détermination.
+- pour le lot 6 synthétique, file transactionnelle PostgreSQL consommée par un
+  processus worker séparé ; la création du run et du message est atomique, un
+  bail expiré permet la reprise après perte du worker et la livraison reste
+  idempotente ;
+- états de run simulés `QUEUED`, `RUNNING`, `SUCCEEDED`, `FAILED` et `BLOCKED`,
+  avec conservation des tentatives et distinction explicite de
+  `NOT_EVALUATED` au niveau des étapes ;
+- aucune annulation n'est exposée tant qu'un protocole sûr n'est pas défini.
 
 ## 4. Proposé
 
@@ -109,7 +117,8 @@ Les écarts à ne pas masquer sont :
   via l’adaptateur de la version épinglée du moteur ;
 - invitation privée, adresse vérifiée et MFA pour le premier pilote ;
 - identifiants internes opaques dans les tâches et les URLs ;
-- faux adaptateur moteur jusqu’au lot 6 inclus.
+- adaptateur du moteur réel à partir du lot 7, après publication d'une version
+  et d'un digest scientifique qualifiés ;
 - maquettes d'architecture utilisées comme référence de parcours et de
   hiérarchie visuelle ; textes publics, logo et domaine restent à valider.
 
@@ -134,7 +143,7 @@ par la migration initiale `accounts.0001_initial` avant toute migration métier.
 | Lot 2 | stratégie d’intégration future au SSO CHU ; la bibliothèque MFA/invitation est désormais décidée |
 | Lot 4 | le backend local, les formats synthétiques et l'absence de plafond applicatif arbitraire sont décidés ; les quotas d'infrastructure, le backend institutionnel, son chiffrement et la rétention restent bloquants avant préproduction |
 | Lot 5 | entrée publique supportée pour valider toutes les entrées V2 compilées |
-| Lot 6 | broker, sémantique de livraison, verrouillage et contrat de reprise |
+| Lot 6 | clôturé pour le prototype : file PostgreSQL, livraison avec bail, verrouillage et reprise idempotente ; le broker institutionnel reste à choisir avant préproduction |
 | Lot 7 | digest de l’image scientifique, manifeste de build et limites de ressources |
 | Préproduction | PostgreSQL, coffre de secrets, TLS, courrier et observabilité institutionnels |
 | Données réelles | RPO/RTO, conservation, suppression, responsabilités et validations de sécurité/juridiques |
@@ -149,6 +158,8 @@ par la migration initiale `accounts.0001_initial` avant toute migration métier.
 - API publique ;
 - suppression définitive et durée de conservation ;
 - annulation d’un run scientifique.
+- broker institutionnel final : la file PostgreSQL décidée au lot 6 est le
+  backend autonome du prototype, pas une décision d'exploitation CHU.
 
 Le backend de stockage institutionnel (objet ou équivalent interne), le
 chiffrement au repos, le scan antimalware réel et la politique de rétention sont

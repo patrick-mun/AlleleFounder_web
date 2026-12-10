@@ -1,0 +1,72 @@
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  width="1200"
+  height="360"
+  viewBox="0 0 1200 360"
+  role="img"
+  aria-labelledby="title description"
+>
+  <title id="title">Logo AlleleFounder — noyau fondateur</title>
+  <desc id="description">
+    Un monogramme AF entouré de points reliés évoque un noyau commun et plusieurs
+    populations.
+  </desc>
+  <defs>
+    <linearGradient id="core" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2b8b83" />
+      <stop offset="1" stop-color="#083f3e" />
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="360" rx="36" fill="#f4f7f6" />
+  <g stroke="#79aaa5" stroke-width="6" stroke-linecap="round">
+    <path d="M110 101 164 151" />
+    <path d="M228 86 193 145" />
+    <path d="M244 240 200 209" />
+    <path d="M100 250 151 211" />
+  </g>
+  <g fill="#e5f3f0" stroke="#176b68" stroke-width="6">
+    <circle cx="96" cy="87" r="24" />
+    <circle cx="240" cy="70" r="20" />
+    <circle cx="263" cy="253" r="26" />
+    <circle cx="83" cy="264" r="18" />
+  </g>
+  <circle cx="174" cy="192" r="82" fill="#083f3e" opacity="0.16" />
+  <g>
+    <circle cx="174" cy="180" r="82" fill="url(#core)" />
+    <text
+      x="174"
+      y="202"
+      fill="#fff"
+      font-family="Georgia, 'Times New Roman', serif"
+      font-size="62"
+      font-weight="700"
+      text-anchor="middle"
+    >
+      AF
+    </text>
+    <circle cx="229" cy="222" r="16" fill="#d6874a" />
+  </g>
+  <text
+    x="340"
+    y="170"
+    fill="#083f3e"
+    font-family="Georgia, 'Times New Roman', serif"
+    font-size="72"
+    font-weight="700"
+    letter-spacing="1.5"
+  >
+    ALLELEFOUNDER
+  </text>
+  <text
+    x="345"
+    y="220"
+    fill="#5f777b"
+    font-family="Inter, Arial, sans-serif"
+    font-size="25"
+    font-style="italic"
+    font-weight="600"
+    letter-spacing="0.5"
+  >
+    Application de génétique des populations
+  </text>
+</svg>

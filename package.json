@@ -5,7 +5,7 @@
     "format:check": "prettier --check 'src/**/*.css' 'tooling/*.mjs' 'stylelint.config.mjs'",
     "lint:html": "html-validate 'src/**/*.html'",
     "lint:css": "stylelint 'src/**/*.css'",
-    "lint:web": "npm run format:check && npm run lint:html && npm run lint:css && node tooling/check-html.mjs src/allelefounder/templates && node tooling/check-css.mjs src/allelefounder/static && node tooling/check-dead-code.mjs src --ignore helptext,errorlist,auth-body-login,is-auth-animation-pending"
+    "lint:web": "npm run format:check && npm run lint:html && npm run lint:css && node tooling/check-html.mjs src/allelefounder/templates && node tooling/check-css.mjs src/allelefounder/static && node tooling/check-dead-code.mjs src --ignore helptext,errorlist,auth-body-login,auth-body-mfa,is-auth-animation-pending"
   },
   "devDependencies": {
     "html-validate": "9.7.2",

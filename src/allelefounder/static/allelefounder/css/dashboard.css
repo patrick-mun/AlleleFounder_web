@@ -1,0 +1,295 @@
+/* ============================================================
+   dashboard.css
+   Rôle : hiérarchie opérationnelle de la vue d’ensemble authentifiée.
+   Pages concernées : tableau de bord d’une organisation.
+   ============================================================ */
+
+/* ── EN-TÊTE ───────────────────────────────
+   Rassemble le contexte utilisateur et l’action principale dans une carte.
+   Le contenu métier reste identique pour tous les rôles autorisés.
+*/
+.dashboard-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-5);
+  margin-bottom: var(--space-5);
+  padding: var(--space-6);
+  background: var(--color-surface);
+  border: var(--border-thin) solid var(--color-line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+}
+
+.dashboard-heading > div {
+  min-width: 0;
+}
+
+.dashboard-heading h1 {
+  margin-bottom: var(--space-3);
+  font-size: var(--text-dashboard-title);
+  overflow-wrap: anywhere;
+}
+
+.dashboard-heading p:last-child {
+  max-width: var(--content-copy);
+  margin-bottom: 0;
+  color: var(--color-muted);
+}
+
+.dashboard-primary-action {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+/* ── INDICATEURS ───────────────────────────
+   Les valeurs circulaires rappellent la composition de connexion sans
+   transformer les indicateurs existants en nouvelles conclusions métier.
+*/
+.dashboard-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-4);
+  margin-bottom: var(--space-5);
+}
+
+.dashboard-metric-card {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-width: 0;
+  padding: var(--space-4);
+  font-weight: 700;
+  background: var(--color-surface);
+  border: var(--border-thin) solid var(--color-line);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card);
+}
+
+.dashboard-metric-value {
+  display: inline-flex;
+  flex: 0 0 var(--space-8);
+  align-items: center;
+  justify-content: center;
+  width: var(--space-8);
+  height: var(--space-8);
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  color: var(--color-brand-deep);
+  background: var(--color-brand-soft);
+  border-radius: var(--radius-round);
+  box-shadow: var(--shadow-card);
+}
+
+/* ── AVANCEMENT DES ÉTUDES ─────────────────
+   Représente uniquement les huit étapes documentées dans le portail. Les
+   libellés restent visibles afin que la couleur ne porte jamais seule l’état.
+*/
+.dashboard-progress {
+  margin-bottom: var(--space-6);
+  padding: var(--space-5);
+  background: var(--color-surface);
+  border: var(--border-thin) solid var(--color-line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+}
+
+.dashboard-progress-list {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.dashboard-progress-card {
+  padding: var(--space-4);
+  background: var(--color-canvas);
+  border: var(--border-thin) solid var(--color-line);
+  border-radius: var(--radius-md);
+}
+
+.dashboard-progress-heading,
+.dashboard-progress-action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.dashboard-progress-heading > div {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.dashboard-progress-heading a {
+  font-size: var(--text-lg);
+  font-weight: 800;
+}
+
+.dashboard-progress-heading span,
+.dashboard-progress-summary,
+.dashboard-progress-meta {
+  margin-bottom: 0;
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+}
+
+.dashboard-progress-summary {
+  flex: 0 0 auto;
+  text-align: right;
+}
+
+.dashboard-progress-heading strong {
+  display: block;
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  line-height: var(--line-compact);
+  color: var(--color-brand-deep);
+}
+
+.dashboard-progress-steps {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin: var(--space-4) 0;
+}
+
+.dashboard-progress-steps li {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  text-align: center;
+  color: var(--color-muted);
+  background: var(--color-surface);
+  border: var(--border-thin) solid var(--color-line);
+  border-radius: var(--radius-sm);
+}
+
+.dashboard-step-number {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--space-6);
+  height: var(--space-6);
+  font-size: var(--text-sm);
+  border-radius: var(--radius-round);
+}
+
+.dashboard-progress-steps li[data-state="complete"] {
+  color: var(--color-brand-deep);
+  background: var(--color-brand-soft);
+  border-color: var(--color-brand-mist);
+}
+
+.dashboard-step-number[data-state="complete"] {
+  color: var(--color-surface);
+  background: var(--color-brand);
+}
+
+.dashboard-progress-steps li[data-state="current"] {
+  color: var(--color-ink);
+  background: var(--color-accent-soft);
+  border-color: var(--color-accent);
+}
+
+.dashboard-step-number[data-state="current"] {
+  color: var(--color-surface);
+  background: var(--color-accent);
+}
+
+.dashboard-progress-action {
+  padding-top: var(--space-3);
+  border-top: var(--border-thin) solid var(--color-line);
+}
+
+.dashboard-progress-action .button {
+  flex: 0 0 auto;
+}
+
+/* ── ACTIVITÉ RÉCENTE ──────────────────────
+   Structure les runs existants par étude, état et date. La couleur complète
+   toujours un libellé afin que le statut ne dépende jamais d’elle seule.
+*/
+.dashboard-activity {
+  padding: var(--space-5);
+  background: var(--color-surface);
+  border: var(--border-thin) solid var(--color-line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+}
+
+.dashboard-section-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-bottom: var(--space-4);
+}
+
+.dashboard-section-heading h2 {
+  margin-bottom: 0;
+}
+
+.dashboard-activity-list {
+  display: grid;
+}
+
+.dashboard-activity-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-3) 0;
+  border-top: var(--border-thin) solid var(--color-line);
+}
+
+.dashboard-activity-name {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.dashboard-activity-name a {
+  font-weight: 800;
+}
+
+.dashboard-activity-name span,
+.dashboard-activity-item time {
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+}
+
+.dashboard-status {
+  display: inline-flex;
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: 800;
+  border-radius: var(--radius-round);
+}
+
+.dashboard-status[data-status="SUCCEEDED"] {
+  color: var(--color-brand-dark);
+  background: var(--color-brand-soft);
+}
+
+.dashboard-status[data-status="FAILED"],
+.dashboard-status[data-status="BLOCKED"] {
+  color: var(--color-danger);
+  background: var(--color-danger-soft);
+}
+
+.dashboard-status[data-status="QUEUED"],
+.dashboard-status[data-status="RUNNING"] {
+  color: var(--color-ink);
+  background: var(--color-accent-soft);
+}
+
+.dashboard-empty {
+  margin-bottom: 0;
+  padding: var(--space-5);
+  color: var(--color-muted);
+  background: var(--color-canvas);
+  border-radius: var(--radius-md);
+}

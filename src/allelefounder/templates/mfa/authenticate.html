@@ -1,0 +1,106 @@
+{% extends "mfa/base_entrance.html" %}
+{% load static %}
+
+{% block head_title %}Vérification en deux étapes{% endblock %}
+
+{% block body_class %}auth-body auth-body-login auth-body-mfa{% endblock %}
+
+{% block extra_head %}
+  <link
+    rel="stylesheet"
+    href="{% static 'allelefounder/css/login.css' %}"
+  />
+  <script
+    type="module"
+    src="{% static 'allelefounder/js/mfa-authenticate.js' %}"
+  ></script>
+{% endblock %}
+
+{% block auth_header %}
+  <header class="visually-hidden" aria-label="Contexte de vérification">
+    <p>AlleleFounder — Vérification en deux étapes</p>
+  </header>
+{% endblock %}
+
+{% block auth_intro %}
+  {% include "allauth/components/_auth_brand_intro.html" %}
+{% endblock %}
+
+{% block content %}
+  <!-- ── VÉRIFICATION EN DEUX ÉTAPES ── -->
+  <header class="auth-panel-header" aria-label="Vérification du compte">
+    <div>
+      <h1>Vérification en deux étapes</h1>
+      <p>
+        Saisissez le code d’authentification généré par votre application.
+      </p>
+    </div>
+    {% include "allauth/components/_auth_help_link.html" %}
+  </header>
+  {% url 'mfa_authenticate' as authenticate_url %}
+  <form
+    class="auth-login-form auth-mfa-form"
+    method="post"
+    action="{{ authenticate_url }}"
+  >
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    <div class="auth-field">
+      <label for="mfa-code">Code d’authentification</label>
+      {{ form.code.errors }}
+      <input
+        id="mfa-code"
+        type="text"
+        name="{{ form.code.html_name }}"
+        value="{{ form.code.value|default_if_none:'' }}"
+        autocomplete="one-time-code"
+        placeholder="Votre code"
+        required
+      />
+    </div>
+    <button class="auth-login-submit" type="submit">
+      Vérifier et continuer
+    </button>
+  </form>
+  {% if "webauthn" in MFA_SUPPORTED_TYPES %}
+    <div class="auth-divider" aria-hidden="true"><span>ou</span></div>
+    <button
+      class="auth-passkey-button js-mfa-webauthn"
+      id="mfa-webauthn-authenticate"
+      type="button"
+      form="webauthn-form"
+      data-credential-id="{{ webauthn_form.credential.auto_id }}"
+      data-options-id="js-data"
+    >
+      Utiliser une clé secrète
+    </button>
+  {% endif %}
+  <button
+    class="auth-cancel-button"
+    type="submit"
+    form="logout-from-stage"
+  >
+    Annuler
+  </button>
+  {% if "webauthn" in MFA_SUPPORTED_TYPES %}
+    <form
+      id="webauthn-form"
+      method="post"
+      action="{{ authenticate_url }}"
+    >
+      {% csrf_token %}
+      {{ webauthn_form.credential }}
+      <button type="submit" hidden>Valider la clé de sécurité</button>
+    </form>
+    {{ js_data|json_script:"js-data" }}
+    {% include "mfa/webauthn/snippets/scripts.html" %}
+  {% endif %}
+  <form
+    id="logout-from-stage"
+    method="post"
+    action="{% url 'account_logout' %}"
+  >
+    <input type="hidden" name="next" value="{% url 'account_login' %}" />
+    {% csrf_token %}
+  </form>
+{% endblock %}

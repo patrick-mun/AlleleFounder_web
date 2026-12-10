@@ -27,6 +27,10 @@
 - `HTML-VALIDATE-DJANGO-02` : `long-title` est désactivée, car le validateur
   compte les balises de bloc Django comme du texte. Le format et la longueur
   des titres rendus restent vérifiés en revue de page.
+- `HTML-VALIDATE-ALLAUTH-03` : le bouton de connexion WebAuthn conserve
+  l’identifiant `passkey_login` imposé par le script django-allauth. La
+  dérogation locale à `HTML-30` est limitée à ce raccordement tiers et protégée
+  par un test de rendu.
 
 ## Outillage
 
@@ -41,5 +45,6 @@ relecture manuelle. Prettier reste obligatoire pour CSS et outillage JavaScript.
 
 Le contrôle de code mort ignore `helptext` et `errorlist`, classes générées à
 l’exécution par les formulaires Django et django-allauth. Il ignore également
-`auth-body-login` et `is-auth-animation-pending`, injectées par un bloc Django
-et par la présence du paramètre public `intro=1` sur la page de connexion.
+`auth-body-login`, `auth-body-mfa` et `is-auth-animation-pending`, injectées par
+des blocs Django et par la présence du paramètre public `intro=1` sur la page de
+connexion.

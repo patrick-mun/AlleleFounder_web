@@ -9,6 +9,11 @@
       content="AlleleFounder organise des études familiales et la traçabilité de leurs analyses."
     />
     {% load static %}
+    <link
+      rel="icon"
+      href="{% static 'allelefounder/images/brand/allelefounder-mark.svg' %}"
+      type="image/svg+xml"
+    />
     <link rel="stylesheet" href="{% static 'allelefounder/css/tokens.css' %}" />
     <link rel="stylesheet" href="{% static 'allelefounder/css/base.css' %}" />
   </head>
@@ -18,7 +23,13 @@
     <!-- ── EN-TÊTE PUBLIC ── -->
     <header class="public-header">
       <nav class="public-nav" aria-label="Navigation principale">
-        <a class="brand" href="{% url 'home' %}">AlleleFounder</a>
+        <a class="brand brand-logo-link" href="{% url 'home' %}">
+          <img
+            class="brand-logo brand-logo-public"
+            src="{% static 'allelefounder/images/brand/allelefounder-logo.svg' %}"
+            alt="AlleleFounder — Application de génétique des populations"
+          />
+        </a>
         <ul class="public-nav-list">
           <li><a href="{% url 'home' %}#fonctionnement">Fonctionnement</a></li>
           <li><a href="{% url 'home' %}#securite">Sécurité</a></li>

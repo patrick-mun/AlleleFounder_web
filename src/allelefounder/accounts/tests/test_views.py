@@ -19,6 +19,7 @@ from allelefounder.accounts.models import (
     User,
 )
 from allelefounder.accounts.services import issue_invitation
+from allelefounder.studies.models import Study
 
 
 class AccountViewTests(TestCase):
@@ -45,11 +46,15 @@ class AccountViewTests(TestCase):
 
         self.assertContains(home, "Explorer un possible effet fondateur")
         self.assertContains(home, reverse("accounts:access-request"))
+        self.assertContains(home, "allelefounder-mark.svg")
+        self.assertContains(home, "allelefounder-logo.svg")
         self.assertContains(
             home,
             f"{reverse('account_login')}?intro=1",
         )
         self.assertContains(login, "ALLELEFOUNDER")
+        self.assertContains(login, "allelefounder-mark.svg")
+        self.assertContains(login, "allelefounder-logo-inverse.svg")
         self.assertContains(login, "Application de génétique des populations")
         self.assertContains(login, "Ouvrir le guide d’utilisation")
         self.assertNotContains(login, "Bienvenue sur")
@@ -63,6 +68,45 @@ class AccountViewTests(TestCase):
         self.assertContains(response, 'name="password"')
         self.assertContains(response, reverse("guides-public:login"))
         self.assertContains(response, reverse("accounts:access-request"))
+
+    def test_passkey_login_button_is_wired_to_webauthn_form(self) -> None:
+        response = self.client.get(reverse("account_login"))
+
+        self.assertContains(response, 'id="passkey_login"')
+        self.assertContains(response, 'form="mfa_login"')
+        self.assertContains(response, 'id="mfa_login"')
+        self.assertContains(response, 'id="mfa_credential"')
+        self.assertContains(response, '"login": "passkey_login"')
+        self.assertContains(response, '"credential": "mfa_credential"')
+        self.assertNotContains(response, 'id="passkey-login"')
+
+    def test_mfa_authentication_matches_the_login_interface(self) -> None:
+        organization = Organization.objects.create(name="Laboratoire Alpha")
+        user, _membership = self._ready_user(
+            "researcher@example.test",
+            organization,
+            Membership.Role.READER,
+        )
+
+        login = self.client.post(
+            reverse("account_login"),
+            {"login": user.email, "password": "long-test-password-2026"},
+        )
+
+        self.assertRedirects(
+            login,
+            reverse("mfa_authenticate"),
+            fetch_redirect_response=False,
+        )
+        response = self.client.get(reverse("mfa_authenticate"))
+        self.assertContains(response, "Vérification en deux étapes")
+        self.assertContains(response, "ALLELEFOUNDER")
+        self.assertContains(response, 'id="mfa-code"')
+        self.assertContains(response, 'name="code"')
+        self.assertContains(response, "Vérifier et continuer")
+        self.assertContains(response, "Utiliser une clé secrète")
+        self.assertContains(response, "Ouvrir le guide d’utilisation")
+        self.assertNotContains(response, "is-auth-animation-pending")
 
     def test_public_access_request_sends_receipt_without_creating_user(self) -> None:
         with self.captureOnCommitCallbacks(execute=True):
@@ -250,6 +294,58 @@ class AccountViewTests(TestCase):
 
         self.assertEqual(response.status_code, 302)
         self.assertEqual(response.url, reverse("mfa_activate_totp"))
+
+    def test_dashboard_presents_the_operational_summary(self) -> None:
+        organization = Organization.objects.create(name="Laboratoire Alpha")
+        user, _membership = self._ready_user(
+            "researcher@example.test",
+            organization,
+            Membership.Role.ANALYST,
+        )
+        user.first_name = "Camille"
+        user.save(update_fields=("first_name",))
+        Study.objects.create(
+            organization=organization,
+            code="SYNTH-01",
+            name="Étude synthétique",
+            assembly=Study.Assembly.GRCH38,
+            created_by=user,
+        )
+        self.client.force_login(user)
+
+        response = self.client.get(reverse("accounts:dashboard"))
+
+        self.assertContains(response, "allelefounder-mark.svg")
+        self.assertContains(response, "allelefounder-logo-inverse.svg")
+        self.assertContains(response, "Bonjour Camille")
+        self.assertContains(response, "ALLELEFOUNDER")
+        self.assertContains(response, reverse("accounts:profile"))
+        self.assertContains(response, "Changer d’utilisateur")
+        self.assertNotContains(response, reverse("accounts:team"))
+        self.assertContains(response, "nav-icon-overview")
+        self.assertContains(response, "nav-icon-studies")
+        self.assertContains(response, "nav-icon-analyses")
+        self.assertContains(response, "nav-icon-decisions")
+        self.assertContains(response, "nav-icon-help")
+        self.assertContains(response, 'class="app-workspace"')
+        self.assertNotContains(response, 'class="app-header"')
+        self.assertContains(response, "Avancement opérationnel")
+        self.assertContains(response, "Études à poursuivre")
+        self.assertContains(response, "Dernières analyses")
+        self.assertContains(response, "+ Nouvelle étude")
+        self.assertContains(response, "Étude suivie")
+        self.assertContains(response, "Prêtes à vérifier")
+        self.assertContains(response, "Avec instantané approuvé")
+        self.assertContains(response, "1 sur 8")
+        self.assertContains(response, "Étape à poursuivre : Cible")
+        self.assertContains(
+            response,
+            reverse("studies:target", args=(organization.studies.get().public_id,)),
+        )
+        self.assertContains(response, 'aria-current="page"')
+        self.assertContains(response, ">Décisions</span>")
+        self.assertNotContains(response, "en brouillon")
+        self.assertNotContains(response, "Décisions — lot 8")
 
     def test_platform_dashboard_keeps_superuser_outside_organizations(self) -> None:
         superuser = User.objects.create_superuser(
@@ -470,7 +566,9 @@ class AccountViewTests(TestCase):
         self.assertContains(response, "required")
         self.assertContains(response, reverse("guides-public:recover-access"))
 
-    def test_team_is_isolated_to_active_organization(self) -> None:
+    def test_team_information_in_profile_is_isolated_to_active_organization(
+        self,
+    ) -> None:
         alpha = Organization.objects.create(name="Laboratoire Alpha")
         beta = Organization.objects.create(name="Laboratoire Bêta")
         user, _ = self._ready_user("reader@example.test", alpha, Membership.Role.READER)
@@ -488,10 +586,22 @@ class AccountViewTests(TestCase):
         session["active_organization"] = str(beta.public_id)
         session.save()
 
-        response = self.client.get(reverse("accounts:team"))
+        response = self.client.get(reverse("accounts:profile"))
 
+        self.assertContains(response, "Équipe")
         self.assertContains(response, beta_member.email)
         self.assertNotContains(response, alpha_member.email)
+
+    def test_legacy_team_page_redirects_to_profile(self) -> None:
+        organization = Organization.objects.create(name="Laboratoire Alpha")
+        user, _ = self._ready_user(
+            "reader@example.test", organization, Membership.Role.READER
+        )
+        self.client.force_login(user)
+
+        response = self.client.get(reverse("accounts:team"))
+
+        self.assertRedirects(response, reverse("accounts:profile"))
 
     def test_foreign_organization_selection_returns_not_found(self) -> None:
         alpha = Organization.objects.create(name="Laboratoire Alpha")
@@ -549,7 +659,7 @@ class AccountViewTests(TestCase):
                 {"email": "invitee@example.test", "role": Membership.Role.ANALYST},
             )
 
-        self.assertRedirects(response, reverse("accounts:team"))
+        self.assertRedirects(response, reverse("accounts:profile"))
 
     def test_administrator_can_change_role_in_active_organization(self) -> None:
         organization = Organization.objects.create(name="Laboratoire Alpha")
@@ -577,7 +687,7 @@ class AccountViewTests(TestCase):
                 {"role": Membership.Role.REVIEWER},
             )
 
-        self.assertRedirects(response, reverse("accounts:team"))
+        self.assertRedirects(response, reverse("accounts:profile"))
         membership.refresh_from_db()
         self.assertEqual(membership.role, Membership.Role.REVIEWER)
         self.assertEqual(member.email, "member@example.test")

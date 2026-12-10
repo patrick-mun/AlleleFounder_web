@@ -19,21 +19,7 @@
 {% endblock %}
 
 {% block auth_intro %}
-  <!-- ── PRÉSENTATION DE LA CONNEXION ── -->
-  <aside class="auth-intro auth-login-intro" aria-label="Présentation d’AlleleFounder">
-    <div class="auth-title-orb">
-      <div class="auth-title-content">
-        <p class="auth-welcome-title">
-          <strong>ALLELEFOUNDER</strong>
-        </p>
-        <p class="auth-welcome-subtitle">
-          Application de génétique des populations
-        </p>
-      </div>
-    </div>
-    <span class="auth-orb auth-orb-main" aria-hidden="true"></span>
-    <span class="auth-orb auth-orb-bottom" aria-hidden="true"></span>
-  </aside>
+  {% include "allauth/components/_auth_brand_intro.html" %}
 {% endblock %}
 
 {% block content %}
@@ -43,27 +29,7 @@
       <h1 id="auth-login-title">Connexion</h1>
       <p>Utilisez l’adresse professionnelle associée à votre invitation.</p>
     </div>
-    <a
-      class="auth-help-link"
-      href="{% url 'guides-public:login' %}"
-      title="Guide d’utilisation"
-    >
-      <svg
-        class="auth-help-icon"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="1.8"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        aria-hidden="true"
-        focusable="false"
-      >
-        <path d="M2 3h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"></path>
-        <path d="M22 3h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"></path>
-      </svg>
-      <span class="visually-hidden">Ouvrir le guide d’utilisation</span>
-    </a>
+    {% include "allauth/components/_auth_help_link.html" %}
   </header>
   {% url 'account_login' as login_url %}
   <form class="auth-login-form" method="post" action="{{ login_url }}">
@@ -100,11 +66,12 @@
   </form>
   {% if PASSKEY_LOGIN_ENABLED %}
     <div class="auth-divider" aria-hidden="true"><span>ou</span></div>
+    <!-- [html-validate-disable-next id-pattern] -->
     <button
       class="auth-passkey-button"
       type="submit"
       form="mfa_login"
-      id="passkey-login"
+      id="passkey_login"
     >
       Se connecter avec une clé d’accès
     </button>
@@ -124,6 +91,6 @@
 {% block extra_body %}
   {{ block.super }}
   {% if PASSKEY_LOGIN_ENABLED %}
-    {% include "mfa/webauthn/snippets/login_script.html" with button_id="passkey-login" %}
+    {% include "mfa/webauthn/snippets/login_script.html" %}
   {% endif %}
 {% endblock %}

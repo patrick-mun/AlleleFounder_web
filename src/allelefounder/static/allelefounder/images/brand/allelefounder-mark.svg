@@ -1,0 +1,119 @@
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  width="128"
+  height="128"
+  viewBox="0 0 128 128"
+  role="img"
+  aria-labelledby="mark-title mark-description"
+>
+  <title id="mark-title">AlleleFounder</title>
+  <desc id="mark-description">
+    Monogramme AF entouré de quatre populations reliées.
+  </desc>
+  <defs>
+    <radialGradient id="mark-core" cx="28%" cy="22%" r="78%">
+      <stop offset="0" stop-color="#2b8b83" />
+      <stop offset="0.5" stop-color="#176b68" />
+      <stop offset="1" stop-color="#083f3e" />
+    </radialGradient>
+    <radialGradient id="mark-satellite" cx="32%" cy="25%" r="78%">
+      <stop offset="0" stop-color="#fff" />
+      <stop offset="0.58" stop-color="#e5f3f0" />
+      <stop offset="1" stop-color="#79aaa5" />
+    </radialGradient>
+    <radialGradient id="mark-accent" cx="30%" cy="22%" r="78%">
+      <stop offset="0" stop-color="#fff1e4" />
+      <stop offset="0.42" stop-color="#d6874a" />
+      <stop offset="1" stop-color="#a6532f" />
+    </radialGradient>
+    <linearGradient id="mark-letter" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" />
+      <stop offset="0.62" stop-color="#fff" />
+      <stop offset="1" stop-color="#cfddda" />
+    </linearGradient>
+    <filter
+      id="mark-core-shadow"
+      x="15"
+      y="15"
+      width="105"
+      height="110"
+      filterUnits="userSpaceOnUse"
+    >
+      <feDropShadow
+        dx="0"
+        dy="5"
+        stdDeviation="4"
+        flood-color="#083f3e"
+        flood-opacity="0.32"
+      />
+    </filter>
+    <filter
+      id="mark-satellite-shadow"
+      x="0"
+      y="0"
+      width="128"
+      height="128"
+      filterUnits="userSpaceOnUse"
+    >
+      <feDropShadow
+        dx="0"
+        dy="2"
+        stdDeviation="1.5"
+        flood-color="#083f3e"
+        flood-opacity="0.24"
+      />
+    </filter>
+    <filter
+      id="mark-letter-depth"
+      x="28"
+      y="35"
+      width="75"
+      height="65"
+      filterUnits="userSpaceOnUse"
+    >
+      <feDropShadow
+        dx="2"
+        dy="2.5"
+        stdDeviation="1.2"
+        flood-color="#021f1f"
+        flood-opacity="0.7"
+      />
+    </filter>
+  </defs>
+  <g fill="none" stroke="#79aaa5" stroke-width="6" stroke-linecap="round">
+    <path d="M28 29 43 43" />
+    <path d="M100 27 86 43" />
+    <path d="M27 101 43 85" />
+    <path d="M101 99 86 84" />
+  </g>
+  <g
+    fill="url(#mark-satellite)"
+    stroke="#176b68"
+    stroke-width="5"
+    filter="url(#mark-satellite-shadow)"
+  >
+    <circle cx="21" cy="21" r="11" />
+    <circle cx="106" cy="20" r="10" />
+    <circle cx="20" cy="107" r="10" />
+    <circle cx="107" cy="106" r="12" />
+  </g>
+  <circle
+    cx="64"
+    cy="64"
+    r="39"
+    fill="url(#mark-core)"
+    filter="url(#mark-core-shadow)"
+  />
+  <ellipse cx="52" cy="47" rx="20" ry="13" fill="#fff" opacity="0.12" />
+  <g
+    fill="url(#mark-letter)"
+    stroke="#e5f3f0"
+    stroke-width="1"
+    filter="url(#mark-letter-depth)"
+    transform="translate(11.5 11.5) scale(0.82)"
+  >
+    <path d="M36 82 49 45h8l14 37h-9l-3-10H47l-3 10Zm14-18h7l-4-11Z" />
+    <path d="M70 45h23v8H79v7h12v8H79v14h-9Z" />
+  </g>
+  <circle cx="92" cy="87" r="8" fill="url(#mark-accent)" />
+</svg>

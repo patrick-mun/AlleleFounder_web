@@ -1,10 +1,10 @@
 # Continuité de session — AlleleFounder Web
 
-**Mise à jour :** 9 décembre 2026
+**Mise à jour :** 10 décembre 2026
 
 ## État courant
 
-- Branche de travail : `feature/lot-7-engine-integration`.
+- Branche de travail : `feature/login-interface-refresh`.
 - Les lots 1 à 6 sont décrits comme livrés dans le plan de développement ; le
   lot 6 utilise encore un adaptateur moteur simulé.
 - L’audit fonctionnel a conclu que le parcours actuel ne produit pas encore
@@ -82,6 +82,48 @@
   volumes circulaires verts, titre institutionnel, formulaire lisible et
   animation d’entrée courte déclenchée depuis le bouton de l’accueil. Un accès
   direct à la connexion affiche immédiatement l’état final.
+- La vérification en deux étapes réutilise désormais cette composition dans un
+  état entièrement statique, avec une palette inversée sur la partie gauche :
+  fond vert et volumes clairs. Le champ de code, WebAuthn, l’annulation et
+  l’aide conservent les routes et contrats django-allauth existants.
+- Le tableau de bord d’organisation adopte une hiérarchie opérationnelle :
+  en-tête compact, indicateurs circulaires, avancement horizontal des études et
+  activité récente structurée. Chaque étude affiche les huit étapes persistées,
+  le nombre d’étapes documentées et la prochaine action disponible. Cette
+  synthèse ne produit ni pourcentage scientifique ni conclusion automatique ;
+  le libellé de développement « lot 8 » a été retiré de la navigation.
+- La navigation authentifiée occupe désormais toute la hauteur depuis le haut
+  de la fenêtre. Le logo AlleleFounder ouvre la colonne et le bandeau vert
+  supérieur a été supprimé. Le titre de bienvenue du tableau de bord est
+  ramené à une taille fixe de 2 rem. Sur ordinateur, la navigation et le pied
+  de page restent fixes tandis que seule la zone de travail à droite défile ;
+  le petit écran conserve un défilement de page unique.
+- La colonne de navigation reprend le vert du bouton principal. La marque et
+  les actions restent blanches. L’état actif et le survol utilisent un fond
+  vert clair avec un texte vert foncé ; l’état actif est en plus signalé par
+  un liseré vert profond. Sur ordinateur, les entrées occupent toute la largeur
+  de la colonne afin de former des bandeaux continus. Le contexte de
+  l’établissement est placé en bas, au-dessus de la déconnexion ; des
+  séparateurs vert clair à relief discret structurent la marque, la navigation,
+  l’établissement et la sortie. La marque est calibrée pour rester lisible sur
+  une seule ligne dans la largeur de la colonne. L’accès au compte est regroupé
+  avec le contexte établissement et l’action de changement porte le libellé
+  « Changer d’utilisateur ». La rubrique « Équipe » est retirée de la
+  navigation ; la liste des membres, les invitations et la gestion des rôles
+  sont regroupées dans « Compte ». Son ancienne URL redirige vers cette page.
+  Les rubriques principales sont accompagnées d’icônes SVG monochromes qui
+  suivent leurs états de couleur ; l’aide est représentée uniquement par un
+  livre ouvert avec un libellé conservé pour les technologies d’assistance.
+  La colonne et le contenu s’arrêtent au-dessus du pied de page, qui occupe
+  toute la largeur de la fenêtre.
+- La piste « noyau fondateur » est retenue pour l’identité visuelle. Le logo
+  horizontal, sa variante claire et son monogramme compact sont disponibles
+  sous les ressources statiques de marque. Le logo est intégré aux cadres
+  public, authentifié et d’authentification ; le monogramme SVG sert de favicon
+  commun. Un relief SVG discret apporte volume, lumière et ombrage au noyau,
+  aux satellites, au monogramme réduit et au point d’accent sans modifier la
+  palette. Les autres pistes restent sous `docs/ui/logo-proposals/` comme
+  historique de conception.
 
 ## Décisions actives
 
@@ -101,6 +143,8 @@
 - Limiter l’introduction animée à la transition accueil–connexion, la désactiver
   lorsque l’utilisateur réduit les mouvements et préserver tous les parcours
   django-allauth existants.
+- Réutiliser la composition de marque et l’accès au manuel sur les écrans
+  d’authentification suivants, sans répéter l’animation de connexion.
 
 ## Documentation mise à jour
 
@@ -120,6 +164,8 @@
   connexion documentées pour le contrôle des styles inutilisés.
 - `docs/ui/login-page-proposal.png` : proposition graphique de référence
   enregistrée avec le lot d’interface.
+- `docs/ui/visual-guidelines.md` : charte graphique validée, identité de marque,
+  palette, typographie, composants, accessibilité et règles d’évolution.
 
 ## Validations effectuées
 
@@ -243,6 +289,36 @@
   `makemigrations --check --dry-run` et `npm run lint:web` réussis pour ce lot
   d’interface. Le contrôle web ne relève aucune erreur, aucun avertissement et
   aucune classe inutilisée.
+- 61 tests ciblés des comptes et des guides réussis après l’harmonisation de la
+  vérification en deux étapes. Ruff format/check, `manage.py check`,
+  `makemigrations --check --dry-run`, `npm run lint:web` et `git diff --check`
+  sont verts. Le module WebAuthn externe a été relu manuellement, car le dépôt
+  ne dispose pas encore de Node 20 ni d’ESLint.
+- Le test de rendu ciblé de la vérification en deux étapes reste vert après
+  l’inversion de sa palette. `npm run lint:web` et `git diff --check` sont
+  verts, le bouton technique WebAuthn masqué ne déborde plus dans l’interface
+  et l’aperçu Compose a été reconstruit.
+- Le bouton de connexion par clé d’accès utilise désormais l’identifiant
+  `passkey_login` attendu par django-allauth. Un test de rendu protège le lien
+  entre le bouton, le formulaire technique et la configuration WebAuthn ; le
+  contrôle Django, les migrations, le lint web et l’aperçu Compose sont verts.
+- Deux tests de rendu ciblés couvrent le raccordement WebAuthn et la nouvelle
+  synthèse du tableau de bord. Ruff, Django check, le contrôle des migrations,
+  `npm run lint:web` et `git diff --check` sont verts ; l’aperçu Compose a été
+  reconstruit avec `dashboard.css`.
+- Les critères d’avancement du tableau de bord sont tenantés et fondés sur des
+  données persistées : cible validée, individus, groupes approuvés, sources
+  confirmées et qualifiées, preuves actives, instantané candidat puis approuvé.
+  Trois tests ciblés couvrent le rendu, la première étape et l’isolation entre
+  organisations. La suite complète de 188 tests réussit sur PostgreSQL ; Ruff,
+  Django check, le contrôle des migrations, `npm run lint:web` et
+  `git diff --check` sont verts.
+- Après finalisation de la navigation, du tableau de bord, de la marque et de
+  la charte graphique, la suite complète de 188 tests réussit sur PostgreSQL.
+  Ruff format/check, `manage.py check`, le contrôle des migrations,
+  `npm run lint:web` et `git diff --check` sont verts. L’image Compose `web` a
+  été reconstruite. Le JavaScript WebAuthn a été relu manuellement : Node 20 et
+  ESLint ne sont pas encore disponibles dans l’environnement local.
 
 ## Blocages
 
@@ -255,7 +331,7 @@
 
 ## Prochaine action
 
-Faire valider la page de connexion et son animation, puis décliner par petits
-lots la même hiérarchie visuelle sur l’accueil, le tableau de bord et la
-navigation. Proposer les adaptations avant d’ouvrir le travail responsive. Le
-raccordement scientifique réel reste hors périmètre.
+Reprendre depuis la charte graphique validée, puis proposer l’adaptation des
+pages d’étude avec des onglets horizontaux et des états explicites. Ne pas
+engager la refonte responsive avant présentation des propositions. Le
+raccordement scientifique réel et le lot 7 restent hors périmètre.

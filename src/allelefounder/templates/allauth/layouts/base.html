@@ -6,6 +6,11 @@
     <title>{% block head_title %}Compte{% endblock %} — AlleleFounder</title>
     <meta name="description" content="Accès sécurisé à AlleleFounder." />
     {% load static %}
+    <link
+      rel="icon"
+      href="{% static 'allelefounder/images/brand/allelefounder-mark.svg' %}"
+      type="image/svg+xml"
+    />
     <link rel="stylesheet" href="{% static 'allelefounder/css/tokens.css' %}" />
     <link rel="stylesheet" href="{% static 'allelefounder/css/base.css' %}" />
     {% block extra_head %}{% endblock %}
@@ -16,7 +21,13 @@
       {% block auth_header %}
       <!-- ── EN-TÊTE ── -->
       <header class="auth-header" aria-label="En-tête de l’authentification">
-        <a class="brand brand-auth" href="{% url 'home' %}">AlleleFounder</a>
+        <a class="brand brand-logo-link brand-auth" href="{% url 'home' %}">
+          <img
+            class="brand-logo brand-logo-auth"
+            src="{% static 'allelefounder/images/brand/allelefounder-logo.svg' %}"
+            alt="AlleleFounder — Application de génétique des populations"
+          />
+        </a>
         <p class="auth-context">Portail institutionnel sécurisé</p>
       </header>
       {% endblock %}

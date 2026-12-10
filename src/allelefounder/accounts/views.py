@@ -344,17 +344,20 @@ def organization_select(request: HttpRequest) -> HttpResponse:
 @app_access_required()
 def dashboard(request: HttpRequest) -> HttpResponse:
     """Affiche la synthèse fonctionnelle de l'organisation active."""
-    from allelefounder.analyses.selectors import (
-        recent_analyses,
-        running_analysis_count,
-    )
+    from allelefounder.analyses.selectors import recent_analyses
+    from allelefounder.studies.selectors import study_progress_for_organization
 
     context = _app_context(request)
-    context["study_count"] = request.organization.studies.filter(  # type: ignore[attr-defined]
-        status="DRAFT"
-    ).count()
-    context["running_analysis_count"] = running_analysis_count(
+    study_progress = study_progress_for_organization(
         request.organization  # type: ignore[attr-defined]
+    )
+    context["study_progress"] = study_progress[:4]
+    context["study_count"] = len(study_progress)
+    context["review_ready_count"] = sum(
+        progress.current_step_label == "Vérification" for progress in study_progress
+    )
+    context["approved_study_count"] = sum(
+        progress.has_approved_snapshot for progress in study_progress
     )
     context["recent_analyses"] = recent_analyses(
         request.organization  # type: ignore[attr-defined]
@@ -373,13 +376,6 @@ def profile(request: HttpRequest) -> HttpResponse:
     """Affiche le profil et les accès de sécurité disponibles."""
     context = _app_context(request)
     context["memberships"] = active_memberships_for(request.user)
-    return render(request, "accounts/profile.html", context)
-
-
-@app_access_required()
-def team(request: HttpRequest) -> HttpResponse:
-    """Liste les membres de l'organisation active sans fuite inter-tenant."""
-    context = _app_context(request)
     context["team_memberships"] = Membership.objects.select_related("user").filter(
         organization=request.organization,
         is_active=True,  # type: ignore[attr-defined]
@@ -388,7 +384,13 @@ def team(request: HttpRequest) -> HttpResponse:
         accepted_at__isnull=True
     )
     context["role_choices"] = Membership.Role.choices
-    return render(request, "accounts/team.html", context)
+    return render(request, "accounts/profile.html", context)
+
+
+@app_access_required()
+def team(request: HttpRequest) -> HttpResponse:
+    """Conserve l'ancienne URL d'équipe et rejoint la page de compte."""
+    return redirect("accounts:profile")
 
 
 @app_access_required(roles=(Membership.Role.ADMIN,))
@@ -412,7 +414,7 @@ def invite_member(request: HttpRequest) -> HttpResponse:
             form.add_error("email", str(error))
         else:
             messages.success(request, "L'invitation a été envoyée.")
-            return redirect("accounts:team")
+            return redirect("accounts:profile")
     return render(
         request,
         "accounts/invite_member.html",
@@ -445,7 +447,7 @@ def change_member_role(request: HttpRequest, public_id: str) -> HttpResponse:
             messages.error(request, str(error))
         else:
             messages.success(request, "Le rôle a été mis à jour.")
-    return redirect("accounts:team")
+    return redirect("accounts:profile")
 
 
 @login_required

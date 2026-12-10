@@ -1,46 +1,145 @@
 {% extends "base_app.html" %}
+{% load static %}
 {% block title %}Vue d’ensemble — AlleleFounder{% endblock %}
+{% block extra_head %}
+<link
+  rel="stylesheet"
+  href="{% static 'allelefounder/css/dashboard.css' %}"
+/>
+{% endblock %}
 {% block content %}
 <!-- ── TABLEAU DE BORD ── -->
-<header class="page-heading">
+<header class="dashboard-heading">
   <div>
     <p class="eyebrow">
       {{ organization.name }} · {{ membership.get_role_display }}
     </p>
     <h1>Bonjour {{ user.first_name|default:user.email }}</h1>
-    <p>Préparez les études et suivez leurs analyses simulées.</p>
+    <p>Retrouvez les études et les actions qui nécessitent votre attention.</p>
   </div>
   {% if can_write_studies %}
-  <a class="button" href="{% url 'studies:create' %}">Nouvelle étude</a>
+  <a class="button dashboard-primary-action" href="{% url 'studies:create' %}"
+    >+ Nouvelle étude</a
+  >
   {% else %}
-  <a class="button button-secondary" href="{% url 'studies:list' %}">Voir les études</a>
+  <a
+    class="button button-secondary dashboard-primary-action"
+    href="{% url 'studies:list' %}"
+    >Voir les études</a
+  >
   {% endif %}
 </header>
-<ul class="metric-grid">
-  <li class="metric-card"><span>Études en brouillon</span><strong>{{ study_count }}</strong></li>
-  <li class="metric-card"><span>Analyses en cours</span><strong>{{ running_analysis_count }}</strong></li>
-  <li class="metric-card">
-    <span>Décisions attendues</span><strong>0</strong>
+<!-- ── INDICATEURS ── -->
+<ul class="dashboard-metrics">
+  <li class="dashboard-metric-card">
+    <strong class="dashboard-metric-value">{{ study_count }}</strong>
+    <span>Étude{{ study_count|pluralize }} suivie{{ study_count|pluralize }}</span>
+  </li>
+  <li class="dashboard-metric-card">
+    <strong class="dashboard-metric-value">{{ review_ready_count }}</strong>
+    <span>Prête{{ review_ready_count|pluralize }} à vérifier</span>
+  </li>
+  <li class="dashboard-metric-card">
+    <strong class="dashboard-metric-value">{{ approved_study_count }}</strong>
+    <span>Avec instantané approuvé</span>
   </li>
 </ul>
-<section class="list-section" aria-labelledby="analyses-recentes">
-  <p class="eyebrow">Mes actions</p>
-  <h2 id="analyses-recentes">Analyses récentes</h2>
-  {% if recent_analyses %}
-  <ul class="simple-list">
-    {% for analysis in recent_analyses %}
-    <li>
-      <a href="{% url 'analyses:detail' analysis.public_id %}">{{ analysis.study.code }} · {{ analysis.get_status_display }}</a>
-      <span class="status">{{ analysis.queued_at|date:"d/m/Y H:i" }}</span>
+<!-- ── AVANCEMENT DES ÉTUDES ── -->
+<section class="dashboard-progress" aria-labelledby="avancement-etudes">
+  <header class="dashboard-section-heading">
+    <div>
+      <p class="eyebrow">Avancement opérationnel</p>
+      <h2 id="avancement-etudes">Études à poursuivre</h2>
+    </div>
+    <a href="{% url 'studies:list' %}">Toutes les études</a>
+  </header>
+  {% if study_progress %}
+  <ul class="dashboard-progress-list">
+    {% for progress in study_progress %}
+    <li class="dashboard-progress-card">
+      <header class="dashboard-progress-heading">
+        <div>
+          <a href="{% url 'studies:detail' progress.study.public_id %}"
+            >{{ progress.study.code }}</a
+          >
+          <span>{{ progress.study.name }}</span>
+        </div>
+        <p class="dashboard-progress-summary">
+          <strong>{{ progress.completed_steps }} sur 8</strong>
+          étapes documentées
+        </p>
+      </header>
+      <ol class="dashboard-progress-steps">
+        {% for step in progress.steps %}
+        <li data-state="{{ step.state }}">
+          <span class="dashboard-step-number" data-state="{{ step.state }}"
+            >{{ step.number }}</span
+          >
+          <span class="dashboard-step-label">{{ step.label }}</span>
+          <span class="visually-hidden">
+            — {% if step.state == "complete" %}documentée{% elif step.state == "current" %}à poursuivre{% else %}à venir{% endif %}
+          </span>
+        </li>
+        {% endfor %}
+      </ol>
+      <footer class="dashboard-progress-action">
+        <span class="dashboard-progress-meta"
+          >Étape à poursuivre : {{ progress.current_step_label }}</span
+        >
+        <a
+          class="button button-secondary"
+          href="{% url progress.next_route_name progress.study.public_id %}"
+          >{{ progress.next_action_label }}</a
+        >
+      </footer>
     </li>
     {% endfor %}
   </ul>
   {% else %}
-  <p>Aucune analyse n’a encore été lancée depuis un instantané approuvé.</p>
-  {% endif %}
-  <div class="action-group">
-    <a class="button button-secondary" href="{% url 'studies:list' %}">Voir les études</a>
-    <a class="button button-secondary" href="{% url 'analyses:list' %}">Voir les analyses</a>
+  <div class="dashboard-empty">
+    <p>Aucune étude n’est encore suivie dans cette organisation.</p>
+    {% if can_write_studies %}
+    <a class="button button-secondary" href="{% url 'studies:create' %}"
+      >Créer la première étude</a
+    >
+    {% endif %}
   </div>
+  {% endif %}
+</section>
+<!-- ── ACTIVITÉ RÉCENTE ── -->
+<section class="dashboard-activity" aria-labelledby="analyses-recentes">
+  <header class="dashboard-section-heading">
+    <div>
+      <p class="eyebrow">Activité récente</p>
+      <h2 id="analyses-recentes">Dernières analyses</h2>
+    </div>
+    <a href="{% url 'analyses:list' %}">Toutes les analyses</a>
+  </header>
+  {% if recent_analyses %}
+  <ul class="dashboard-activity-list">
+    {% for analysis in recent_analyses %}
+    <li class="dashboard-activity-item">
+      <div class="dashboard-activity-name">
+        <a href="{% url 'analyses:detail' analysis.public_id %}"
+          >{{ analysis.study.code }}</a
+        >
+        <span>Analyse simulée</span>
+      </div>
+      <span
+        class="dashboard-status"
+        data-status="{{ analysis.status }}"
+        >{{ analysis.get_status_display }}</span
+      >
+      <time datetime="{{ analysis.queued_at|date:'c' }}"
+        >{{ analysis.queued_at|date:"d/m/Y H:i" }}</time
+      >
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="dashboard-empty">
+    Aucune analyse n’a encore été lancée depuis un instantané approuvé.
+  </p>
+  {% endif %}
 </section>
 {% endblock %}

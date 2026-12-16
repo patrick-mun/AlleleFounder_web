@@ -19,6 +19,9 @@ from .models import (
     Individual,
     SampleExternalIdentifier,
     Study,
+    StudyAnalysisPreparation,
+    StudyBibliographyReference,
+    StudyClinicalContext,
     StudyRevisionEvent,
     TargetVariant,
 )
@@ -65,6 +68,239 @@ def update_study_context(
         save_all_fields=True,
     )
     return locked
+
+
+@transaction.atomic
+def save_study_clinical_context(
+    *,
+    organization: Organization,
+    study: Study,
+    actor: User,
+    expected_revision: int,
+    values: Mapping[str, Any],
+    selected_reference_ids: Iterable[int],
+    validate: bool = False,
+) -> StudyClinicalContext:
+    """Enregistre ou valide le texte clinique sans lier clinique et génotype."""
+    selected_ids = set(selected_reference_ids)
+    locked = lock_study_revision(
+        organization=organization,
+        study=study,
+        expected_revision=expected_revision,
+    )
+    clinical_context = (
+        StudyClinicalContext.objects.select_for_update().filter(study=locked).first()
+    )
+    previous_identity = None
+    previous_description = ""
+    previous_selected_ids: set[int] = set()
+    if clinical_context is not None:
+        previous_identity = (
+            clinical_context.syndrome_name,
+            clinical_context.gene_symbol,
+            clinical_context.phenotype_terms,
+        )
+        previous_selected_ids = set(
+            StudyBibliographyReference.objects.filter(
+                clinical_context=clinical_context,
+                is_selected=True,
+            ).values_list("pk", flat=True)
+        )
+        previous_description = clinical_context.clinical_description
+    if clinical_context is None:
+        clinical_context = StudyClinicalContext(
+            organization=organization,
+            study=locked,
+            updated_by=actor,
+        )
+    for field, value in values.items():
+        setattr(clinical_context, field, value)
+    clinical_context.organization = organization
+    clinical_context.updated_by = actor
+    clinical_context.status = StudyClinicalContext.Status.DRAFT
+    clinical_context.validated_by = None
+    clinical_context.validated_at = None
+    current_identity = (
+        clinical_context.syndrome_name,
+        clinical_context.gene_symbol,
+        clinical_context.phenotype_terms,
+    )
+    bibliography_identity_changed = previous_identity is not None and (
+        previous_identity[:2] != current_identity[:2]
+    )
+    synthesis_inputs_changed = previous_identity is not None and (
+        previous_identity != current_identity or previous_selected_ids != selected_ids
+    )
+    if synthesis_inputs_changed:
+        clinical_context.synthesis_outline = []
+        clinical_context.synthesis_comparative_tables = []
+        clinical_context.synthesis_citation_order = []
+        clinical_context.synthesis_corpus_sha256 = ""
+    if (
+        bibliography_identity_changed
+        and clinical_context.clinical_description == previous_description
+    ):
+        clinical_context.clinical_description = ""
+    clinical_context.full_clean()
+    clinical_context.save()
+
+    if bibliography_identity_changed:
+        selected_ids = set()
+        StudyBibliographyReference.objects.select_for_update().filter(
+            organization=organization,
+            study=locked,
+            clinical_context=clinical_context,
+            is_in_current_corpus=True,
+        ).update(
+            is_in_current_corpus=False,
+            is_selected=False,
+            updated_at=timezone.now(),
+        )
+
+    references = list(
+        StudyBibliographyReference.objects.select_for_update().filter(
+            organization=organization,
+            study=locked,
+            clinical_context=clinical_context,
+            is_in_current_corpus=True,
+        )
+    )
+    available_ids = {reference.pk for reference in references}
+    if selected_ids - available_ids:
+        raise ValidationError(
+            {"selected_references": "Une référence sélectionnée est inaccessible."}
+        )
+    selected_references = [
+        reference for reference in references if reference.pk in selected_ids
+    ]
+    for reference in selected_references:
+        if not reference.can_be_cited:
+            raise ValidationError(
+                {
+                    "selected_references": (
+                        "Une référence doit être vérifiée, ouverte et non "
+                        "rétractée avant sa sélection."
+                    )
+                }
+            )
+
+    for reference in references:
+        is_selected = reference.pk in selected_ids
+        if reference.is_selected != is_selected:
+            reference.is_selected = is_selected
+            reference.full_clean()
+            reference.save(update_fields=("is_selected", "updated_at"))
+
+    action = "study.clinical_context_updated"
+    if validate:
+        if not selected_references:
+            raise ValidationError(
+                {
+                    "selected_references": (
+                        "Sélectionnez au moins une référence vérifiée avant validation."
+                    )
+                }
+            )
+        clinical_context.status = StudyClinicalContext.Status.VALIDATED
+        clinical_context.validated_by = actor
+        clinical_context.validated_at = timezone.now()
+        clinical_context.full_clean()
+        clinical_context.save(
+            update_fields=("status", "validated_by", "validated_at", "updated_at")
+        )
+        action = "study.clinical_context_validated"
+
+    advance_study_revision(locked, actor=actor, action=action)
+    return clinical_context
+
+
+@transaction.atomic
+def set_bibliography_reference_dismissed(
+    *,
+    organization: Organization,
+    study: Study,
+    actor: User,
+    reference_public_id: str,
+    expected_revision: int,
+    dismissed: bool,
+) -> StudyBibliographyReference:
+    """Retire ou restaure une référence sans effacer sa trace de vérification."""
+    locked = lock_study_revision(
+        organization=organization,
+        study=study,
+        expected_revision=expected_revision,
+    )
+    reference = (
+        StudyBibliographyReference.objects.select_for_update()
+        .filter(
+            organization=organization,
+            study=locked,
+            public_id=reference_public_id,
+            is_in_current_corpus=True,
+        )
+        .first()
+    )
+    if reference is None:
+        raise ValidationError("Cette référence bibliographique est inaccessible.")
+    if reference.is_dismissed == dismissed:
+        return reference
+
+    reference.is_dismissed = dismissed
+    reference.is_selected = False
+    reference.dismissed_by = actor if dismissed else None
+    reference.dismissed_at = timezone.now() if dismissed else None
+    reference.full_clean()
+    reference.save(
+        update_fields=(
+            "is_dismissed",
+            "is_selected",
+            "dismissed_by",
+            "dismissed_at",
+            "updated_at",
+        )
+    )
+    action = (
+        "study.bibliography_reference_dismissed"
+        if dismissed
+        else "study.bibliography_reference_restored"
+    )
+    advance_study_revision(locked, actor=actor, action=action)
+    return reference
+
+
+@transaction.atomic
+def save_analysis_preparation(
+    *,
+    organization: Organization,
+    study: Study,
+    actor: User,
+    expected_revision: int,
+    values: Mapping[str, Any],
+) -> StudyAnalysisPreparation:
+    """Enregistre un brouillon déclaratif sans publier de tâche scientifique."""
+    locked = lock_study_revision(
+        organization=organization,
+        study=study,
+        expected_revision=expected_revision,
+    )
+    preparation = (
+        StudyAnalysisPreparation.objects.select_for_update()
+        .filter(study=locked)
+        .first()
+    )
+    if preparation is None:
+        preparation = StudyAnalysisPreparation(study=locked, updated_by=actor)
+    for field, value in values.items():
+        setattr(preparation, field, value)
+    preparation.updated_by = actor
+    preparation.full_clean()
+    preparation.save()
+    advance_study_revision(
+        locked,
+        actor=actor,
+        action="study.analysis_preparation_updated",
+    )
+    return preparation
 
 
 @transaction.atomic

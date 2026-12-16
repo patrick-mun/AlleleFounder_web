@@ -1,13 +1,16 @@
 {% extends "base_app.html" %}
 {% load static %}
-{% block title %}Contexte de l’étude — Aide AlleleFounder{% endblock %}
+{% block title %}Contexte clinique et bibliographie — Aide AlleleFounder{% endblock %}
 {% block content %}
 <!-- ── PRÉSENTATION DU GUIDE ── -->
 <header class="page-heading">
   <div>
-    <p class="eyebrow">Étape 1</p>
-    <h1>Définir le contexte de l’étude</h1>
-    <p>Cette étape crée l’identité stable du projet et fixe son assemblage de référence.</p>
+    <p class="eyebrow">Préparation étape 1</p>
+    <h1>Préparer le contexte clinique et documentaire</h1>
+    <p>
+      Cette étape rassemble les critères de recherche, les références retenues, la synthèse
+      bibliographique et les choix qui prépareront le futur run.
+    </p>
   </div>
   {% if return_url %}
   <a class="button button-secondary" href="{{ return_url }}">Revenir à l’étape</a>
@@ -16,49 +19,214 @@
   {% endif %}
 </header>
 
-<!-- ── CHAMPS DU CONTEXTE ── -->
+<!-- ── PARCOURS DU CONTEXTE ── -->
 <article class="guide-content settings-card list-section">
-    <!-- ── CAPTURE EXPLICATIVE ── -->
-    <figure class="guide-figure">
-      <img
-        src="{% static 'allelefounder/images/guides/study-context.png' %}"
-        alt="Écran synthétique de saisie du contexte avec la progression à gauche et le formulaire à droite."
-        width="1440"
-        height="1400"
-      />
-      <figcaption>
-        Exemple synthétique : contrôlez la progression, puis renseignez l’identité
-        stable et l’assemblage de l’étude.
-      </figcaption>
-    </figure>
-    <p class="guide-image-link">
-      <a href="{% static 'allelefounder/images/guides/study-context.png' %}"
-        >Ouvrir la capture du contexte en taille réelle</a
-      >
+  <h2>1. Configurer l’assistant IA</h2>
+  <p>
+    Commencez par utiliser « Configurer l’IA » ou « Gérer la connexion ». Chaque utilisateur
+    enregistre sa propre clé API OpenAI dans la fenêtre dédiée. La clé est testée côté serveur,
+    chiffrée au repos, jamais réaffichée et supprimable par son propriétaire.
+  </p>
+  <p>
+    Le test de connexion n’envoie aucune donnée d’étude. Lors de la génération, seuls les critères
+    documentaires, les termes phénotypiques renseignés et le contenu des publications sélectionnées
+    sont transmis. N’utilisez donc jamais ce bloc pour une identité ou une donnée individuelle.
+  </p>
+  <figure class="guide-figure guide-figure-dialog">
+    <img
+      src="{% static 'allelefounder/images/guides/context-ai-connection.png' %}"
+      alt="Fenêtre de configuration OpenAI avec la clé API, l’identifiant facultatif du projet et le bouton de test."
+      width="592"
+      height="736"
+    />
+    <figcaption>
+      La connexion est personnelle. Le test d’accès n’envoie ni contexte clinique ni bibliographie.
+    </figcaption>
+  </figure>
+  <p class="guide-image-link">
+    <a href="{% static 'allelefounder/images/guides/context-ai-connection.png' %}"
+      >Ouvrir la capture de la connexion IA en taille réelle</a
+    >
+  </p>
+
+  <h2>2. Définir les critères cliniques</h2>
+  <dl>
+    <dt>Syndrome ou maladie</dt>
+    <dd>
+      Renseignez le diagnostic ou l’hypothèse clinique lorsqu’ils sont connus. Ce champ peut rester
+      vide si vous disposez seulement d’un gène candidat.
+    </dd>
+    <dt>Gène étudié</dt>
+    <dd>
+      Renseignez le symbole du gène lorsqu’il est connu. Ce champ peut rester vide si la recherche
+      part uniquement d’un syndrome ou d’une maladie.
+    </dd>
+    <dt>Termes phénotypiques</dt>
+    <dd>
+      Ajoutez, si nécessaire, des termes généraux utiles à la synthèse.
+    </dd>
+  </dl>
+  <aside class="message" aria-label="Critère minimal de recherche">
+    <strong>Un critère suffit</strong>
+    <p>
+      La recherche accepte un syndrome ou une maladie sans gène connu, un gène sans syndrome
+      rattaché, ou les deux. Elle est refusée uniquement lorsque ces deux champs sont vides.
+      AlleleFounder ne déduit jamais automatiquement une association entre le gène et la maladie.
     </p>
-    <h2>Champs à renseigner</h2>
-    <dl>
-      <dt>Code projet</dt>
-      <dd>Identifiant stable et unique dans l’organisation, sans espace. Utilisez des lettres, chiffres, points, tirets ou tirets bas.</dd>
-      <dt>Nom affiché</dt>
-      <dd>Nom lisible présenté dans les listes et synthèses.</dd>
-      <dt>Assemblage</dt>
-      <dd>Référentiel génomique GRCh37 ou GRCh38 utilisé par la cible et les futures entrées scientifiques.</dd>
-      <dt>Description courte</dt>
-      <dd>Objectif fonctionnel de l’étude, sans identité de participant ni donnée génétique.</dd>
-      <dt>Référence interne</dt>
-      <dd>Code institutionnel facultatif permettant de retrouver le dossier autorisé.</dd>
-      <dt>Responsable fonctionnel</dt>
-      <dd>Référence organisationnelle facultative du responsable du suivi.</dd>
-    </dl>
-    <h2>Points de vigilance</h2>
-    <ul>
-      <li>Choisissez l’assemblage avant de définir la variante cible.</li>
-      <li>Après un changement d’assemblage, vérifiez et enregistrez de nouveau la cible.</li>
-      <li>Ne placez aucun secret ou contenu génétique dans les champs descriptifs.</li>
-      <li>Une modification concurrente est refusée : rechargez la page avant de recommencer.</li>
-    </ul>
-    <h2>Rôles</h2>
-    <p>Les Administrateurs et Analystes modifient le brouillon. Les Relecteurs et Lecteurs le consultent en lecture seule.</p>
+  </aside>
+  <figure class="guide-figure">
+    <img
+      src="{% static 'allelefounder/images/guides/context-search.png' %}"
+      alt="Bloc clinique avec les champs syndrome, gène et termes phénotypiques, suivi du bouton de recherche et de son état."
+      width="1132"
+      height="320"
+    />
+    <figcaption>
+      Exemple synthétique avec un gène seul : le bouton de recherche se trouve immédiatement sous
+      les critères et son état reste visible sur la même ligne.
+    </figcaption>
+  </figure>
+  <p class="guide-image-link">
+    <a href="{% static 'allelefounder/images/guides/context-search.png' %}"
+      >Ouvrir la capture des critères de recherche en taille réelle</a
+    >
+  </p>
+
+  <h2>3. Rechercher et sélectionner les références</h2>
+  <ol>
+    <li>Utilisez « Rechercher des références » après avoir renseigné au moins un critère.</li>
+    <li>
+      Attendez l’état « Recherche terminée » : Europe PMC et PubMed sont interrogés par le worker
+      documentaire, sans bloquer la page.
+    </li>
+    <li>Ouvrez chaque publication avec l’icône de lien et contrôlez son texte intégral.</li>
+    <li>
+      Cochez uniquement les articles pertinents. Une référence non pertinente peut être écartée,
+      puis restaurée si nécessaire.
+    </li>
+  </ol>
+  <p>
+    La liste montre au plus cinq références avant défilement.
+  </p>
+  <p>
+    Seules les références vérifiées, ouvertes, non rétractées et sélectionnées peuvent soutenir la
+    synthèse et rejoindre l’annexe Bibliographie. Les liens PMID, PMCID et DOI permettent de revenir
+    aux publications d’origine.
+  </p>
+  <figure class="guide-figure">
+    <img
+      src="{% static 'allelefounder/images/guides/context-bibliography.png' %}"
+      alt="Bibliographie vérifiée avec ses filtres, ses cases de sélection et les actions pour ouvrir ou écarter une publication."
+      width="1132"
+      height="503"
+    />
+    <figcaption>
+      Vérifiez le texte intégral avec l’icône de lien, cochez les références pertinentes et utilisez
+      la croix pour écarter une publication du corpus courant.
+    </figcaption>
+  </figure>
+  <p class="guide-image-link">
+    <a href="{% static 'allelefounder/images/guides/context-bibliography.png' %}"
+      >Ouvrir la capture de la bibliographie en taille réelle</a
+    >
+  </p>
+
+  <h2>4. Générer puis vérifier la synthèse</h2>
+  <ol>
+    <li>Sélectionnez les articles pertinents avant de demander la génération.</li>
+    <li>Utilisez « Générer un brouillon sourcé » et attendez la fin de la tâche.</li>
+    <li>
+      Relisez la synthèse clinique et scientifique de 1 000 à 3 000 mots, ses citations numériques
+      et, lorsqu’il est utile, son tableau comparatif.
+    </li>
+    <li>
+      Ouvrez « Synthèse bibliographique » pour contrôler l’aperçu et l’annexe Bibliographie avant
+      toute validation.
+    </li>
+    <li>Utilisez « Valider la description » uniquement après une vérification humaine complète.</li>
+  </ol>
+  <figure class="guide-figure">
+    <img
+      src="{% static 'allelefounder/images/guides/context-synthesis.png' %}"
+      alt="Zone de synthèse clinique et scientifique avec la génération du brouillon, son état et les actions de validation."
+      width="1132"
+      height="496"
+    />
+    <figcaption>
+      La sélection bibliographique précède la rédaction. Relisez le texte, ouvrez la synthèse
+      bibliographique, puis validez ou enregistrez le brouillon.
+    </figcaption>
+  </figure>
+  <p class="guide-image-link">
+    <a href="{% static 'allelefounder/images/guides/context-synthesis.png' %}"
+      >Ouvrir la capture de la synthèse en taille réelle</a
+    >
+  </p>
+  <aside class="message" aria-label="Limites de la synthèse assistée">
+    <strong>Une aide à la lecture, pas un remplacement de l’expertise</strong>
+    <p>
+      La synthèse repose sur les articles en accès libre sélectionnés. Elle peut donc nécessiter une
+      recherche complémentaire dans la littérature sous abonnement. L’assistance IA facilite le
+      repérage et une première synthèse ; elle ne dispense ni de lire les articles, ni de vérifier
+      chaque affirmation, ni d’exercer un jugement scientifique et clinique.
+    </p>
+  </aside>
+
+  <h2>5. Décrire le modèle de transmission</h2>
+  <p>
+    Le mode de transmission, l’effet du variant et la pénétrance proviennent de l’observation
+    médicale et de l’histoire familiale.
+  </p>
+
+  <h2>6. Préparer les analyses</h2>
+  <p>
+    Sélectionnez les analyses à prévoir — parenté KING, consanguinité par segments d’homozygotie,
+    phasage, déséquilibre de liaison local, partage IBS/IBD, structure PCA, ADMIXTURE avec indice de
+    Shannon ou effet fondateur. Ces choix alimentent uniquement le document de préparation du run
+    et la liste des fichiers attendus. Le moteur scientifique n’est pas exécuté depuis cette page.
+  </p>
+  <p>
+    Le statut affiché sur chaque carte reprend le moteur actuel : KING et la PCA interne sont
+    disponibles indépendamment ; ROH, phasage ciblé, LD local, IBS/IBD explicite et effet fondateur
+    restent liés au pipeline effet fondateur. ADMIXTURE avec indice de Shannon n’est pas encore
+    implémenté. Une analyse liée au pipeline exige donc toutes les sections de préparation, même si
+    un futur mode autonome pourrait demander moins de données.
+  </p>
+  <p>
+    Les onglets s’adaptent dès qu’une carte est cochée. Une donnée requise conserve son état
+    d’avancement, une donnée facultative reste accessible avec la mention « Facultatif » et une
+    donnée non requise devient non activable. Si aucune analyse n’est choisie, tout le parcours
+    reste accessible. Lorsque plusieurs analyses sont retenues, un besoin requis l’emporte toujours
+    sur un besoin facultatif ou absent.
+  </p>
+  <figure class="guide-figure">
+    <img
+      src="{% static 'allelefounder/images/guides/context-analysis-preparation.png' %}"
+      alt="Modèle de transmission, cartes d’analyses et document de préparation du run."
+      width="1185"
+      height="1110"
+    />
+    <figcaption>
+      Exemple synthétique : renseignez le modèle observé, cochez les analyses à préparer, puis
+      contrôlez la liste des fichiers attendus dans le document de préparation.
+    </figcaption>
+  </figure>
+  <p class="guide-image-link">
+    <a href="{% static 'allelefounder/images/guides/context-analysis-preparation.png' %}"
+      >Ouvrir la capture de la préparation des analyses en taille réelle</a
+    >
+  </p>
+  <p>
+    « Prévisualiser le document » permet de relire les analyses et les catégories de fichiers à
+    préparer. « Enregistrer la préparation » conserve les choix sans produire de résultat
+    scientifique.
+  </p>
+
+  <h2>Rôles et enregistrement</h2>
+  <p>
+    Les Administrateurs et Analystes peuvent modifier et enregistrer le contexte. Les Relecteurs et
+    Lecteurs le consultent en lecture seule. Une validation humaine reste attribuée à son auteur et
+    datée. En cas de modification concurrente, rechargez la page avant de recommencer.
+  </p>
 </article>
 {% endblock %}

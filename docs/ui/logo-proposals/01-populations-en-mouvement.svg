@@ -1,0 +1,56 @@
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  width="1200"
+  height="360"
+  viewBox="0 0 1200 360"
+  role="img"
+  aria-labelledby="title description"
+>
+  <title id="title">Logo AlleleFounder — populations en mouvement</title>
+  <desc id="description">
+    Trois cercles colorés forment un symbole dynamique accompagné du nom
+    AlleleFounder.
+  </desc>
+  <defs>
+    <linearGradient id="orb-main" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2b8b83" />
+      <stop offset="1" stop-color="#0f514f" />
+    </linearGradient>
+    <filter id="orb-shadow" x="-30%" y="-30%" width="160%" height="170%">
+      <feDropShadow dx="0" dy="14" stdDeviation="13" flood-color="#083f3e" flood-opacity="0.2" />
+    </filter>
+  </defs>
+  <rect width="1200" height="360" rx="36" fill="#f4f7f6" />
+  <g filter="url(#orb-shadow)">
+    <circle cx="164" cy="180" r="106" fill="url(#orb-main)" />
+    <circle cx="232" cy="108" r="58" fill="#79aaa5" />
+    <circle cx="244" cy="238" r="30" fill="#d6874a" />
+  </g>
+  <path
+    d="M113 223 160 116h18l48 107h-27l-10-25h-43l-10 25Zm42-47h25l-13-34Z"
+    fill="#fff"
+  />
+  <text
+    x="340"
+    y="170"
+    fill="#083f3e"
+    font-family="Georgia, 'Times New Roman', serif"
+    font-size="72"
+    font-weight="700"
+    letter-spacing="1.5"
+  >
+    ALLELEFOUNDER
+  </text>
+  <text
+    x="345"
+    y="220"
+    fill="#5f777b"
+    font-family="Inter, Arial, sans-serif"
+    font-size="25"
+    font-style="italic"
+    font-weight="600"
+    letter-spacing="0.5"
+  >
+    Application de génétique des populations
+  </text>
+</svg>

@@ -1,0 +1,19 @@
+{
+  "tabWidth": 2,
+  "useTabs": false,
+  "printWidth": 100,
+  "singleQuote": true,
+  "endOfLine": "lf",
+  "htmlWhitespaceSensitivity": "css",
+  "semi": true,
+  "trailingComma": "all",
+  "overrides": [
+    {
+      "files": "tooling/*.mjs",
+      "options": {
+        "printWidth": 80,
+        "singleQuote": false
+      }
+    }
+  ]
+}

@@ -1,0 +1,155 @@
+{% extends "base_app.html" %}
+{% load static %}
+{% block title %}Synthèse bibliographique · {{ study.code }} — AlleleFounder{% endblock %}
+{% block extra_head %}
+<script type="module" src="{% static 'allelefounder/js/clinical-report-preview.js' %}"></script>
+{% endblock %}
+{% block content %}
+<!-- ── APERÇU DU RAPPORT ── -->
+<header class="page-heading">
+  <div>
+    <a
+      class="clinical-report-back"
+      href="{% url 'studies:context' study.public_id %}"
+      aria-label="Retour au contexte"
+      title="Retour au contexte"
+    >
+      <svg
+        class="clinical-report-back-icon"
+        viewBox="0 0 32 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+        focusable="false"
+      >
+        <path d="M30 12H5"></path>
+        <path d="m11 18-6-6 6-6"></path>
+      </svg>
+    </a>
+    <p class="eyebrow">Synthèse bibliographique</p>
+    <h1 class="clinical-report-heading-title">{{ study.code }}</h1>
+  </div>
+</header>
+
+<article
+  class="clinical-report-preview js-clinical-revision-workspace"
+  data-clinical-report-comparisons="{% if clinical_context.synthesis_comparative_tables %}true{% else %}false{% endif %}"
+  data-clinical-task-active="{% if clinical_revision_task_is_active %}true{% else %}false{% endif %}"
+  data-clinical-task-status-url="{% url 'studies:clinical-research-task-status' study.public_id %}"
+>
+  <aside class="clinical-context-notice" aria-label="Limite du corpus bibliographique">
+    <strong>Limite du corpus bibliographique.</strong>
+    Cette synthèse repose uniquement sur les articles en accès libre sélectionnés et analysés.
+    Elle ne couvre pas nécessairement l’ensemble de la littérature disponible. Une recherche
+    bibliographique complémentaire, incluant les publications sous abonnement, peut être
+    nécessaire pour obtenir une vue d’ensemble plus complète et pertinente. Cette première
+    synthèse, générée avec l’assistance d’une intelligence artificielle, facilite le repérage et
+    l’analyse initiale des publications. Elle ne dispense pas de lire intégralement et d’évaluer
+    de manière critique chaque article lors de sa sélection.
+  </aside>
+
+  <!-- ── SYNTHÈSE CLINIQUE ET SCIENTIFIQUE ── -->
+  <section class="clinical-report-section" aria-labelledby="clinical-report-description-title">
+    <h2 id="clinical-report-description-title">Synthèse clinique et scientifique</h2>
+    {% if clinical_context %}
+    <dl class="clinical-report-facts">
+      <div><dt>Syndrome ou maladie</dt><dd>{{ clinical_context.syndrome_name|default:"Non renseigné" }}</dd></div>
+      <div><dt>Gène étudié</dt><dd>{{ clinical_context.gene_symbol|default:"Non renseigné" }}</dd></div>
+      <div><dt>Termes phénotypiques</dt><dd>{{ clinical_context.phenotype_terms|default:"Non renseignés" }}</dd></div>
+      <div><dt>Statut</dt><dd>{{ clinical_context.get_status_display }}</dd></div>
+    </dl>
+    <p class="clinical-report-description js-clinical-revision-source" tabindex="-1">{{ clinical_context.clinical_description|default:"Aucune description clinique n’a encore été enregistrée." }}</p>
+    {% if clinical_context.clinical_description %}
+    <button
+      class="button button-primary clinical-revision-trigger js-clinical-revision-capture"
+      type="button"
+      hidden
+    >
+      <span aria-hidden="true">✦</span> Demander à l’IA
+    </button>
+    {% endif %}
+    {% else %}
+    <p>Aucun contexte clinique n’a encore été enregistré.</p>
+    {% endif %}
+  </section>
+
+  {% if clinical_context.clinical_description %}
+  <!-- ── ASSISTANT DE RÉVISION CONTRÔLÉE ── -->
+  <aside
+    class="clinical-revision-panel js-clinical-revision-panel"
+    aria-label="Assistant IA"
+    data-clinical-revision-status-url="{% if clinical_revision_proposal %}{% url 'studies:clinical-revision-status' study.public_id clinical_revision_proposal.public_id %}{% endif %}"
+    hidden
+    tabindex="-1"
+  >
+    <div class="clinical-revision-shell">
+      <header class="clinical-revision-heading" aria-label="Assistant de compréhension et de révision">
+        <p class="eyebrow">Assistant IA</p>
+        <button
+          class="button button-secondary clinical-revision-close js-clinical-revision-close"
+          type="button"
+          aria-label="Fermer l’assistant"
+        >
+          <span aria-hidden="true">×</span>
+        </button>
+      </header>
+
+      {% include "studies/includes/clinical_revision_content.html" %}
+    </div>
+  </aside>
+  {% endif %}
+
+  {% if clinical_context.synthesis_comparative_tables %}
+  <!-- ── TABLEAUX COMPARATIFS ── -->
+  <section class="clinical-report-section" aria-labelledby="clinical-report-comparison-title">
+    <h2 id="clinical-report-comparison-title">Tableaux de synthèse comparative</h2>
+    {% for comparison in clinical_context.synthesis_comparative_tables %}
+    <div class="synthesis-comparison" tabindex="0">
+      <table>
+        <caption>
+          {{ comparison.title }}
+        </caption>
+        <thead>
+          <tr>
+            {% for column in comparison.columns %}<th scope="col">{{ column }}</th>{% endfor %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in comparison.rows %}
+          <tr>
+            {% for value in row %}
+            {% if forloop.first %}<th scope="row">{{ value }}</th>{% else %}<td>{{ value }}</td>{% endif %}
+            {% endfor %}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endfor %}
+  </section>
+  {% endif %}
+
+  <!-- ── ANNEXE BIBLIOGRAPHIE ── -->
+  <section class="clinical-report-bibliography" aria-labelledby="clinical-report-bibliography-title">
+    <p class="eyebrow">Annexe</p>
+    <h2 id="clinical-report-bibliography-title">Bibliographie</h2>
+    {% if bibliography_references %}
+    <ol>
+      {% for reference in bibliography_references %}
+      <li>
+        {{ reference.authors }}. {{ reference.title }}. {{ reference.publication_year }}.
+        {% if reference.doi %}doi: {{ reference.doi }}.{% endif %}
+        PMID: {{ reference.pmid }}. PMCID: {{ reference.pmcid }}.
+        <a href="{{ reference.full_text_url }}" target="_blank" rel="noopener noreferrer">Texte intégral libre <span aria-hidden="true">↗</span></a>
+      </li>
+      {% endfor %}
+    </ol>
+    {% else %}
+    <p>Aucune référence validée et sélectionnée n’est disponible pour l’annexe.</p>
+    {% endif %}
+  </section>
+</article>
+{% endblock %}

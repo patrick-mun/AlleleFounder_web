@@ -62,8 +62,8 @@ l’infrastructure interne du CHU. L’architecture devra rester portable vers u
 ## Développement
 
 Python 3.12 est requis. PostgreSQL reste obligatoire en local et en test : il
-n’existe aucun repli SQLite. Node.js 20 ou ultérieur sert uniquement aux
-contrôles HTML/CSS.
+n’existe aucun repli SQLite. Node.js 22 LTS, épinglé dans `.nvmrc`, sert
+uniquement aux contrôles HTML/CSS/JavaScript.
 
 ```bash
 cp .env.example .env
@@ -189,9 +189,14 @@ Si la connexion réussit mais que la page du compte n’est pas accessible,
 vérifier que l’adresse est validée, que la double vérification est configurée
 et qu’une adhésion active à une organisation a bien été attribuée.
 
-En production, `DJANGO_MFA_ENCRYPTION_KEY` doit être une clé distincte de
-`DJANGO_SECRET_KEY`. Le serveur SMTP, les hôtes autorisés, l’origine CSRF et les
-identifiants PostgreSQL sont également obligatoires.
+En production, `DJANGO_MFA_ENCRYPTION_KEY` et
+`DJANGO_AI_CREDENTIAL_ENCRYPTION_KEY` doivent être deux clés distinctes de
+`DJANGO_SECRET_KEY`. La seconde chiffre les clés OpenAI personnelles au repos ;
+sa rotation nécessite une procédure de rechiffrement avant remplacement. Le
+serveur SMTP, les hôtes autorisés, l’origine CSRF et les identifiants PostgreSQL
+sont également obligatoires. `ALLELEFOUNDER_NCBI_EMAIL` identifie auprès des
+E-utilities NCBI le contact technique institutionnel du connecteur PubMed ; il
+est obligatoire en production.
 
 Pour exécuter l’ensemble dans Docker :
 
@@ -200,8 +205,14 @@ docker compose --env-file .env -f infra/compose/compose.yaml up -d db mailpit
 docker compose --env-file .env -f infra/compose/compose.yaml build web
 docker compose --env-file .env -f infra/compose/compose.yaml \
   run --rm web python manage.py migrate --noinput
-docker compose --env-file .env -f infra/compose/compose.yaml up -d web mailpit
+docker compose --env-file .env -f infra/compose/compose.yaml \
+  up -d web worker assistant-worker mailpit
 ```
+
+`assistant-worker` traite uniquement les recherches bibliographiques publiques
+Europe PMC et PubMed, ainsi que les brouillons documentaires planifiés. Il est
+séparé du serveur web et du worker scientifique ; aucun outil du moteur n’y est
+lancé.
 
 Les règles de contribution et contrôles de sécurité sont définis dans
 [`AGENTS.md`](AGENTS.md). Les procédures d’exploitation minimales sont sous

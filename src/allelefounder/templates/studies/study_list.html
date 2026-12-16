@@ -1,8 +1,13 @@
 {% extends "base_app.html" %}
-{% block title %}Études — AlleleFounder{% endblock %}
+{% load static %}
+{% block title %}{% if show_creation_dialog %}Nouvelle étude{% else %}Études{% endif %} — AlleleFounder{% endblock %}
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'allelefounder/css/study-list.css' %}" />
+{% endblock %}
 {% block content %}
+<div class="study-list-page" {% if show_creation_dialog %}inert{% endif %}>
 <!-- ── LISTE DES ÉTUDES ── -->
-<header class="page-heading">
+<header class="page-heading" aria-label="Liste des études">
   <div>
     <p class="eyebrow">{{ organization.name }}</p>
     <h1>Études</h1>
@@ -78,5 +83,54 @@
   <a class="button" href="{% url 'studies:create' %}">Créer une étude</a>
   {% endif %}
 </section>
+{% endif %}
+</div>
+{% if show_creation_dialog %}
+<!-- ── CRÉATION D’UNE ÉTUDE ── -->
+<div class="study-create-overlay">
+  <dialog
+    class="study-create-dialog"
+    open
+    aria-labelledby="study-create-title"
+    aria-describedby="study-create-description"
+    aria-modal="true"
+  >
+    <header class="study-create-heading" aria-label="Création de l’étude">
+      <div>
+        <p class="eyebrow">Nouvelle étude</p>
+        <h2 id="study-create-title">Identité administrative</h2>
+      </div>
+      <a class="button button-secondary" href="{% url 'studies:list' %}">Fermer</a>
+    </header>
+    <p id="study-create-description" class="study-create-description">
+      Renseignez les repères stables de l’étude. Le contexte clinique sera préparé à l’étape
+      suivante.
+    </p>
+    <form class="study-create-form" method="post" action="{% url 'studies:create' %}">
+      {% csrf_token %}
+      {% if creation_form.non_field_errors %}{{ creation_form.non_field_errors }}{% endif %}
+      {% for hidden in creation_form.hidden_fields %}{{ hidden }}{% endfor %}
+      <div class="study-create-fields">
+        {% for field in creation_form.visible_fields %}
+        {% if field.name == 'description' %}
+        <div class="form-field study-create-field-wide">
+          {{ field.label_tag }} {{ field }} {{ field.errors }}
+          {% if field.help_text %}<span class="form-help">{{ field.help_text }}</span>{% endif %}
+        </div>
+        {% else %}
+        <div class="form-field">
+          {{ field.label_tag }} {{ field }} {{ field.errors }}
+          {% if field.help_text %}<span class="form-help">{{ field.help_text }}</span>{% endif %}
+        </div>
+        {% endif %}
+        {% endfor %}
+      </div>
+      <footer class="study-create-actions">
+        <a class="button button-secondary" href="{% url 'studies:list' %}">Annuler</a>
+        <button type="submit">Créer et ouvrir le contexte</button>
+      </footer>
+    </form>
+  </dialog>
+</div>
 {% endif %}
 {% endblock %}

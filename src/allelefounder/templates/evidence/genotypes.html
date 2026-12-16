@@ -4,8 +4,7 @@
 <!-- ── PREUVES CIBLES ── -->
 <header class="page-heading">
   <div>
-    <p class="eyebrow">Étape 6 sur 8 · {{ study.code }}</p>
-    <h1>Preuves du génotype cible</h1>
+    <h1 class="study-step-title">Préparation étape 6</h1>
     <p>Consignez une preuve explicite liée à la source confirmée, sans aucune inférence clinique ou familiale.</p>
   </div>
   <div class="action-group">
@@ -13,15 +12,15 @@
     <a class="button button-secondary" href="{% url 'studies:detail' study.public_id %}">Voir la synthèse</a>
   </div>
 </header>
-<div class="settings-grid">
-  {% include "studies/_study_steps.html" %}
+{% include "studies/_study_steps.html" %}
+<div class="study-step-content">
   <section class="settings-card">
     <p class="eyebrow">Progression</p>
     <h2>{{ genotype_count }} preuve{{ genotype_count|pluralize }} active{{ genotype_count|pluralize }}</h2>
     <p>Une modification crée une nouvelle version et conserve l’historique.</p>
   </section>
 </div>
-<section class="list-section settings-card">
+<section class="settings-card">
   <h2>Individus déclarés</h2>
   {% if individuals %}
   <div class="table-wrap">

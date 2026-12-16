@@ -1,0 +1,48 @@
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  width="1200"
+  height="360"
+  viewBox="0 0 1200 360"
+  role="img"
+  aria-labelledby="title description"
+>
+  <title id="title">Logo AlleleFounder — alliance de populations</title>
+  <desc id="description">
+    Deux anneaux entrelacés et un point orange accompagnent le nom AlleleFounder.
+  </desc>
+  <defs>
+    <filter id="rings-shadow" x="-30%" y="-30%" width="160%" height="170%">
+      <feDropShadow dx="0" dy="14" stdDeviation="13" flood-color="#083f3e" flood-opacity="0.18" />
+    </filter>
+  </defs>
+  <rect width="1200" height="360" rx="36" fill="#f4f7f6" />
+  <g fill="none" stroke-linecap="round" filter="url(#rings-shadow)">
+    <circle cx="140" cy="180" r="88" stroke="#176b68" stroke-width="34" />
+    <circle cx="218" cy="180" r="88" stroke="#79aaa5" stroke-width="34" />
+    <path d="M179 100a88 88 0 0 1 0 160" stroke="#2b8b83" stroke-width="34" />
+  </g>
+  <circle cx="179" cy="180" r="21" fill="#d6874a" />
+  <text
+    x="340"
+    y="170"
+    fill="#083f3e"
+    font-family="Georgia, 'Times New Roman', serif"
+    font-size="72"
+    font-weight="700"
+    letter-spacing="1.5"
+  >
+    ALLELE<tspan fill="#176b68">FOUNDER</tspan>
+  </text>
+  <text
+    x="345"
+    y="220"
+    fill="#5f777b"
+    font-family="Inter, Arial, sans-serif"
+    font-size="25"
+    font-style="italic"
+    font-weight="600"
+    letter-spacing="0.5"
+  >
+    Application de génétique des populations
+  </text>
+</svg>

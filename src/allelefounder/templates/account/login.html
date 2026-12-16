@@ -1,42 +1,96 @@
 {% extends "account/base_entrance.html" %}
-{% load allauth account %}
+{% load static %}
 
 {% block head_title %}Connexion{% endblock %}
 
+{% block body_class %}auth-body auth-body-login{% if request.GET.intro == "1" %} is-auth-animation-pending{% endif %}{% endblock %}
+
+{% block extra_head %}
+  <link
+    rel="stylesheet"
+    href="{% static 'allelefounder/css/login.css' %}"
+  />
+{% endblock %}
+
+{% block auth_header %}
+  <header class="visually-hidden" aria-label="Contexte de connexion">
+    <p>AlleleFounder — Connexion sécurisée</p>
+  </header>
+{% endblock %}
+
+{% block auth_intro %}
+  {% include "allauth/components/_auth_brand_intro.html" %}
+{% endblock %}
+
 {% block content %}
-  {% element h1 %}Connexion{% endelement %}
-  {% element p %}
-    Utilisez l’adresse professionnelle associée à votre invitation.
-  {% endelement %}
-  {% element p %}
-    <a href="{% url 'guides-public:login' %}">Aide à la connexion</a>
-  {% endelement %}
+  <!-- ── FORMULAIRE DE CONNEXION ── -->
+  <header class="auth-panel-header" aria-label="Formulaire de connexion">
+    <div>
+      <h1 id="auth-login-title">Connexion</h1>
+      <p>Utilisez l’adresse professionnelle associée à votre invitation.</p>
+    </div>
+    {% include "allauth/components/_auth_help_link.html" %}
+  </header>
   {% url 'account_login' as login_url %}
-  {% element form form=form method="post" action=login_url tags="entrance,login" %}
-    {% slot body %}
-      {% csrf_token %}
-      {% element fields form=form unlabeled=True %}{% endelement %}
-      {{ redirect_field }}
-    {% endslot %}
-    {% slot actions %}
-      {% element button type="submit" tags="prominent,login" %}Connexion{% endelement %}
-    {% endslot %}
-  {% endelement %}
+  <form class="auth-login-form" method="post" action="{{ login_url }}">
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    <div class="auth-field">
+      <label for="login-email">Adresse professionnelle</label>
+      {{ form.login.errors }}
+      <input
+        id="login-email"
+        type="email"
+        name="login"
+        value="{{ form.login.value|default_if_none:'' }}"
+        autocomplete="email"
+        placeholder="prenom.nom@etablissement.fr"
+        maxlength="320"
+        required
+      />
+    </div>
+    <div class="auth-field">
+      <label for="login-password">Mot de passe</label>
+      {{ form.password.errors }}
+      <input
+        id="login-password"
+        type="password"
+        name="password"
+        autocomplete="current-password"
+        placeholder="Votre mot de passe"
+        required
+      />
+    </div>
+    {{ redirect_field }}
+    <button class="auth-login-submit" type="submit">Se connecter</button>
+  </form>
   {% if PASSKEY_LOGIN_ENABLED %}
-    {% element hr %}{% endelement %}
-    {% element button type="submit" form="mfa_login" id="passkey_login" tags="prominent,login,outline,primary" %}
+    <div class="auth-divider" aria-hidden="true"><span>ou</span></div>
+    <!-- [html-validate-disable-next id-pattern] -->
+    <button
+      class="auth-passkey-button"
+      type="submit"
+      form="mfa_login"
+      id="passkey_login"
+    >
       Se connecter avec une clé d’accès
-    {% endelement %}
+    </button>
   {% endif %}
-  {% element p %}
-    <a href="{% url 'account_reset_password' %}">Mot de passe oublié</a> ·
-    <a href="{% url 'guides-public:recover-access' %}">Autres difficultés d’accès</a>
-  {% endelement %}
+  <nav class="auth-recovery-links" aria-label="Aide à l’accès">
+    <a href="{% url 'account_reset_password' %}">Mot de passe oublié</a>
+    <a href="{% url 'guides-public:recover-access' %}"
+      >Autres difficultés d’accès</a
+    >
+  </nav>
+  <p class="auth-access-request">
+    Vous n’avez pas encore d’invitation ?
+    <a href="{% url 'accounts:access-request' %}">Demander un accès</a>
+  </p>
 {% endblock %}
 
 {% block extra_body %}
   {{ block.super }}
   {% if PASSKEY_LOGIN_ENABLED %}
-    {% include "mfa/webauthn/snippets/login_script.html" with button_id="passkey_login" %}
+    {% include "mfa/webauthn/snippets/login_script.html" %}
   {% endif %}
 {% endblock %}

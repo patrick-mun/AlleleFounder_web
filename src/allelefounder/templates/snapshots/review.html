@@ -4,8 +4,7 @@
 <!-- ── VÉRIFICATION AVANT GEL ── -->
 <header class="page-heading">
   <div>
-    <p class="eyebrow">Étape 7 sur 8 · {{ study.code }}</p>
-    <h1>Vérifier l’étude</h1>
+    <h1 class="study-step-title">Préparation étape 7</h1>
     <p>Relisez les diagnostics, les quatre entrées V2 et les matérialisations ACPA qualifiées sans lancer le moteur scientifique.</p>
   </div>
   <div class="action-group">
@@ -13,6 +12,7 @@
     <a class="button button-secondary" href="{% url 'studies:detail' study.public_id %}">Voir la synthèse</a>
   </div>
 </header>
+{% include "studies/_study_steps.html" %}
 
 <!-- ── ÉTAT DE PRÉPARATION ── -->
 {% if diagnostics %}

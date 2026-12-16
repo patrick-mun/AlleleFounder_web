@@ -2,14 +2,19 @@
 
 from django import forms
 
+from .analysis_preparation import ANALYSIS_PREPARATION_CHOICES
 from .imports import ControlImportRow, parse_control_import
 from .models import (
     AnalyticalGroup,
     BiologicalSample,
+    ClinicalRevisionProposal,
     Family,
     Individual,
     SampleExternalIdentifier,
     Study,
+    StudyAnalysisPreparation,
+    StudyBibliographyReference,
+    StudyClinicalContext,
     TargetVariant,
 )
 
@@ -37,12 +42,190 @@ class StudyContextForm(RevisionFormMixin, forms.ModelForm):
 
     def __init__(self, *args: object, creating: bool = False, **kwargs: object) -> None:
         super().__init__(*args, **kwargs)
+        self.fields["revision"].widget.attrs["id"] = "study-context-revision"
         self.fields["revision"].required = not creating
         if creating:
             self.fields["revision"].widget = forms.HiddenInput()
 
     def clean_code(self) -> str:
         return self.cleaned_data["code"].upper()
+
+
+class StudyClinicalContextForm(RevisionFormMixin, forms.ModelForm):
+    """Description clinique et sélection de sources destinées au rapport."""
+
+    selected_references = forms.ModelMultipleChoiceField(
+        label="Références retenues",
+        queryset=StudyBibliographyReference.objects.none(),
+        required=False,
+        widget=forms.CheckboxSelectMultiple,
+    )
+
+    class Meta:
+        model = StudyClinicalContext
+        fields = (
+            "syndrome_name",
+            "gene_symbol",
+            "phenotype_terms",
+            "clinical_description",
+        )
+        widgets = {
+            "clinical_description": forms.Textarea(
+                attrs={
+                    "rows": 4,
+                    "aria-describedby": "clinical-description-helptext",
+                }
+            ),
+        }
+        help_texts = {
+            "clinical_description": (
+                "Longueur attendue pour le rapport : 1 000 à 3 000 mots."
+            ),
+        }
+
+    def __init__(
+        self,
+        *args: object,
+        study: Study,
+        **kwargs: object,
+    ) -> None:
+        super().__init__(*args, **kwargs)
+        self.fields["revision"].widget.attrs["id"] = "clinical-context-revision"
+        references = StudyBibliographyReference.objects.filter(
+            study=study,
+            is_in_current_corpus=True,
+            is_dismissed=False,
+        )
+        selectable_references = references.filter(
+            verification_status=(
+                StudyBibliographyReference.VerificationStatus.VERIFIED
+            ),
+            access_status=StudyBibliographyReference.AccessStatus.OPEN,
+            publication_status__in=(
+                StudyBibliographyReference.PublicationStatus.CURRENT,
+                StudyBibliographyReference.PublicationStatus.CORRECTED,
+            ),
+        )
+        self.fields["selected_references"].queryset = selectable_references
+        if not self.is_bound:
+            self.initial["selected_references"] = selectable_references.filter(
+                is_selected=True
+            )
+
+    def clean_gene_symbol(self) -> str:
+        return self.cleaned_data["gene_symbol"].upper()
+
+
+class BibliographyReferenceActionForm(RevisionFormMixin):
+    """Confirme la révision avant de retirer ou restaurer une référence."""
+
+
+class ClinicalRevisionRequestForm(RevisionFormMixin):
+    """Demande bornée d'explication ou de réécriture d'un passage clinique."""
+
+    request_kind = forms.ChoiceField(
+        label="Je souhaite",
+        choices=(
+            (ClinicalRevisionProposal.RequestKind.EXPLANATION, "Expliquer"),
+            (ClinicalRevisionProposal.RequestKind.REVISION, "Réviser"),
+        ),
+        initial=ClinicalRevisionProposal.RequestKind.EXPLANATION,
+        widget=forms.RadioSelect(attrs={"data-clinical-assistance-mode": "true"}),
+    )
+
+    source_excerpt = forms.CharField(
+        label="Passage sélectionné",
+        max_length=6000,
+        strip=False,
+        widget=forms.HiddenInput(attrs={"class": "js-clinical-revision-excerpt"}),
+    )
+    selection_start = forms.IntegerField(
+        min_value=0,
+        widget=forms.HiddenInput(
+            attrs={"class": "js-clinical-revision-selection-start"}
+        ),
+    )
+    selection_end = forms.IntegerField(
+        min_value=1,
+        widget=forms.HiddenInput(attrs={"class": "js-clinical-revision-selection-end"}),
+    )
+    instruction = forms.CharField(
+        label="Votre demande",
+        max_length=1000,
+        widget=forms.Textarea(
+            attrs={
+                "rows": 2,
+                "class": "js-clinical-revision-instruction",
+                "placeholder": (
+                    "Exemple : expliquez ce terme simplement, sans tirer de "
+                    "conclusion médicale."
+                ),
+            }
+        ),
+    )
+
+    def __init__(
+        self,
+        *args: object,
+        can_revise: bool = True,
+        **kwargs: object,
+    ) -> None:
+        super().__init__(*args, **kwargs)
+        if not can_revise:
+            self.fields["request_kind"].choices = (
+                (ClinicalRevisionProposal.RequestKind.EXPLANATION, "Expliquer"),
+            )
+
+    def clean_source_excerpt(self) -> str:
+        """Aligne les retours navigateur sur les bornes calculées dans le DOM."""
+        excerpt = str(self.cleaned_data["source_excerpt"])
+        return excerpt.replace("\r\n", "\n").replace("\r", "\n")
+
+    def clean(self) -> dict[str, object]:
+        """Vérifie que les bornes annoncées correspondent au passage transmis."""
+        cleaned_data = super().clean()
+        excerpt = str(cleaned_data.get("source_excerpt", ""))
+        start = cleaned_data.get("selection_start")
+        end = cleaned_data.get("selection_end")
+        if (
+            isinstance(start, int)
+            and isinstance(end, int)
+            and (end <= start or end - start != len(excerpt))
+        ):
+            raise forms.ValidationError("La sélection de texte est invalide.")
+        return cleaned_data
+
+
+class ClinicalRevisionActionForm(RevisionFormMixin):
+    """Confirme la révision courante avant d'appliquer ou d'écarter un texte."""
+
+
+class StudyAnalysisPreparationForm(RevisionFormMixin, forms.ModelForm):
+    """Choix déclaratifs destinés au document de préparation du run."""
+
+    selected_analyses = forms.MultipleChoiceField(
+        label="Analyses à préparer",
+        choices=ANALYSIS_PREPARATION_CHOICES,
+        required=False,
+        widget=forms.CheckboxSelectMultiple,
+    )
+
+    class Meta:
+        model = StudyAnalysisPreparation
+        fields = (
+            "inheritance_mode",
+            "variant_effect",
+            "penetrance",
+            "selected_analyses",
+        )
+        widgets = {
+            "inheritance_mode": forms.RadioSelect,
+            "variant_effect": forms.RadioSelect,
+        }
+
+    def __init__(self, *args: object, **kwargs: object) -> None:
+        super().__init__(*args, **kwargs)
+        self.fields["revision"].widget.attrs["id"] = "analysis-preparation-revision"
 
 
 class TargetVariantForm(RevisionFormMixin, forms.ModelForm):

@@ -1,0 +1,153 @@
+{% extends "base_app.html" %}
+{% load static %}
+{% block title %}Synthèse bibliographique — Aide AlleleFounder{% endblock %}
+{% block content %}
+<!-- ── PRÉSENTATION DU GUIDE ── -->
+<header class="page-heading">
+  <div>
+    <p class="eyebrow">Contexte clinique et bibliographie</p>
+    <h1>Visualiser et réviser la synthèse bibliographique</h1>
+    <p>
+      Cette page permet de relire le brouillon sourcé, de contrôler sa bibliographie et de demander
+      une explication ou une révision ponctuelle sans modification automatique.
+    </p>
+  </div>
+  {% if return_url %}
+  <a class="button button-secondary" href="{{ return_url }}">Revenir à la synthèse</a>
+  {% else %}
+  <a class="button button-secondary" href="{% url 'guides-app:study-context' %}">Revenir à l’aide du contexte</a>
+  {% endif %}
+</header>
+
+<!-- ── PARCOURS DE LA SYNTHÈSE ── -->
+<article class="guide-content settings-card list-section">
+  <h2>1. Ouvrir l’aperçu bibliographique</h2>
+  <p>
+    Depuis l’étape Contexte, utilisez « Synthèse bibliographique » sous la zone de rédaction. Cette
+    page est un aperçu non publié : elle ne valide aucun texte, ne modifie aucune publication et ne
+    lance aucune analyse scientifique.
+  </p>
+
+  <h2>2. Contrôler le contenu du document</h2>
+  <dl>
+    <dt>Limite du corpus</dt>
+    <dd>
+      L’avertissement d’ouverture rappelle que la synthèse repose sur les articles en accès libre
+      sélectionnés. Une recherche complémentaire peut être nécessaire.
+    </dd>
+    <dt>Synthèse clinique et scientifique</dt>
+    <dd>
+      Le texte justifié reprend le brouillon courant. Les citations numériques renvoient à l’annexe
+      selon leur première apparition et doivent rester inchangées pendant une révision ponctuelle.
+    </dd>
+    <dt>Tableau comparatif</dt>
+    <dd>
+      Lorsqu’il est pertinent, il compare les mêmes dimensions entre plusieurs publications sans
+      transformer ces différences en conclusion clinique automatique.
+    </dd>
+    <dt>Annexe Bibliographie</dt>
+    <dd>
+      Elle contient uniquement les références sélectionnées, vérifiées, ouvertes et non rétractées
+      qui soutiennent le brouillon affiché.
+    </dd>
+  </dl>
+
+  <h2>3. Sélectionner un passage</h2>
+  <ol>
+    <li>Sélectionnez précisément un terme, une phrase ou un passage dans la synthèse.</li>
+    <li>Utilisez le bouton compact « Demander à l’IA » qui apparaît près de la sélection.</li>
+    <li>Le clic droit sur la sélection ouvre le même assistant comme raccourci facultatif.</li>
+  </ol>
+  <p>
+    Une fois le panneau ouvert, sélectionnez directement d’autres passages dans le document : le
+    champ « Passage sélectionné » se met à jour sans repasser par le bouton. Les réponses de l’ancien
+    passage sont alors retirées, tandis que le prompt et le mode choisis restent disponibles.
+  </p>
+  <figure class="guide-figure guide-figure-selection">
+    <img
+      src="{% static 'allelefounder/images/guides/clinical-synthesis-selection.png' %}"
+      alt="Passage synthétique sélectionné avec le bouton compact Demander à l’IA placé à proximité."
+      width="806"
+      height="590"
+    />
+    <figcaption>
+      Exemple synthétique : l’action suit la sélection sans masquer le texte et ouvre le panneau
+      latéral de l’assistant.
+    </figcaption>
+  </figure>
+  <p class="guide-image-link">
+    <a href="{% static 'allelefounder/images/guides/clinical-synthesis-selection.png' %}"
+      >Ouvrir la capture de la sélection en taille réelle</a
+    >
+  </p>
+
+  <h2>4. Choisir entre expliquer et réviser</h2>
+  <p>
+    Les demandes rapides préparent une consigne que vous pouvez ajuster dans « Votre demande ».
+    Choisissez ensuite le mode correspondant à votre besoin.
+  </p>
+  <dl>
+    <dt>Expliquer</dt>
+    <dd>
+      Produit une réponse en lecture seule pour définir un terme ou reformuler un passage en langage
+      accessible. Cette réponse ne constitue ni une conclusion scientifique individuelle, ni un
+      diagnostic, ni un conseil médical.
+    </dd>
+    <dt>Réviser</dt>
+    <dd>
+      Prépare un remplacement local sans l’appliquer. La proposition doit conserver les faits et les
+      citations numériques, puis attendre votre décision explicite.
+    </dd>
+  </dl>
+  <figure class="guide-figure guide-figure-dialog">
+    <img
+      src="{% static 'allelefounder/images/guides/clinical-synthesis-assistant.png' %}"
+      alt="Panneau latéral de l’assistant avec passage sélectionné, demandes rapides, prompt et modes Expliquer ou Réviser."
+      width="808"
+      height="1442"
+    />
+    <figcaption>
+      Le panneau reste latéral et non modal : le document demeure visible pendant la préparation de
+      la demande.
+    </figcaption>
+  </figure>
+  <p class="guide-image-link">
+    <a href="{% static 'allelefounder/images/guides/clinical-synthesis-assistant.png' %}"
+      >Ouvrir la capture de l’assistant en taille réelle</a
+    >
+  </p>
+
+  <h2>5. Attendre et lire la réponse</h2>
+  <p>
+    Après l’envoi, le même panneau reste affiché. Un spinner signale la préparation asynchrone ;
+    aucun écran intermédiaire et aucun rechargement ne remplacent la demande. La réponse apparaît
+    sous le passage sélectionné et les explications successives s’empilent pour ce passage.
+  </p>
+  <p>
+    Pendant une génération, la sélection est temporairement verrouillée. Une actualisation de la
+    page laisse toujours l’assistant fermé, même si le traitement continue en arrière-plan.
+  </p>
+
+  <h2>6. Décider d’une révision</h2>
+  <p>
+    Une proposition de révision affiche le passage initial et le texte proposé. Utilisez « Écarter »
+    pour ne rien modifier ou « Appliquer la correction » pour remplacer uniquement la sélection. Le
+    changement d’un autre passage reste bloqué tant que cette décision n’a pas été prise.
+  </p>
+  <aside class="message" aria-label="Validation humaine obligatoire">
+    <strong>L’assistant ne modifie jamais seul le document</strong>
+    <p>
+      L’application exige une action humaine, remet la synthèse au statut brouillon et ne modifie ni
+      la sélection des publications, ni leur ordre, ni les citations numériques. Relisez toujours le
+      passage corrigé dans son contexte avant de valider la synthèse complète.
+    </p>
+  </aside>
+
+  <h2>Rôles et accès</h2>
+  <p>
+    Les Lecteurs et Relecteurs peuvent consulter l’aperçu selon leurs autorisations. Les actions de
+    l’assistant sont réservées aux Administrateurs et Analystes autorisés à modifier l’étude et
+    disposant d’une connexion IA personnelle vérifiée.
+  </p>
+</article>
+{% endblock %}

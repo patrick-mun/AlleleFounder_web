@@ -280,6 +280,16 @@ class SnapshotCompilerTests(TestCase):
         )
 
         self.assertContains(review, "Préparation complète")
+        self.assertContains(review, "Préparation étape 7")
+        self.assertContains(
+            review,
+            'aria-label="Actions de préparation de l’étude"',
+        )
+        self.assertContains(review, 'data-current="true"', count=1)
+        self.assertContains(
+            review,
+            reverse("snapshots:freeze", args=(self.study.public_id,)),
+        )
         self.assertEqual(download.status_code, 200)
         self.assertEqual(download["X-Content-Type-Options"], "nosniff")
         self.assertIn(b"SAMPLE-01", download.content)

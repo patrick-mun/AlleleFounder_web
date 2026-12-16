@@ -1,0 +1,1427 @@
+/* ============================================================
+   study-preparation.css
+   Rôle : contexte clinique, bibliographie et préparation des analyses.
+   Pages concernées : contexte d’étude et prévisualisations associées.
+   ============================================================ */
+
+/* ── CONTEXTE CLINIQUE ─────────────────────
+   Premier panneau de l’étape Contexte. La description publique et ses sources
+   restent indépendantes du modèle de transmission observé dans l’étude.
+*/
+.clinical-context {
+  display: grid;
+  gap: var(--space-5);
+  padding: var(--space-5);
+  background: var(--color-surface);
+  border: var(--border-thin) solid var(--color-line);
+  box-shadow: var(--shadow-card);
+}
+
+.clinical-context-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.clinical-context-heading h2 {
+  margin: 0;
+}
+
+.clinical-context-title-group {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.clinical-context-status {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--text-sm);
+  font-weight: 800;
+  color: var(--color-ink);
+  background: var(--color-accent-soft);
+  border: var(--border-thin) solid var(--color-accent);
+  border-radius: var(--radius-round);
+}
+
+.clinical-context-status.is-validated {
+  color: var(--color-brand-deep);
+  background: var(--color-brand-soft);
+  border-color: var(--color-brand-mist);
+}
+
+.clinical-context-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(var(--clinical-field-min-width), 1fr));
+  align-items: end;
+  gap: var(--space-3);
+}
+
+.clinical-context-field {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.clinical-context-field label {
+  font-weight: 800;
+}
+
+.clinical-context-field small {
+  font-weight: 500;
+  color: var(--color-muted);
+}
+
+.clinical-context-field textarea {
+  min-height: calc(var(--target-min) * 2);
+  resize: vertical;
+}
+
+.bibliography-search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.clinical-task-status {
+  display: flex;
+  align-items: start;
+  gap: var(--space-2);
+  max-width: var(--clinical-task-status-width);
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--text-xs);
+  color: var(--color-muted);
+  background: var(--color-canvas);
+  border-left: var(--border-thick) solid var(--color-line);
+}
+
+.clinical-task-status[data-status='SUCCEEDED'] {
+  color: var(--color-brand-deep);
+  background: var(--color-brand-soft);
+  border-left-color: var(--color-brand);
+}
+
+.clinical-task-status[data-status='FAILED'],
+.clinical-task-status[data-status='STALE'] {
+  color: var(--color-danger);
+  background: var(--color-danger-soft);
+  border-left-color: var(--color-danger);
+}
+
+.ai-connection-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.ai-connection-status {
+  font-size: var(--text-xs);
+  font-weight: 800;
+  color: var(--color-muted);
+}
+
+.ai-connection-status.is-verified {
+  color: var(--color-brand-deep);
+}
+
+.ai-connection-status.is-warning {
+  color: var(--color-danger);
+}
+
+.ai-connection-open {
+  min-height: var(--target-min);
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--text-sm);
+}
+
+/* ── CONNEXION IA PERSONNELLE ─────────────
+   Le popover natif garde le formulaire hors du formulaire clinique et évite
+   tout JavaScript spécifique. La clé enregistrée n'est jamais réaffichée.
+*/
+.ai-connection-popover {
+  width: min(var(--ai-connection-popover-width), calc(100vw - (2 * var(--space-5))));
+  max-height: calc(100vh - (2 * var(--space-5)));
+  margin: auto;
+  padding: var(--space-5);
+  overflow: auto;
+  color: var(--color-ink);
+  background: var(--color-surface);
+  border: var(--border-thin) solid var(--color-line);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-auth);
+}
+
+.ai-connection-popover::backdrop {
+  background: var(--color-overlay);
+}
+
+.ai-connection-popover:popover-open {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.ai-connection-popover p,
+.ai-connection-popover h2 {
+  margin: 0;
+}
+
+.ai-connection-heading {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.ai-connection-heading .eyebrow {
+  margin-bottom: var(--space-1);
+}
+
+.ai-connection-current {
+  display: grid;
+  grid-template-columns: repeat(2, auto);
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-3);
+  background: var(--color-brand-soft);
+  border: var(--border-thin) solid var(--color-brand-mist);
+  border-radius: var(--radius-sm);
+}
+
+.ai-connection-current small {
+  color: var(--color-muted);
+  grid-column: 1 / -1;
+}
+
+.ai-connection-form {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.ai-connection-form > button {
+  justify-self: start;
+}
+
+.ai-connection-notice {
+  padding: var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--color-brand-dark);
+  background: var(--color-brand-soft);
+  border-radius: var(--radius-sm);
+}
+
+.ai-connection-delete {
+  padding-top: var(--space-3);
+  border-top: var(--border-thin) solid var(--color-line);
+}
+
+.clinical-description-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--space-4);
+}
+
+.clinical-description-field {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.clinical-description-actions {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.clinical-context-notice {
+  margin: 0;
+  padding: var(--space-3);
+  color: var(--color-brand-dark);
+  background: var(--color-brand-soft);
+  border-radius: var(--radius-sm);
+}
+
+/* ── BIBLIOGRAPHIE ─────────────────────────
+   Cinq lignes compactes restent visibles avant un défilement interne. Les
+   identifiants utiles accompagnent le titre sans répéter la provenance.
+*/
+.bibliography {
+  display: grid;
+  gap: var(--space-3);
+  padding-top: var(--space-4);
+  border-top: var(--border-thin) solid var(--color-line);
+}
+
+.bibliography-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.bibliography-heading h3,
+.bibliography-heading p {
+  margin: 0;
+}
+
+.bibliography-title-group {
+  margin-right: auto;
+}
+
+.bibliography-heading p {
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+}
+
+.bibliography-count {
+  font-weight: 800;
+  color: var(--color-ink);
+}
+
+.bibliography-filters {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.bibliography-filter {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
+  padding: var(--space-1) var(--space-3);
+  text-decoration: none;
+  color: var(--color-ink);
+  border: var(--border-thin) solid var(--color-line);
+  border-radius: var(--radius-sm);
+}
+
+.bibliography-filter.is-active {
+  font-weight: 800;
+  color: var(--color-brand-deep);
+  background: var(--color-brand-soft);
+  border-color: var(--color-brand-mist);
+}
+
+.bibliography-filter:hover,
+.bibliography-filter:active {
+  color: var(--color-brand-deep);
+  background: var(--color-brand-soft);
+  border-color: var(--color-brand-mist);
+}
+
+.bibliography-filter:focus-visible {
+  outline: var(--border-thick) solid var(--color-focus);
+  outline-offset: var(--space-1);
+}
+
+.bibliography-summary {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.bibliography-summary span {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--text-sm);
+  font-weight: 800;
+  color: var(--color-brand-deep);
+  background: var(--color-brand-soft);
+  border: var(--border-thin) solid var(--color-brand-mist);
+  border-radius: var(--radius-sm);
+}
+
+.bibliography-list {
+  max-height: calc(var(--bibliography-visible-rows) * var(--bibliography-row-height));
+  overflow: auto;
+  border: var(--border-thin) solid var(--color-line);
+  border-radius: var(--radius-sm);
+  scrollbar-gutter: stable;
+}
+
+.bibliography-list:focus-visible {
+  outline: var(--border-thick) solid var(--color-focus);
+  outline-offset: var(--space-1);
+}
+
+.bibliography-item {
+  display: grid;
+  grid-template-columns: auto minmax(var(--bibliography-copy-min-width), 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--bibliography-row-height);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: var(--border-thin) solid var(--color-line);
+}
+
+.bibliography-item:last-child {
+  border-bottom: 0;
+}
+
+.bibliography-selection input {
+  width: var(--nav-icon-size);
+  height: var(--nav-icon-size);
+  accent-color: var(--color-brand);
+}
+
+.bibliography-copy {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.bibliography-copy strong {
+  font-size: var(--text-sm);
+  font-weight: 800;
+  line-height: var(--line-compact);
+}
+
+.bibliography-copy summary,
+.bibliography-copy p {
+  font-size: var(--text-xs);
+  color: var(--color-muted);
+}
+
+.bibliography-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  font-size: var(--text-xs);
+  color: var(--color-muted);
+}
+
+.bibliography-meta .is-warning {
+  font-weight: 800;
+  color: var(--color-danger);
+}
+
+.bibliography-copy p {
+  margin: var(--space-2) 0 0;
+}
+
+.bibliography-copy summary {
+  cursor: pointer;
+}
+
+.bibliography-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.bibliography-actions .button {
+  white-space: nowrap;
+}
+
+.bibliography-icon-action {
+  width: var(--target-min);
+  min-width: var(--target-min);
+  min-height: var(--target-min);
+  padding: var(--space-2);
+}
+
+.bibliography-icon-action svg {
+  width: var(--nav-icon-size);
+  height: var(--nav-icon-size);
+}
+
+.bibliography-empty {
+  margin: 0;
+  padding: var(--space-5);
+  color: var(--color-muted);
+}
+
+.bibliography-report-note {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+  color: var(--color-brand-dark);
+  background: var(--color-brand-soft);
+  border-radius: var(--radius-sm);
+}
+
+.bibliography-report-note span {
+  font-size: var(--text-sm);
+}
+
+/* ── PRÉPARATION DE LA SYNTHÈSE ───────────
+   Rend visible le travail documentaire préalable et sa matrice comparative.
+   Le défilement horizontal préserve la table sans lancer une refonte responsive.
+*/
+.synthesis-preparation {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  background: var(--color-canvas);
+  border: var(--border-thin) solid var(--color-line);
+}
+
+.synthesis-preparation-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.synthesis-preparation-heading h2,
+.synthesis-preparation-heading p {
+  margin: 0;
+}
+
+.synthesis-preparation-heading p,
+.synthesis-preparation-note {
+  color: var(--color-muted);
+}
+
+.synthesis-preparation-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.synthesis-preparation-counts div {
+  display: grid;
+  gap: var(--space-1);
+  min-width: var(--clinical-field-min-width);
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-surface);
+  border-left: var(--border-thick) solid var(--color-brand);
+}
+
+.synthesis-preparation-counts .is-warning {
+  border-left-color: var(--color-accent);
+}
+
+.synthesis-preparation-counts dt {
+  font-size: var(--text-xs);
+  color: var(--color-muted);
+}
+
+.synthesis-preparation-counts dd {
+  margin: 0;
+  font-weight: 800;
+}
+
+.synthesis-outline {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.synthesis-outline h3,
+.synthesis-outline h4,
+.synthesis-outline ol,
+.synthesis-preparation-note {
+  margin: 0;
+}
+
+.synthesis-outline ol {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(var(--clinical-field-min-width), 1fr));
+  gap: var(--space-2) var(--space-4);
+  padding-left: var(--space-5);
+}
+
+.synthesis-comparison {
+  overflow-x: auto;
+}
+
+.synthesis-comparison:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.synthesis-comparison table {
+  width: 100%;
+  font-size: var(--text-xs);
+  border-collapse: collapse;
+}
+
+.synthesis-comparison caption {
+  padding-bottom: var(--space-2);
+  font-size: var(--text-md);
+  font-weight: 800;
+  text-align: left;
+}
+
+.synthesis-comparison th,
+.synthesis-comparison td {
+  min-width: var(--clinical-field-min-width);
+  padding: var(--space-2);
+  text-align: left;
+  border: var(--border-thin) solid var(--color-line);
+  vertical-align: top;
+}
+
+.synthesis-comparison thead {
+  background: var(--color-brand-soft);
+}
+
+/* ── VALIDATION CLINIQUE ───────────────────
+   Un pied compact présente uniquement le prochain état utile et rassemble
+   les trois actions de finalisation sans répéter les contrôles déjà visibles.
+*/
+.clinical-validation {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-canvas);
+  border: var(--border-thin) solid var(--color-line);
+  border-radius: var(--radius-sm);
+}
+
+.clinical-validation-status {
+  display: flex;
+  flex: 1 1 var(--content-copy);
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--color-muted);
+}
+
+.clinical-validation-marker {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(var(--space-4) + var(--space-2));
+  height: calc(var(--space-4) + var(--space-2));
+  font-weight: 800;
+  color: var(--color-brand-deep);
+  background: var(--color-brand-soft);
+  border-radius: var(--radius-round);
+}
+
+.clinical-validation-status[data-state='pending'] .clinical-validation-marker {
+  color: var(--color-ink);
+  background: var(--color-accent-soft);
+}
+
+.clinical-validation-status[data-state='complete'],
+.clinical-validation-status[data-state='ready'] {
+  color: var(--color-brand-deep);
+}
+
+.clinical-validation-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  justify-content: end;
+  gap: var(--space-2);
+}
+
+.button-attention {
+  color: var(--color-ink);
+  background: var(--color-accent-soft);
+  border-color: var(--color-accent);
+}
+
+/* ── PANNEAU DE PRÉPARATION ────────────────
+   Prolonge la barre d’onglets dans un seul panneau de saisie. Les contrôles
+   restent natifs : aucun choix ne déclenche de calcul ou de tâche.
+*/
+.study-preparation {
+  display: grid;
+  gap: var(--space-5);
+  margin-top: var(--space-6);
+  padding: var(--space-5);
+  background: var(--color-surface);
+  border: var(--border-thin) solid var(--color-line);
+  box-shadow: var(--shadow-card);
+}
+
+.study-preparation-section {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+  margin: 0;
+  padding: 0 0 var(--space-5);
+  border: 0;
+  border-bottom: var(--border-thin) solid var(--color-line);
+}
+
+.study-preparation-section > legend {
+  margin-bottom: var(--space-3);
+  padding: 0;
+  font-size: var(--text-xl);
+  font-weight: 800;
+  color: var(--color-ink);
+}
+
+.study-preparation-help {
+  margin: 0 0 var(--space-2);
+  color: var(--color-muted);
+}
+
+.study-preparation-field {
+  display: grid;
+  grid-template-columns: var(--preparation-label-width) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.study-preparation-field > select {
+  max-width: var(--preparation-control-width);
+}
+
+.study-preparation-label {
+  font-weight: 800;
+}
+
+.study-preparation-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.study-preparation-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--target-min);
+  padding: var(--space-2) var(--space-3);
+  font-weight: 500;
+  background: var(--color-surface);
+  border: var(--border-thin) solid var(--color-line);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.study-preparation-pill:has(input:checked) {
+  font-weight: 800;
+  color: var(--color-brand-deep);
+  background: var(--color-brand-soft);
+  border-color: var(--color-brand-mist);
+}
+
+.study-preparation-pill:has(input:focus-visible) {
+  outline: var(--border-thick) solid var(--color-focus);
+  outline-offset: var(--space-1);
+}
+
+/* ── CARTES D’ANALYSE ──────────────────────
+   Le libellé, le pictogramme et la coche rendent la sélection compréhensible
+   sans dépendre de la couleur du fond.
+*/
+.analysis-option-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(var(--analysis-card-min-width), 1fr));
+  gap: var(--space-3);
+}
+
+.analysis-option {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--space-3);
+  min-height: 100%;
+  padding: var(--space-4);
+  font-weight: 400;
+  background: var(--color-surface);
+  border: var(--border-thin) solid var(--color-line);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.analysis-option:has(input:checked) {
+  background: var(--color-brand-soft);
+  border-color: var(--color-brand-mist);
+}
+
+.analysis-option:has(input:focus-visible) {
+  outline: var(--border-thick) solid var(--color-focus);
+  outline-offset: var(--space-1);
+}
+
+.analysis-option input {
+  width: var(--nav-icon-size);
+  height: var(--nav-icon-size);
+  grid-column: 3;
+  grid-row: 1;
+  accent-color: var(--color-brand);
+}
+
+.analysis-option-icon {
+  width: var(--target-min);
+  height: var(--target-min);
+  color: var(--color-brand);
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.analysis-option-copy {
+  display: grid;
+  gap: var(--space-2);
+  color: var(--color-ink);
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.analysis-option-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.analysis-option-heading small {
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--text-xs);
+  color: var(--color-ink);
+  background: var(--color-accent-soft);
+  border-radius: var(--radius-sm);
+}
+
+.analysis-option[data-engine-availability='NOT_IMPLEMENTED'],
+.analysis-option[data-engine-availability='NOT_IMPLEMENTED']:has(input:checked) {
+  color: var(--color-muted);
+  background: var(--color-canvas);
+  border-color: var(--color-line);
+  cursor: not-allowed;
+}
+
+.analysis-option[data-engine-availability='NOT_IMPLEMENTED'] .analysis-option-copy,
+.analysis-option[data-engine-availability='NOT_IMPLEMENTED'] .analysis-option-icon {
+  color: var(--color-muted);
+}
+
+/* ── DOCUMENT ET PRÉVISUALISATION ──────────
+   La synthèse décrit un futur plan de travail. Elle ne prétend ni résoudre
+   les entrées physiques ni annoncer un résultat scientifique.
+*/
+.preparation-document {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.preparation-document h2,
+.preparation-document h3 {
+  margin: 0;
+}
+
+.preparation-document-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(var(--analysis-card-min-width), 1fr));
+  gap: var(--space-5);
+}
+
+.preparation-document-list,
+.preparation-file-list {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.preparation-document-list li,
+.preparation-file-list li {
+  position: relative;
+  padding-left: var(--space-5);
+}
+
+.preparation-document-list li::before,
+.preparation-file-list li::before {
+  position: absolute;
+  top: 0;
+  left: 0;
+  font-weight: 800;
+  color: var(--color-brand);
+  content: '✓';
+}
+
+.preparation-file-list li::before {
+  content: '□';
+}
+
+.preparation-document-empty {
+  color: var(--color-muted);
+}
+
+.preparation-document-actions {
+  display: grid;
+  align-content: start;
+  gap: var(--space-4);
+}
+
+.preparation-document-notice {
+  margin: 0;
+  padding: var(--space-3);
+  color: var(--color-brand-dark);
+  background: var(--color-brand-soft);
+  border-radius: var(--radius-sm);
+}
+
+.preparation-preview {
+  display: grid;
+  gap: var(--space-5);
+  padding: var(--space-5);
+  background: var(--color-surface);
+  border: var(--border-thin) solid var(--color-line);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card);
+}
+
+.preparation-preview section {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.preparation-preview h2 {
+  margin: 0;
+}
+
+.preparation-preview-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(var(--analysis-card-min-width), 1fr));
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.preparation-preview-facts div {
+  padding: var(--space-3);
+  background: var(--color-canvas);
+  border-radius: var(--radius-sm);
+}
+
+.preparation-preview-facts dt {
+  font-weight: 800;
+}
+
+.preparation-preview-facts dd {
+  margin: var(--space-2) 0 0;
+}
+
+.preparation-preview-list {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.preparation-preview-list li {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  border: var(--border-thin) solid var(--color-line);
+  border-radius: var(--radius-sm);
+}
+
+.preparation-preview-list small,
+.preparation-preview-list span {
+  color: var(--color-muted);
+}
+
+/* ── APERÇU DU RAPPORT CLINIQUE ────────────
+   Le contenu reprend uniquement les données enregistrées. La bibliographie
+   reste la dernière section afin de préfigurer son emplacement en annexe.
+*/
+.page-heading .clinical-report-heading-title {
+  margin-bottom: 0;
+  font-size: var(--text-lg);
+}
+
+.clinical-report-back {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: var(--target-min);
+  height: var(--target-min);
+  margin-bottom: var(--space-1);
+  text-decoration: none;
+  color: var(--color-brand-dark);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-round);
+}
+
+.clinical-report-back:hover {
+  color: var(--color-brand-deep);
+  background: var(--color-brand-soft);
+}
+
+.clinical-report-back-icon {
+  width: var(--space-6);
+  height: var(--space-5);
+}
+
+.clinical-report-preview {
+  display: grid;
+  gap: var(--space-7);
+  padding: var(--space-6);
+  background: var(--color-surface);
+  border: var(--border-thin) solid var(--color-line);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card);
+}
+
+.clinical-report-preview[data-clinical-assistant-open='true'] {
+  grid-template-columns: minmax(0, 1fr) var(--clinical-assistant-panel-width);
+  align-items: start;
+  gap: var(--space-5);
+}
+
+@media (max-width: 64rem) {
+  .clinical-report-preview[data-clinical-assistant-open='true'] {
+    grid-template-columns: minmax(0, 1fr) minmax(18rem, var(--clinical-assistant-panel-width));
+  }
+}
+
+@media (max-width: 48rem) {
+  .clinical-report-preview[data-clinical-assistant-open='true'] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.clinical-context-notice,
+.clinical-report-section,
+.clinical-report-bibliography {
+  grid-column: 1;
+}
+
+.clinical-report-preview .clinical-context-notice {
+  color: var(--color-ink);
+  background: var(--color-accent-soft);
+  border-left: var(--border-thick) solid var(--color-accent);
+}
+
+.clinical-report-preview section {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.clinical-report-preview h2,
+.clinical-report-preview p {
+  margin: 0;
+}
+
+.clinical-report-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(var(--clinical-field-min-width), 1fr));
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.clinical-report-facts div {
+  padding: var(--space-3);
+  background: var(--color-canvas);
+  border-radius: var(--radius-sm);
+}
+
+.clinical-report-facts dt {
+  font-weight: 800;
+}
+
+.clinical-report-facts dd {
+  margin: var(--space-1) 0 0;
+}
+
+.clinical-report-description {
+  max-width: var(--content-copy);
+  text-align: justify;
+  white-space: pre-line;
+  hyphens: auto;
+}
+
+/* ── RÉVISION CONTEXTUELLE DU BROUILLON ────────
+   L'assistant reste près du texte sélectionné et regroupe demande, attente et
+   décision sans modifier le brouillon avant l'action humaine explicite.
+*/
+.clinical-revision-trigger {
+  position: fixed;
+  top: var(--clinical-revision-trigger-y);
+  left: var(--clinical-revision-trigger-x);
+  z-index: var(--layer-dialog);
+  min-height: var(--target-compact);
+  padding: 0 var(--space-2);
+  font-size: var(--text-xs);
+  box-shadow: var(--shadow-card);
+}
+
+.clinical-revision-panel {
+  position: sticky;
+  top: var(--space-5);
+  width: 100%;
+  height: var(--clinical-assistant-panel-height);
+  max-height: var(--clinical-assistant-panel-height);
+  padding: 0;
+  overflow: hidden;
+  color: var(--color-ink);
+  background: var(--color-surface);
+  border: var(--border-thin) solid var(--color-line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+  grid-column: 2;
+  grid-row: 1 / span 3;
+}
+
+.clinical-report-preview[data-clinical-report-comparisons='true'] .clinical-revision-panel {
+  grid-row: 1 / span 4;
+}
+
+@media (max-width: 48rem) {
+  .clinical-revision-panel {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: var(--layer-dialog);
+    width: min(var(--clinical-assistant-panel-width), 100vw);
+    height: 100dvh;
+    max-height: none;
+    border-radius: 0;
+    box-shadow: var(--shadow-auth);
+    border-top: 0;
+    border-right: 0;
+    border-bottom: 0;
+  }
+}
+
+.clinical-revision-shell {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: var(--space-3);
+  height: 100%;
+  min-height: 0;
+  padding: var(--space-3) var(--space-5) var(--space-5);
+}
+
+.clinical-revision-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.clinical-revision-heading p {
+  margin: 0;
+}
+
+.clinical-revision-close {
+  flex: 0 0 auto;
+  width: var(--target-compact);
+  min-height: var(--target-compact);
+  padding: 0;
+  font-size: var(--text-sm);
+  line-height: 1;
+  border-radius: var(--radius-round);
+}
+
+.clinical-revision-content {
+  display: grid;
+  align-content: stretch;
+  gap: var(--space-4);
+  height: 100%;
+  min-height: 0;
+  padding-right: var(--space-2);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+.clinical-revision-content:focus-visible {
+  outline: var(--border-thick) solid var(--color-focus);
+  outline-offset: var(--space-1);
+}
+
+.clinical-revision-session,
+.clinical-revision-state {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  background: var(--color-canvas);
+  border: var(--border-thin) solid var(--color-line);
+  border-radius: var(--radius-md);
+}
+
+.clinical-revision-session {
+  align-content: start;
+  height: max-content;
+  min-height: 100%;
+}
+
+.clinical-revision-form {
+  display: grid;
+  align-content: start;
+  gap: var(--space-4);
+}
+
+.clinical-assistant-progress {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  background: var(--color-brand-soft);
+  border-radius: var(--radius-md);
+  border-left: var(--border-thick) solid var(--color-brand);
+}
+
+.clinical-assistant-progress p {
+  margin: 0;
+}
+
+.clinical-assistant-response {
+  display: grid;
+  gap: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: var(--border-thin) solid var(--color-line);
+}
+
+.clinical-assistant-response:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.clinical-assistant-thread {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.clinical-assistant-thread:empty {
+  display: none;
+}
+
+.clinical-assistant-answer {
+  padding: var(--space-2) 0 var(--space-2) var(--space-3);
+  font-size: var(--text-sm);
+  border-left: var(--border-thick) solid var(--color-brand);
+}
+
+.clinical-assistant-answer p {
+  margin: 0;
+  white-space: pre-line;
+}
+
+.clinical-assistant-heading {
+  margin: 0;
+  font-weight: 800;
+  color: var(--color-ink);
+}
+
+.clinical-assistant-notice {
+  margin: 0;
+  padding: var(--space-3);
+  color: var(--color-brand-dark);
+  background: var(--color-brand-soft);
+  border-radius: var(--radius-sm);
+}
+
+.clinical-assistant-transport-error {
+  margin: 0;
+  padding: var(--space-3);
+  color: var(--color-danger);
+  background: var(--color-danger-soft);
+  border-radius: var(--radius-sm);
+}
+
+.clinical-revision-form .form-field {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.clinical-revision-form label {
+  font-size: var(--text-xs);
+}
+
+.clinical-revision-form textarea {
+  width: 100%;
+  padding: var(--space-2);
+  font-size: var(--text-sm);
+}
+
+.clinical-revision-label {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-xs);
+  font-weight: 800;
+}
+
+.clinical-revision-excerpt {
+  max-height: var(--clinical-revision-excerpt-height);
+  margin: 0;
+  padding: var(--space-3);
+  overflow: auto;
+  font-size: var(--text-xs);
+  white-space: pre-line;
+  background: var(--color-surface);
+  border-left: var(--border-thick) solid var(--color-brand);
+}
+
+.clinical-assistance-modes {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.clinical-assistance-modes > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.clinical-assistance-modes label {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-compact);
+  padding: 0 var(--space-2);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  color: var(--color-brand-dark);
+  background: var(--color-surface);
+  border: var(--border-thin) solid var(--color-brand);
+  border-radius: var(--radius-round);
+  cursor: pointer;
+}
+
+.clinical-assistance-modes label:hover,
+.clinical-assistance-modes label:has(input:checked) {
+  color: var(--color-surface);
+  background: var(--color-brand);
+}
+
+.clinical-assistance-modes label:has(input:focus-visible) {
+  outline: var(--border-thick) solid var(--color-focus);
+  outline-offset: var(--space-1);
+}
+
+.clinical-assistance-modes input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.clinical-revision-presets {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.clinical-revision-presets legend {
+  margin-bottom: var(--space-2);
+  font-size: var(--text-xs);
+  font-weight: 800;
+  grid-column: 1 / -1;
+}
+
+.clinical-revision-presets .button {
+  width: 100%;
+  min-height: var(--target-compact);
+  padding: 0 var(--space-2);
+  font-size: var(--text-xs);
+}
+
+.clinical-assistance-submit {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--target-compact);
+  padding: 0 var(--space-2);
+  font-size: var(--text-xs);
+}
+
+.clinical-assistance-spinner {
+  display: none;
+  width: var(--space-3);
+  height: var(--space-3);
+  border: var(--border-thin) solid currentcolor;
+  border-radius: var(--radius-round);
+  border-right-color: transparent;
+}
+
+.clinical-revision-form[aria-busy='true'] .clinical-assistance-spinner {
+  display: inline-block;
+  animation: clinical-assistance-spin var(--duration-assistant-spinner) linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .clinical-revision-form[aria-busy='true'] .clinical-assistance-spinner {
+    animation: none;
+  }
+}
+
+@keyframes clinical-assistance-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+.clinical-assistant-monitor {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  color: var(--color-danger);
+  background: var(--color-danger-soft);
+  border-radius: var(--radius-sm);
+}
+
+.clinical-assistant-monitor[hidden] {
+  display: none;
+}
+
+.clinical-assistant-monitor p {
+  margin: 0;
+}
+
+.clinical-revision-state p {
+  margin: 0;
+}
+
+.clinical-revision-state {
+  background: var(--color-brand-soft);
+}
+
+.clinical-revision-state.is-error {
+  background: var(--color-danger-soft);
+}
+
+.clinical-revision-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  padding-top: var(--space-4);
+  border-top: var(--border-thin) solid var(--color-line);
+}
+
+.clinical-revision-actions form {
+  margin: 0;
+}
+
+.clinical-revision-decision {
+  min-height: var(--target-compact);
+  padding: 0 var(--space-2);
+  font-size: var(--text-xs);
+}
+
+.clinical-revision-feedback[data-state='error'] {
+  color: var(--color-danger);
+}
+
+.clinical-report-bibliography {
+  padding-top: var(--space-6);
+  border-top: var(--border-thick) solid var(--color-line);
+}
+
+.clinical-report-bibliography ol {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding-left: var(--space-5);
+}

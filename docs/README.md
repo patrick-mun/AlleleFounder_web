@@ -22,6 +22,8 @@ Les contrats scientifiques restent dans le dépôt `Effet_fondateur2`.
   questions ouvertes et échéances.
 - [Profil des conventions web](conventions-profile.md) : règles HTML/CSS/JS et
   niveau d’automatisation appliqué.
+- [Charte graphique](ui/visual-guidelines.md) : identité, palette, typographie,
+  composants et règles d’évolution de l’interface validée.
 - [Procédures d’exploitation](runbooks/) : migration et retour arrière minimal.
 
 ## Statuts employés

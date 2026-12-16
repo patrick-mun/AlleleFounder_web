@@ -45,6 +45,16 @@ urlpatterns = [
         name="change-member-role",
     ),
     path("app/account/", views.profile, name="profile"),
+    path(
+        "app/account/openai/verifier/",
+        views.verify_openai_credential,
+        name="verify-openai-credential",
+    ),
+    path(
+        "app/account/openai/supprimer/",
+        views.remove_openai_credential,
+        name="remove-openai-credential",
+    ),
     path("app/no-membership/", views.no_membership, name="no-membership"),
     path("invitations/<str:token>/", views.invitation_accept, name="invitation-accept"),
 ]

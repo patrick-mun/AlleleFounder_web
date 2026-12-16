@@ -1,0 +1,143 @@
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  width="1200"
+  height="320"
+  viewBox="0 0 1200 320"
+  role="img"
+  aria-labelledby="logo-title logo-description"
+>
+  <title id="logo-title">AlleleFounder</title>
+  <desc id="logo-description">
+    Monogramme AF entouré de populations reliées, nom AlleleFounder et sous-titre
+    Application de génétique des populations.
+  </desc>
+  <defs>
+    <radialGradient id="logo-core" cx="28%" cy="22%" r="78%">
+      <stop offset="0" stop-color="#2b8b83" />
+      <stop offset="0.5" stop-color="#176b68" />
+      <stop offset="1" stop-color="#083f3e" />
+    </radialGradient>
+    <radialGradient id="logo-satellite" cx="32%" cy="25%" r="78%">
+      <stop offset="0" stop-color="#fff" />
+      <stop offset="0.58" stop-color="#e5f3f0" />
+      <stop offset="1" stop-color="#79aaa5" />
+    </radialGradient>
+    <radialGradient id="logo-accent" cx="30%" cy="22%" r="78%">
+      <stop offset="0" stop-color="#fff1e4" />
+      <stop offset="0.42" stop-color="#d6874a" />
+      <stop offset="1" stop-color="#a6532f" />
+    </radialGradient>
+    <linearGradient id="logo-letter" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" />
+      <stop offset="0.62" stop-color="#fff" />
+      <stop offset="1" stop-color="#cfddda" />
+    </linearGradient>
+    <filter
+      id="logo-core-shadow"
+      x="45"
+      y="45"
+      width="230"
+      height="240"
+      filterUnits="userSpaceOnUse"
+    >
+      <feDropShadow
+        dx="0"
+        dy="12"
+        stdDeviation="11"
+        flood-color="#083f3e"
+        flood-opacity="0.3"
+      />
+    </filter>
+    <filter
+      id="logo-satellite-shadow"
+      x="20"
+      y="0"
+      width="280"
+      height="300"
+      filterUnits="userSpaceOnUse"
+    >
+      <feDropShadow
+        dx="0"
+        dy="4"
+        stdDeviation="3"
+        flood-color="#083f3e"
+        flood-opacity="0.25"
+      />
+    </filter>
+    <filter
+      id="logo-letter-depth"
+      x="80"
+      y="95"
+      width="155"
+      height="130"
+      filterUnits="userSpaceOnUse"
+    >
+      <feDropShadow
+        dx="3"
+        dy="4"
+        stdDeviation="1.5"
+        flood-color="#021f1f"
+        flood-opacity="0.68"
+      />
+    </filter>
+  </defs>
+  <g fill="none" stroke="#79aaa5" stroke-width="6" stroke-linecap="round">
+    <path d="M89 80 143 130" />
+    <path d="M207 65 172 124" />
+    <path d="M223 219 179 188" />
+    <path d="M79 229 130 190" />
+  </g>
+  <g
+    fill="url(#logo-satellite)"
+    stroke="#176b68"
+    stroke-width="6"
+    filter="url(#logo-satellite-shadow)"
+  >
+    <circle cx="75" cy="66" r="24" />
+    <circle cx="219" cy="49" r="20" />
+    <circle cx="242" cy="232" r="26" />
+    <circle cx="62" cy="243" r="18" />
+  </g>
+  <circle
+    cx="153"
+    cy="159"
+    r="82"
+    fill="url(#logo-core)"
+    filter="url(#logo-core-shadow)"
+  />
+  <ellipse cx="127" cy="124" rx="41" ry="29" fill="#fff" opacity="0.12" />
+  <g
+    fill="url(#logo-letter)"
+    stroke="#e5f3f0"
+    stroke-width="1.5"
+    filter="url(#logo-letter-depth)"
+    transform="translate(24 24) scale(0.85)"
+  >
+    <path d="M99 195 126 119h16l28 76h-18l-7-20h-25l-6 20Zm26-35h15l-8-23Z" />
+    <path d="M169 119h47v16h-29v14h25v16h-25v30h-18Z" />
+  </g>
+  <circle cx="208" cy="201" r="16" fill="url(#logo-accent)" />
+  <text
+    x="320"
+    y="150"
+    fill="#083f3e"
+    font-family="Georgia, 'Times New Roman', serif"
+    font-size="72"
+    font-weight="700"
+    letter-spacing="1.5"
+  >
+    ALLELEFOUNDER
+  </text>
+  <text
+    x="325"
+    y="202"
+    fill="#5f777b"
+    font-family="Inter, Arial, sans-serif"
+    font-size="25"
+    font-style="italic"
+    font-weight="600"
+    letter-spacing="0.5"
+  >
+    Application de génétique des populations
+  </text>
+</svg>

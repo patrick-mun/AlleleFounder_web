@@ -1,0 +1,88 @@
+/* ============================================================
+   study-list.css
+   Rôle : liste des études et dialogue de création administrative.
+   Pages concernées : liste et création des études.
+   ============================================================ */
+
+/* ── DIALOGUE DE CRÉATION ──────────────────
+   La route de création rend le dialogue ouvert côté serveur afin que les
+   erreurs restent visibles sans dépendre de JavaScript.
+*/
+.study-create-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: var(--layer-dialog);
+  display: grid;
+  padding: var(--space-5);
+  background: var(--color-dialog-backdrop);
+  place-items: center;
+  overflow-y: auto;
+}
+
+.study-create-dialog {
+  position: static;
+  width: min(100%, var(--content-copy));
+  max-height: calc(100vh - (2 * var(--space-5)));
+  margin: auto;
+  padding: var(--space-5);
+  color: var(--color-ink);
+  background: var(--color-surface);
+  border: var(--border-thin) solid var(--color-line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-auth);
+  overflow-y: auto;
+}
+
+.study-create-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.study-create-heading h2 {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: var(--text-xl);
+  line-height: var(--line-compact);
+}
+
+.study-create-heading .eyebrow {
+  margin-bottom: var(--space-1);
+}
+
+.study-create-description {
+  max-width: var(--content-copy);
+  margin: var(--space-3) 0 var(--space-5);
+  color: var(--color-muted);
+}
+
+.study-create-form {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.study-create-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+@media (max-width: 44rem) {
+  .study-create-fields {
+    grid-template-columns: 1fr;
+  }
+}
+
+.study-create-field-wide {
+  grid-column: 1 / -1;
+}
+
+.study-create-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  padding-top: var(--space-4);
+  border-top: var(--border-thin) solid var(--color-line);
+}

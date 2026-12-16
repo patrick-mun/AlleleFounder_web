@@ -1,0 +1,173 @@
+/* ============================================================
+   study-workflow.css
+   Rôle : navigation horizontale et états des actions d’une étude.
+   Pages concernées : synthèse et huit actions de préparation d’une étude.
+   ============================================================ */
+
+/* ── NAVIGATION DU PARCOURS ────────────────
+   Conserve les huit actions dans un seul repère horizontal. Le défilement
+   local évite d’engager la refonte responsive globale du cadre applicatif.
+*/
+.study-workflow {
+  margin-bottom: 0;
+}
+
+.study-workflow-scroll {
+  overflow-x: auto;
+}
+
+.study-workflow-list {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  min-width: var(--study-workflow-min-width);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  isolation: isolate;
+}
+
+.study-workflow-item {
+  min-width: 0;
+}
+
+.study-workflow-item:first-child,
+.study-workflow-item:last-child {
+  background: var(--color-surface);
+}
+
+.study-workflow-item:first-child {
+  border-left: var(--border-thin) solid var(--color-line);
+}
+
+.study-workflow-item:last-child {
+  border-right: var(--border-thin) solid var(--color-line);
+}
+
+.study-workflow-item:first-child:hover,
+.study-workflow-item:last-child:hover {
+  background: var(--color-canvas);
+}
+
+.study-workflow-item:first-child[data-edge-current='true'],
+.study-workflow-item:last-child[data-edge-current='true'] {
+  background: var(--color-brand-soft);
+}
+
+.study-workflow-link {
+  position: relative;
+  z-index: 0;
+  display: grid;
+  gap: var(--space-1);
+  min-height: 100%;
+  padding: var(--space-1);
+  text-decoration: none;
+  color: var(--color-muted);
+  background: var(--color-surface);
+  transform: skewX(var(--study-workflow-tab-skew));
+  place-items: center;
+  border-right: var(--border-thin) solid var(--color-line);
+  border-left: var(--border-thin) solid var(--color-line);
+}
+
+.study-workflow-link:hover {
+  z-index: 1;
+  color: var(--color-brand-dark);
+  background: var(--color-canvas);
+}
+
+.study-workflow-link[data-current='true'] {
+  z-index: 2;
+  color: var(--color-brand-deep);
+  background: var(--color-brand-soft);
+  box-shadow: var(--shadow-study-current);
+}
+
+.study-workflow-item:first-child .study-workflow-link {
+  border-left: 0;
+}
+
+.study-workflow-item:last-child .study-workflow-link {
+  border-right: 0;
+}
+
+.study-workflow-label {
+  min-width: 0;
+  font-size: var(--text-sm);
+  font-weight: 800;
+  line-height: var(--line-compact);
+  white-space: nowrap;
+  transform: skewX(var(--study-workflow-content-skew));
+}
+
+.study-workflow-status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--text-xs);
+  line-height: var(--line-compact);
+  white-space: nowrap;
+  transform: skewX(var(--study-workflow-content-skew));
+}
+
+.study-workflow-icon {
+  flex: 0 0 auto;
+  width: var(--nav-icon-size);
+  height: var(--nav-icon-size);
+}
+
+/* ── ÉTATS DU PARCOURS ─────────────────────
+   Chaque couleur est doublée d’un pictogramme et d’un libellé persistant.
+   L’étape affichée reste indépendante de son état métier.
+*/
+.study-workflow-link[data-state='entered'] {
+  color: var(--color-brand-dark);
+}
+
+.study-workflow-link[data-state='validated'] {
+  color: var(--color-brand-deep);
+}
+
+.study-workflow-link[data-state='in_progress'] {
+  color: var(--color-ink);
+}
+
+.study-workflow-link[data-state='in_progress'] .study-workflow-icon {
+  color: var(--color-accent);
+}
+
+.study-workflow-item[data-requirement-level='OPTIONAL'] .study-workflow-status {
+  font-weight: 800;
+  color: var(--color-accent);
+}
+
+.study-workflow-item[data-requirement-level='NOT_REQUIRED'] .study-workflow-link,
+.study-workflow-item[data-requirement-level='NOT_REQUIRED'] .study-workflow-link:hover {
+  color: var(--color-muted);
+  background: var(--color-canvas);
+  box-shadow: none;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+.study-workflow-item[data-requirement-level='NOT_REQUIRED'] .study-workflow-status {
+  font-weight: 800;
+}
+
+/* ── CONTENU D’ACTION ──────────────────────
+   Le premier bloc prolonge la largeur des onglets sans espace intermédiaire.
+   Ses angles supérieurs droits assurent la continuité des deux surfaces.
+*/
+.study-step-title {
+  margin: 0;
+  font-size: var(--text-dashboard-title);
+}
+
+.study-step-content {
+  margin-bottom: var(--space-6);
+}
+
+.study-step-content > :first-child {
+  width: 100%;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}

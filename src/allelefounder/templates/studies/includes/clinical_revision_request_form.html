@@ -1,0 +1,52 @@
+<form
+  class="clinical-revision-form js-clinical-revision-form"
+  method="post"
+  action="{% url 'studies:clinical-revision-request' study.public_id %}"
+>
+  {% csrf_token %}
+  {{ clinical_revision_form.revision }}
+  {{ clinical_revision_form.source_excerpt }}
+  {{ clinical_revision_form.selection_start }}
+  {{ clinical_revision_form.selection_end }}
+  <fieldset class="clinical-revision-presets">
+    <legend>Demandes rapides</legend>
+    <button class="button button-secondary js-clinical-revision-preset" type="button" data-clinical-assistance-kind="EXPLANATION" data-clinical-revision-preset="Expliquez ce terme ou ce passage en langage accessible." {% if clinical_revision_task_is_active %}disabled{% endif %}>Langage simple</button>
+    <button class="button button-secondary js-clinical-revision-preset" type="button" data-clinical-assistance-kind="EXPLANATION" data-clinical-revision-preset="Définissez les termes scientifiques ou médicaux de ce passage sans tirer de conclusion individuelle." {% if clinical_revision_task_is_active %}disabled{% endif %}>Définir les termes</button>
+    {% if can_write %}
+    <button class="button button-secondary js-clinical-revision-preset" type="button" data-clinical-assistance-kind="REVISION" data-clinical-revision-preset="Simplifier la formulation sans ajouter d’information ni modifier les citations." {% if clinical_revision_task_is_active %}disabled{% endif %}>Simplifier le texte</button>
+    <button class="button button-secondary js-clinical-revision-preset" type="button" data-clinical-assistance-kind="REVISION" data-clinical-revision-preset="Corriger uniquement la grammaire et le style sans modifier les faits ni les citations." {% if clinical_revision_task_is_active %}disabled{% endif %}>Corriger la forme</button>
+    {% endif %}
+  </fieldset>
+  <div class="form-field">
+    {{ clinical_revision_form.instruction.label_tag }}
+    {{ clinical_revision_form.instruction }}
+  </div>
+  <fieldset class="clinical-assistance-modes" aria-describedby="clinical-assistance-mode-help">
+    <legend class="visually-hidden">{{ clinical_revision_form.request_kind.label }}</legend>
+    {{ clinical_revision_form.request_kind }}
+    <p id="clinical-assistance-mode-help" class="visually-hidden">
+      Expliquer produit une réponse en lecture seule.{% if can_write %} Réviser prépare une proposition soumise à votre validation.{% endif %}
+    </p>
+  </fieldset>
+  <p
+    class="form-help clinical-revision-feedback js-clinical-revision-feedback"
+    aria-live="polite"
+    {% if clinical_revision_form.source_excerpt.value %}hidden{% endif %}
+  >
+    {% if not clinical_revision_form.source_excerpt.value %}Sélectionnez d’abord un passage dans la synthèse.{% endif %}
+  </p>
+  <div class="clinical-assistant-monitor js-clinical-assistant-monitor" hidden>
+    <p class="js-clinical-assistant-monitor-message" role="status">
+      Le suivi automatique est interrompu. Vous pouvez relancer le contrôle.
+    </p>
+    <button class="button button-secondary js-clinical-assistant-retry" type="button">
+      Vérifier maintenant
+    </button>
+  </div>
+  <footer class="clinical-revision-actions">
+    <button class="button button-primary clinical-assistance-submit js-clinical-assistance-submit" type="submit" value="assist" {% if clinical_revision_task_is_active %}disabled{% endif %}>
+      <span class="clinical-assistance-spinner" aria-hidden="true"></span>
+      <span class="js-clinical-assistance-submit-label">Demander à l’IA</span>
+    </button>
+  </footer>
+</form>

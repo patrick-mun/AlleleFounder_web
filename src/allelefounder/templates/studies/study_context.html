@@ -1,34 +1,682 @@
 {% extends "base_app.html" %}
-{% block title %}{% if study %}Contexte · {{ study.code }}{% else %}Nouvelle étude{% endif %} — AlleleFounder{% endblock %}
+{% load static %}
+{% block title %}Contexte · {{ study.code }} — AlleleFounder{% endblock %}
+{% block extra_head %}
+<script type="module" src="{% static 'allelefounder/js/study-context.js' %}"></script>
+{% endblock %}
 {% block content %}
 <!-- ── CONTEXTE DE L’ÉTUDE ── -->
 <header class="page-heading">
   <div>
-    <p class="eyebrow">Étape 1 sur 8</p>
-    <h1>{% if study %}Contexte de {{ study.code }}{% else %}Nouvelle étude{% endif %}</h1>
-    <p>Définissez l’identité stable du projet et son assemblage de référence.</p>
+    <h1 class="study-step-title">Préparation étape 1</h1>
   </div>
   <div class="action-group">
-    <a class="button button-secondary" href="{% url 'guides-app:study-context' %}?next={{ request.get_full_path|urlencode }}">Aide sur cette étape</a>
-    {% if study %}<a class="button button-secondary" href="{% url 'studies:detail' study.public_id %}">Voir la synthèse</a>{% endif %}
+    <a
+      class="button button-secondary"
+      href="{% url 'guides-app:study-context' %}?next={{ request.get_full_path|urlencode }}"
+      >Aide sur cette étape</a
+    >
+    <a
+      class="button button-secondary"
+      href="{% url 'studies:detail' study.public_id %}"
+      >Voir la synthèse</a
+    >
   </div>
 </header>
-{% if study %}
-<div class="settings-grid">
-  {% include "studies/_study_steps.html" %}
-  <form class="form-card" method="post">
+{% include "studies/_study_steps.html" %}
+<div class="study-step-content">
+  <!-- ── CONTEXTE CLINIQUE ET BIBLIOGRAPHIE ── -->
+  <form
+    class="clinical-context"
+    method="post"
+    aria-busy="{{ clinical_research_has_active_task|yesno:'true,false' }}"
+    data-clinical-task-active="{{ clinical_research_has_active_task|yesno:'true,false' }}"
+    data-clinical-task-status-url="{% url 'studies:clinical-research-task-status' study.public_id %}"
+  >
     {% csrf_token %}
-    {% if not can_write_studies %}<fieldset disabled><legend>Contexte en lecture seule</legend>{% endif %}
-    {% include "studies/_form_fields.html" %}
-    {% if can_write_studies %}<button type="submit">Enregistrer et continuer</button>{% endif %}
-    {% if not can_write_studies %}</fieldset>{% endif %}
+    <input type="hidden" name="form_kind" value="clinical" />
+    {{ clinical_form.revision }} {% if clinical_form.non_field_errors %}{{ clinical_form.non_field_errors }}{% endif %} {% if not can_write_studies %}
+    <fieldset disabled>
+      <legend>Contexte clinique en lecture seule</legend>
+      {% endif %}
+      <div class="clinical-context-heading">
+        <div class="clinical-context-title-group">
+          <h2>Contexte clinique et bibliographie</h2>
+          {% if can_write_studies %}
+          <div class="ai-connection-summary">
+            {% if openai_credential.status == 'VERIFIED' %}
+            <span class="ai-connection-status is-verified">✓ IA personnelle vérifiée</span>
+            {% elif openai_credential %}
+            <span class="ai-connection-status is-warning"
+              >! {{ openai_credential.get_status_display }}</span
+            >
+            {% else %}
+            <span class="ai-connection-status">— IA non configurée</span>
+            {% endif %}
+            <button
+              class="button button-secondary ai-connection-open"
+              type="button"
+              popovertarget="openai-connection-popover"
+            >
+              {% if openai_credential %}Gérer la connexion{% else %}Configurer l’IA{% endif %}
+            </button>
+          </div>
+          {% endif %}
+        </div>
+        {% if clinical_context.status == 'VALIDATED' %}
+        <span class="clinical-context-status is-validated"
+          >{{ clinical_context.get_status_display }}</span
+        >
+        {% else %}
+        <span class="clinical-context-status"
+          >{% if clinical_context %}{{ clinical_context.get_status_display }}{% else %}Brouillon —
+          validation requise{% endif %}</span
+        >
+        {% endif %}
+      </div>
+      <div class="clinical-context-fields">
+        <div class="clinical-context-field">
+          <label for="{{ clinical_form.syndrome_name.id_for_label }}"
+            >{{ clinical_form.syndrome_name.label }}
+            <small>(facultatif si un gène est renseigné)</small></label
+          >
+          {{ clinical_form.syndrome_name }} {{ clinical_form.syndrome_name.errors }}
+        </div>
+        <div class="clinical-context-field clinical-context-field-compact">
+          <label for="{{ clinical_form.gene_symbol.id_for_label }}"
+            >{{ clinical_form.gene_symbol.label }}
+            <small>(facultatif si un syndrome est renseigné)</small></label
+          >
+          {{ clinical_form.gene_symbol }} {{ clinical_form.gene_symbol.errors }}
+        </div>
+        <div class="clinical-context-field">
+          <label for="{{ clinical_form.phenotype_terms.id_for_label }}"
+            >{{ clinical_form.phenotype_terms.label }} <small>(facultatif)</small></label
+          >
+          {{ clinical_form.phenotype_terms }} {{ clinical_form.phenotype_terms.errors }}
+        </div>
+      </div>
+
+      {% if can_write_studies %}
+      <div class="bibliography-search">
+        {% if clinical_research_has_active_task %}
+        <button type="submit" name="clinical_action" value="search" disabled>
+          Rechercher des références
+        </button>
+        {% else %}
+        <button type="submit" name="clinical_action" value="search">
+          Rechercher des références
+        </button>
+        {% endif %} {% if bibliography_search_task %}
+        <p
+          class="clinical-task-status"
+          data-status="{{ bibliography_search_task.status }}"
+          aria-live="polite"
+        >
+          <span aria-hidden="true"
+            >{% if bibliography_search_task.status == 'SUCCEEDED' %}✓{% elif bibliography_search_task.status == 'FAILED' or bibliography_search_task.status == 'STALE' %}!{% else %}◷{% endif %}</span
+          >
+          <span
+            >Recherche : {{ bibliography_search_task.get_status_display }}{% if bibliography_search_task.safe_diagnostic %} — {{ bibliography_search_task.safe_diagnostic }}{% endif %}</span
+          >
+        </p>
+        {% endif %}
+      </div>
+      {% endif %}
+
+      <!-- ── BIBLIOGRAPHIE VÉRIFIÉE ── -->
+      <section class="bibliography" aria-labelledby="bibliography-title">
+        <div class="bibliography-heading">
+          <div class="bibliography-title-group">
+            <h3 id="bibliography-title">Bibliographie vérifiée</h3>
+            <p>
+              Références contrôlées avec accès au texte intégral libre.
+            </p>
+          </div>
+          <p class="bibliography-count">
+            {{ bibliography_visible_count }} affichées sur {{ bibliography_result_count }} références{% if bibliography_dismissed_count %} · {{ bibliography_dismissed_count }} écartée{{ bibliography_dismissed_count|pluralize }}{% endif %}
+          </p>
+          <nav class="bibliography-filters" aria-label="Filtrer la bibliographie">
+            {% if bibliography_filter == 'all' %}<a
+              class="bibliography-filter is-active"
+              href="?bibliography_filter=all#bibliography-title"
+              >Toutes</a
+            >{% else %}<a
+              class="bibliography-filter"
+              href="?bibliography_filter=all#bibliography-title"
+              >Toutes</a
+            >{% endif %} {% if bibliography_filter == 'selected' %}<a
+              class="bibliography-filter is-active"
+              href="?bibliography_filter=selected#bibliography-title"
+              >Sélectionnées</a
+            >{% else %}<a
+              class="bibliography-filter"
+              href="?bibliography_filter=selected#bibliography-title"
+              >Sélectionnées</a
+            >{% endif %} {% if bibliography_filter == 'review' %}<a
+              class="bibliography-filter is-active"
+              href="?bibliography_filter=review#bibliography-title"
+              >À vérifier</a
+            >{% else %}<a
+              class="bibliography-filter"
+              href="?bibliography_filter=review#bibliography-title"
+              >À vérifier</a
+            >{% endif %} {% if bibliography_filter == 'dismissed' %}<a
+              class="bibliography-filter is-active"
+              href="?bibliography_filter=dismissed#bibliography-title"
+              >Écartées</a
+            >{% else %}<a
+              class="bibliography-filter"
+              href="?bibliography_filter=dismissed#bibliography-title"
+              >Écartées</a
+            >{% endif %}
+          </nav>
+          <div
+            class="bibliography-summary"
+            role="group"
+            aria-label="Résumé des contrôles bibliographiques"
+          >
+            <span>✓ {{ bibliography_verified_count }} sources vérifiées</span>
+            <span>▤ Texte intégral libre</span>
+          </div>
+        </div>
+        {{ clinical_form.selected_references.errors }}
+        <div
+          class="bibliography-list"
+          tabindex="0"
+          aria-label="Références bibliographiques défilables"
+        >
+          {% for reference, checkbox in bibliography_reference_rows %}
+          <article class="bibliography-item">
+            {% if checkbox %}
+            <label class="bibliography-selection">
+              {{ checkbox.tag }}
+              <span class="visually-hidden">Sélectionner {{ reference.title }}</span>
+            </label>
+            {% else %}
+            <div class="bibliography-selection">
+              <span aria-hidden="true">—</span>
+              <span class="visually-hidden">Source non sélectionnable</span>
+            </div>
+            {% endif %}
+            <div class="bibliography-copy">
+              <strong>{{ reference.title }}</strong>
+              <div class="bibliography-meta">
+                <span>{{ reference.authors }}, {{ reference.publication_year }}</span>
+                {% if reference.pmid %}<span>PMID {{ reference.pmid }}</span>{% endif %}
+                {% if reference.pmcid %}<span>PMCID {{ reference.pmcid }}</span>{% endif %}
+                {% if reference.evidence_card %}<span
+                  >{{ reference.get_synthesis_role_display }} · {{ reference.get_full_text_status_display }}</span
+                >{% endif %}
+                {% if reference.publication_status == 'RETRACTED' %}<span class="is-warning"
+                  >! Publication rétractée</span
+                >{% endif %}
+              </div>
+              {% if reference.claims %}
+              <details>
+                <summary>Voir les affirmations associées</summary>
+                <p>{{ reference.claims }}</p>
+              </details>
+              {% endif %}
+            </div>
+            <div class="bibliography-actions">
+              <a
+                class="button button-secondary bibliography-icon-action"
+                href="{{ reference.full_text_url }}"
+                target="_blank"
+                rel="noopener noreferrer"
+                title="Ouvrir la publication"
+                ><svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                  focusable="false"
+                >
+                  <path d="M14 5h5v5"></path>
+                  <path d="m10 14 9-9"></path>
+                  <path d="M19 13v6H5V5h6"></path></svg
+                ><span class="visually-hidden">Ouvrir {{ reference.title }}</span></a
+              >
+              {% if can_write_studies %} {% if reference.is_dismissed %}
+              <button
+                class="button button-secondary"
+                type="submit"
+                formmethod="post"
+                formaction="{% url 'studies:bibliography-reference-restore' study.public_id reference.public_id %}"
+                formnovalidate
+              >
+                Restaurer
+              </button>
+              {% else %}
+              <button
+                class="button button-secondary bibliography-icon-action"
+                type="submit"
+                formmethod="post"
+                formaction="{% url 'studies:bibliography-reference-dismiss' study.public_id reference.public_id %}"
+                formnovalidate
+                title="Retirer la publication"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  aria-hidden="true"
+                  focusable="false"
+                >
+                  <path d="m6 6 12 12M18 6 6 18"></path>
+                </svg>
+                <span class="visually-hidden">Retirer {{ reference.title }}</span>
+              </button>
+              {% endif %} {% endif %}
+            </div>
+          </article>
+          {% empty %}
+          <p class="bibliography-empty">
+            Aucune référence vérifiée n’est encore disponible. Lancez une recherche sur Europe PMC
+            et PubMed.
+          </p>
+          {% endfor %}
+        </div>
+      </section>
+
+      <aside class="bibliography-report-note" aria-label="Insertion dans le rapport">
+        <strong
+          >Avant de générer le résumé, sélectionnez dans la bibliographie les articles pertinents à
+          l’aide des cases à cocher.</strong
+        >
+        <span
+          >Seules les références sélectionnées seront utilisées pour la rédaction. Les références
+          validées et citées seront ajoutées en fin de rapport, dans l’annexe Bibliographie.</span
+        >
+        <span
+          >Format Vancouver · Liens vers le texte intégral libre · Date de consultation
+          conservée</span
+        >
+      </aside>
+
+      <!-- ── RÉSUMÉ CLINIQUE ── -->
+      <div class="clinical-context-field">
+        <label for="{{ clinical_form.clinical_description.id_for_label }}"
+          >{{ clinical_form.clinical_description.label }}</label
+        >
+        <div class="clinical-description-layout">
+          <div class="clinical-description-field">
+            {{ clinical_form.clinical_description }} {{ clinical_form.clinical_description.errors }}
+            {% if clinical_form.clinical_description.help_text %}<small
+              id="clinical-description-helptext"
+              >{{ clinical_form.clinical_description.help_text }}</small
+            >{% endif %}
+          </div>
+          {% if can_write_studies %}
+          <div class="clinical-description-actions">
+            {% if clinical_research_has_active_task %}
+            <button type="submit" name="clinical_action" value="generate" disabled>
+              Générer un brouillon sourcé
+            </button>
+            {% else %}
+            <button type="submit" name="clinical_action" value="generate">
+              Générer un brouillon sourcé
+            </button>
+            {% endif %} {% if clinical_draft_task %}
+            <p
+              class="clinical-task-status"
+              data-status="{{ clinical_draft_task.status }}"
+              aria-live="polite"
+            >
+              <span aria-hidden="true"
+                >{% if clinical_draft_task.status == 'SUCCEEDED' %}✓{% elif clinical_draft_task.status == 'FAILED' or clinical_draft_task.status == 'STALE' %}!{% else %}◷{% endif %}</span
+              >
+              <span
+                >Brouillon : {{ clinical_draft_task.get_status_display }}{% if clinical_draft_task.safe_diagnostic %} — {{ clinical_draft_task.safe_diagnostic }}{% endif %}</span
+              >
+            </p>
+            {% endif %}
+          </div>
+          {% endif %}
+        </div>
+      </div>
+      <p class="clinical-context-notice" data-clinical-task-monitor-message hidden>
+        Le suivi automatique a été interrompu. Rechargez la page pour vérifier le résultat.
+      </p>
+
+      <footer class="clinical-validation">
+        <p
+          class="clinical-validation-status"
+          data-state="{% if clinical_context.status == 'VALIDATED' %}complete{% elif bibliography_selected_count and bibliography_selected_count == bibliography_selected_verified_count %}ready{% else %}pending{% endif %}"
+        >
+          <span class="clinical-validation-marker" aria-hidden="true"
+            >{% if clinical_context.status == 'VALIDATED' or bibliography_selected_count and bibliography_selected_count == bibliography_selected_verified_count %}✓{% else %}!{% endif %}</span
+          >
+          <span
+            >{% if clinical_context.status == 'VALIDATED' %}Description validée. Elle sera intégrée au rapport avec les références retenues.{% elif not bibliography_selected_count %}Sélectionnez au moins une référence vérifiée avant de valider la description.{% elif bibliography_selected_count != bibliography_selected_verified_count %}Une ou plusieurs références sélectionnées doivent encore être vérifiées.{% else %}Les sources sont sélectionnées et vérifiées. La description peut être validée.{% endif %}</span
+          >
+        </p>
+        <div class="clinical-validation-actions">
+          <a
+            class="button button-secondary"
+            href="{% url 'studies:clinical-report-preview' study.public_id %}"
+            >Synthèse bibliographique</a
+          >
+          {% if can_write_studies %}
+          {% if clinical_context.status == 'VALIDATED' %}
+          <button class="button" type="submit" name="clinical_action" value="validate">
+            Description validée
+          </button>
+          {% else %}
+          <button
+            class="button button-attention"
+            type="submit"
+            name="clinical_action"
+            value="validate"
+          >
+            Valider la description
+          </button>
+          {% endif %}
+          <button type="submit" name="clinical_action" value="save">Enregistrer</button>
+          {% endif %}
+        </div>
+      </footer>
+      {% if not can_write_studies %}
+    </fieldset>
+    {% endif %}
   </form>
+
+  {% if can_write_studies %}
+  <section
+    class="ai-connection-popover"
+    id="openai-connection-popover"
+    popover
+    aria-labelledby="openai-connection-title"
+  >
+    <header class="ai-connection-heading">
+      <div>
+        <p class="eyebrow">Connexion personnelle</p>
+        <h2 id="openai-connection-title">Configurer OpenAI</h2>
+      </div>
+      <button
+        class="button button-secondary"
+        type="button"
+        popovertarget="openai-connection-popover"
+        popovertargetaction="hide"
+      >
+        Fermer
+      </button>
+    </header>
+    <p>
+      Cette connexion appartient uniquement à votre compte. La clé est testée côté serveur, chiffrée
+      au repos et ne sera jamais réaffichée.
+      <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener noreferrer"
+        >Créer ou gérer une clé sur OpenAI <span aria-hidden="true">↗</span></a
+      >
+    </p>
+    {% if openai_credential %}
+    <div class="ai-connection-current">
+      <strong>Clé enregistrée</strong>
+      <span>•••• {{ openai_credential.key_hint }}</span>
+      <span>{{ openai_credential.get_status_display }}</span>
+      {% if openai_credential.last_checked_at %}<small
+        >Vérifiée le {{ openai_credential.last_checked_at|date:"d/m/Y à H:i" }}</small
+      >{% endif %}
+    </div>
+    {% endif %}
+    <form
+      class="ai-connection-form"
+      method="post"
+      action="{% url 'accounts:verify-openai-credential' %}"
+    >
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ request.get_full_path }}" />
+      <div class="clinical-context-field">
+        <label for="{{ openai_credential_form.api_key.id_for_label }}"
+          >{{ openai_credential_form.api_key.label }}</label
+        >
+        {{ openai_credential_form.api_key }} {% if openai_credential_form.api_key.help_text %}<small
+          >{{ openai_credential_form.api_key.help_text }}</small
+        >{% endif %}
+      </div>
+      <div class="clinical-context-field">
+        <label for="{{ openai_credential_form.project_id.id_for_label }}"
+          >{{ openai_credential_form.project_id.label }} <small>(facultatif)</small></label
+        >
+        {{ openai_credential_form.project_id }}
+        <small>À renseigner seulement si votre clé est limitée à un projet précis.</small>
+      </div>
+      <p class="ai-connection-notice">
+        Le test vérifie uniquement l’accès à l’API. Aucune donnée clinique ni bibliographique n’est
+        envoyée.
+      </p>
+      <button type="submit">Tester et enregistrer</button>
+    </form>
+    {% if openai_credential %}
+    <form
+      class="ai-connection-delete"
+      method="post"
+      action="{% url 'accounts:remove-openai-credential' %}"
+    >
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ request.get_full_path }}" />
+      <button class="button button-secondary" type="submit">Supprimer la connexion</button>
+    </form>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  <!-- ── PRÉPARATION DES ANALYSES ── -->
+  <form class="study-preparation js-analysis-selection" method="post">
+    {% csrf_token %}
+    <input type="hidden" name="form_kind" value="preparation" />
+    <input
+      class="js-analysis-navigation-target"
+      type="hidden"
+      name="preparation_next_route"
+      value=""
+    />
+    {{ preparation_form.revision }} {% if preparation_form.non_field_errors %}{{ preparation_form.non_field_errors }}{% endif %} {% if not can_write_studies %}
+    <fieldset disabled>
+      <legend>Préparation en lecture seule</legend>
+      {% endif %}
+      <fieldset class="study-preparation-section">
+        <legend>Modèle de transmission</legend>
+        <p class="study-preparation-help">
+          Donnée clinique indépendante, renseignée à partir de l’observation médicale et de
+          l’histoire familiale.
+        </p>
+        <div class="study-preparation-field">
+          <span class="study-preparation-label">Mode de transmission</span>
+          <div class="study-preparation-pills">
+            {% for choice in preparation_form.inheritance_mode %}
+            <label class="study-preparation-pill">
+              {{ choice.tag }}
+              <span>{{ choice.choice_label }}</span>
+            </label>
+            {% endfor %}
+          </div>
+          {{ preparation_form.inheritance_mode.errors }}
+        </div>
+        <div class="study-preparation-field">
+          <span class="study-preparation-label">Effet du variant</span>
+          <div class="study-preparation-pills">
+            {% for choice in preparation_form.variant_effect %}
+            <label class="study-preparation-pill">
+              {{ choice.tag }}
+              <span>{{ choice.choice_label }}</span>
+            </label>
+            {% endfor %}
+          </div>
+          {{ preparation_form.variant_effect.errors }}
+        </div>
+        <div class="study-preparation-field">
+          <label class="study-preparation-label" for="penetrance">Pénétrance</label>
+          <select id="penetrance" name="penetrance">
+            {% for value, label in preparation_form.fields.penetrance.choices %} {% if preparation_form.penetrance.value == value %}
+            <option value="{{ value }}" selected>{{ label }}</option>
+            {% else %}
+            <option value="{{ value }}">{{ label }}</option>
+            {% endif %} {% endfor %}
+          </select>
+          {{ preparation_form.penetrance.errors }}
+        </div>
+      </fieldset>
+
+      <fieldset class="study-preparation-section">
+        <legend>Analyses à préparer</legend>
+        {{ preparation_form.selected_analyses.errors }}
+        <div class="analysis-option-grid">
+          {% for option, checkbox in analysis_cards %}
+          <label
+            class="analysis-option js-analysis-option"
+            data-engine-availability="{{ option.engine_availability }}"
+            data-required-sections="{{ option.required_section_values }}"
+            data-optional-sections="{{ option.optional_section_values }}"
+          >
+            {{ checkbox.tag }}
+            <svg
+              class="analysis-option-icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+              focusable="false"
+            >
+              {% if option.key == "KING_KINSHIP" %}
+              <circle cx="12" cy="5" r="2.5"></circle>
+              <circle cx="6" cy="18" r="2.5"></circle>
+              <circle cx="18" cy="18" r="2.5"></circle>
+              <path d="M10.5 7 7.5 15M13.5 7l3 8"></path>
+              {% elif option.key == "ROH" %}
+              <path
+                d="M5 3c0 6 14 12 14 18M19 3C19 9 5 15 5 21M7 6h10M7 18h10M9 10h6M9 14h6"
+              ></path>
+              {% elif option.key == "PHASING" %}
+              <path d="M3 7h18M3 12h18M3 17h18M7 5v4M12 10v4M17 15v4"></path>
+              {% elif option.key == "LOCAL_LD" %}
+              <path d="M4 20V12M8 20V7M12 20V4M16 20V10M20 20V14M2 20h20"></path>
+              {% elif option.key == "IBS_IBD" %}
+              <circle cx="9" cy="12" r="6"></circle>
+              <circle cx="15" cy="12" r="6"></circle>
+              {% elif option.key == "PCA" %}
+              <path d="M4 3v17h17"></path>
+              <circle cx="9" cy="14" r="1"></circle>
+              <circle cx="13" cy="9" r="1"></circle>
+              <circle cx="17" cy="12" r="1"></circle>
+              <circle cx="18" cy="6" r="1"></circle>
+              {% elif option.key == "ADMIXTURE_SHANNON" %}
+              <path d="m4 8 8-4 8 4-8 4-8-4Zm0 4 8 4 8-4M4 16l8 4 8-4"></path>
+              {% else %}
+              <path d="M7 3h10v4l2 2-2 2v10H7V11L5 9l2-2V3Zm0 6h10M9 15h6M9 18h6"></path>
+              {% endif %}
+            </svg>
+            <span class="analysis-option-copy">
+              <span class="analysis-option-heading">
+                <strong>{{ option.label }}</strong>
+                {% if option.qualification_label %}<small>{{ option.qualification_label }}</small>{% endif %}
+              </span>
+              <span>{{ option.description }}</span>
+            </span>
+          </label>
+          {% endfor %}
+        </div>
+      </fieldset>
+
+      <!-- ── DOCUMENT DE PRÉPARATION ── -->
+      <section class="preparation-document" aria-labelledby="preparation-document-title">
+        <h2 id="preparation-document-title">Document de préparation du run</h2>
+        <div class="preparation-document-grid">
+          <div>
+            <h3>Analyses sélectionnées</h3>
+            {% if selected_analysis_options %}
+            <ul class="preparation-document-list">
+              {% for option in selected_analysis_options %}
+              <li>{{ option.label }}</li>
+              {% endfor %}
+            </ul>
+            {% else %}
+            <p class="preparation-document-empty">Aucune analyse sélectionnée.</p>
+            {% endif %}
+          </div>
+          <div>
+            <h3>Données requises</h3>
+            {% if required_sections %}
+            <ul class="preparation-file-list">
+              {% for requirement in required_sections %}
+              <li>{{ requirement.label }}</li>
+              {% endfor %}
+            </ul>
+            {% else %}
+            <p class="preparation-document-empty">
+              La liste sera calculée à partir des analyses choisies.
+            </p>
+            {% endif %}
+          </div>
+          <div>
+            <h3>Données facultatives</h3>
+            {% if optional_sections %}
+            <ul class="preparation-file-list">
+              {% for requirement in optional_sections %}
+              <li>{{ requirement.label }}</li>
+              {% endfor %}
+            </ul>
+            {% else %}
+            <p class="preparation-document-empty">Aucune donnée facultative.</p>
+            {% endif %}
+          </div>
+          <div>
+            <h3>Fichiers et références à préparer</h3>
+            {% if required_files %}
+            <ul class="preparation-file-list">
+              {% for file_label in required_files %}
+              <li>{{ file_label }}</li>
+              {% endfor %}
+            </ul>
+            {% else %}
+            <p class="preparation-document-empty">
+              La liste sera calculée à partir des analyses choisies.
+            </p>
+            {% endif %}
+            {% if optional_files %}
+            <p class="preparation-document-empty">Facultatif :</p>
+            <ul class="preparation-file-list">
+              {% for file_label in optional_files %}
+              <li>{{ file_label }}</li>
+              {% endfor %}
+            </ul>
+            {% endif %}
+          </div>
+          <div class="preparation-document-actions">
+            {% if can_write_studies %}
+            <div class="action-group">
+              <button type="submit">Enregistrer la préparation</button>
+              <button
+                class="button button-secondary"
+                type="submit"
+                formaction="{% url 'studies:analysis-preparation-preview' study.public_id %}"
+              >
+                Prévisualiser le document
+              </button>
+            </div>
+            {% else %}
+            <a
+              class="button button-secondary"
+              href="{% url 'studies:analysis-preparation-preview' study.public_id %}"
+              >Prévisualiser le document</a
+            >
+            {% endif %}
+          </div>
+        </div>
+      </section>
+      {% if not can_write_studies %}
+    </fieldset>
+    {% endif %}
+  </form>
+
 </div>
-{% else %}
-<form class="form-card form-card-compact" method="post">
-  {% csrf_token %}
-  {% include "studies/_form_fields.html" %}
-  <button type="submit">Créer et continuer</button>
-</form>
-{% endif %}
 {% endblock %}

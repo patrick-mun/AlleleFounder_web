@@ -1,0 +1,82 @@
+<div
+  class="clinical-revision-content js-clinical-revision-content"
+  tabindex="-1"
+>
+  <p class="clinical-assistant-transport-error js-clinical-assistant-transport-error" role="alert" hidden></p>
+
+  {% if assistant_notice %}
+  <p class="clinical-assistant-notice js-clinical-assistant-notice" role="status">{{ assistant_notice }}</p>
+  {% endif %}
+
+  {% if not openai_credential_verified %}
+  <div class="notice notice-warning">
+    Configurez et vérifiez votre connexion IA personnelle depuis la page Contexte
+    avant de demander une explication{% if can_write %} ou une correction{% endif %}.
+  </div>
+  {% elif clinical_revision_proposal.status == "STALE" %}
+  <div class="clinical-assistant-response js-clinical-assistant-response" data-assistant-state="stale">
+    <div class="clinical-revision-state is-error" role="alert" aria-labelledby="clinical-assistant-stale-title">
+      <p class="eyebrow">Sélection devenue obsolète</p>
+      <p id="clinical-assistant-stale-title" class="clinical-assistant-heading">Le texte a changé depuis cette demande</p>
+      <p>Fermez ce panneau et sélectionnez à nouveau le passage concerné.</p>
+    </div>
+  </div>
+  {% else %}
+  <div class="clinical-revision-session">
+    <div>
+      <p class="clinical-revision-label">Passage sélectionné</p>
+      <blockquote class="clinical-revision-excerpt js-clinical-revision-excerpt-preview">
+        {% if clinical_revision_form.source_excerpt.value %}{{ clinical_revision_form.source_excerpt.value }}{% else %}Sélectionnez un passage dans la synthèse.{% endif %}
+      </blockquote>
+    </div>
+
+    <div class="clinical-assistant-thread js-clinical-assistant-thread" aria-live="polite">
+
+    {% if clinical_revision_task_is_active %}
+    <div class="clinical-assistant-response js-clinical-assistant-response" data-assistant-state="active">
+      <div class="clinical-assistant-progress" role="status" aria-busy="true">
+        <p>Réponse en préparation…</p>
+      </div>
+    </div>
+    {% elif clinical_revision_proposal.status == "READY" %}
+    <div class="clinical-assistant-response js-clinical-assistant-response" data-assistant-state="ready">
+      {% if clinical_revision_proposal.request_kind == "EXPLANATION" %}
+      <div class="clinical-assistant-answer">
+        <p>{{ clinical_revision_proposal.explanation_text }}</p>
+      </div>
+      {% else %}
+      <div class="clinical-assistant-answer">
+        <p>{{ clinical_revision_proposal.proposed_text }}</p>
+      </div>
+      {% if can_write %}
+      <div class="clinical-revision-actions">
+        <form class="js-clinical-revision-action-form" method="post" action="{% url 'studies:clinical-revision-dismiss' study.public_id clinical_revision_proposal.public_id %}">
+          {% csrf_token %}
+          {{ clinical_revision_action_form.revision }}
+          <button class="button button-secondary clinical-revision-decision" type="submit" value="dismiss">Écarter</button>
+        </form>
+        <form class="js-clinical-revision-action-form" method="post" action="{% url 'studies:clinical-revision-apply' study.public_id clinical_revision_proposal.public_id %}">
+          {% csrf_token %}
+          {{ clinical_revision_action_form.revision }}
+          <button class="button button-primary clinical-revision-decision" type="submit" value="apply">Appliquer la correction</button>
+        </form>
+      </div>
+      {% endif %}
+      {% endif %}
+    </div>
+    {% elif clinical_revision_proposal.status == "FAILED" %}
+    <div class="clinical-assistant-response js-clinical-assistant-response" data-assistant-state="failed">
+      <div class="clinical-revision-state is-error" role="alert" aria-labelledby="clinical-assistant-error-title">
+        <p class="eyebrow">Réponse indisponible</p>
+        <p id="clinical-assistant-error-title" class="clinical-assistant-heading">L’assistant n’a pas pu préparer sa réponse</p>
+        {% if clinical_revision_task.safe_diagnostic %}<p>{{ clinical_revision_task.safe_diagnostic }}</p>{% endif %}
+        <p>Vous pouvez ajuster votre demande ou sélectionner un autre passage.</p>
+      </div>
+    </div>
+    {% endif %}
+    </div>
+
+    {% include "studies/includes/clinical_revision_request_form.html" %}
+  </div>
+  {% endif %}
+</div>

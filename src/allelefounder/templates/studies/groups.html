@@ -4,8 +4,7 @@
 <!-- ── GROUPES ANALYTIQUES ── -->
 <header class="page-heading">
   <div>
-    <p class="eyebrow">Étape 4 sur 8 · {{ study.code }}</p>
-    <h1>Groupes analytiques</h1>
+    <h1 class="study-step-title">Préparation étape 4</h1>
     <p>Attribuez un rôle explicite aux échantillons. Un témoin local reste un participant de l’étude ; un panel externe ne doit jamais être créé ici.</p>
   </div>
   <div class="action-group">
@@ -16,8 +15,8 @@
 </header>
 
 <!-- ── CRÉATION ── -->
-<div class="settings-grid">
-  {% include "studies/_study_steps.html" %}
+{% include "studies/_study_steps.html" %}
+<div class="study-step-content">
   {% if can_write_studies %}
   <form class="form-card" method="post" action="{% url 'studies:group-create' study.public_id %}">
     {% csrf_token %}

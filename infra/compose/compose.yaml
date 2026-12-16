@@ -81,6 +81,32 @@ services:
     volumes:
       - snapshot_data:/var/lib/allelefounder/snapshots:ro
 
+  assistant-worker:
+    build:
+      context: ../..
+      dockerfile: infra/docker/web.Dockerfile
+    command:
+      - python
+      - manage.py
+      - process_clinical_research_tasks
+      - --poll-interval
+      - "2"
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ALLELEFOUNDER_NCBI_EMAIL: ${ALLELEFOUNDER_NCBI_EMAIL:-}
+      DJANGO_ALLOWED_HOSTS: localhost
+      DJANGO_DEBUG: "false"
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?DJANGO_SECRET_KEY is required}
+      DJANGO_SETTINGS_MODULE: allelefounder.config.settings.local
+      POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB is required}
+      POSTGRES_HOST: db
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      POSTGRES_PORT: 5432
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER is required}
+    restart: unless-stopped
+
 volumes:
   evidence_data:
   snapshot_data:

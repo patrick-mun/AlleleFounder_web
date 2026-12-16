@@ -1,1 +1,1 @@
-export { default } from "./tooling/stylelint.config.mjs";
+export { default } from './tooling/stylelint.config.mjs';

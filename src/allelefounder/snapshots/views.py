@@ -11,7 +11,10 @@ from django.urls import reverse
 from allelefounder.accounts.access import app_access_required
 from allelefounder.accounts.models import Membership
 from allelefounder.studies.models import Study
-from allelefounder.studies.selectors import study_for_organization
+from allelefounder.studies.selectors import (
+    study_for_organization,
+    study_workflow_steps,
+)
 
 from .compiler import CompilationDiagnostic, compile_study_inputs
 from .selectors import (
@@ -48,6 +51,12 @@ def review(request: HttpRequest, public_id: str) -> HttpResponse:
         {
             **_app_context(request),
             "study": study,
+            "study_steps": study_workflow_steps(
+                study,
+                current_route_name=(
+                    request.resolver_match.view_name if request.resolver_match else ""
+                ),
+            ),
             "result": result,
             "diagnostics": [
                 {
@@ -94,6 +103,12 @@ def freeze(request: HttpRequest, public_id: str) -> HttpResponse:
         {
             **_app_context(request),
             "study": study,
+            "study_steps": study_workflow_steps(
+                study,
+                current_route_name=(
+                    request.resolver_match.view_name if request.resolver_match else ""
+                ),
+            ),
             "result": compilation,
             "snapshots": snapshots,
             "can_write_snapshots": _can_write(request),

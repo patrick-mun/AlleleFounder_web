@@ -13,9 +13,8 @@
     <a class="button button-secondary" href="{% url 'evidence:genotypes' study.public_id %}">Retour aux preuves</a>
   </div>
 </header>
-<div class="settings-grid">
-  {% include "studies/_study_steps.html" %}
-  <section class="form-card">
+<div class="study-step-content">
+  <section class="form-card form-card-compact">
     <p class="eyebrow">Source explicite</p>
     {% if source_link %}
     <h2>{{ source_link.source_file.original_name }}</h2>

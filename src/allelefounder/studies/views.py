@@ -6,6 +6,7 @@ from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.http import Http404, HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import redirect, render
+from django.template.loader import render_to_string
 from django.urls import reverse
 from django.views.decorators.http import require_GET, require_POST
 
@@ -354,6 +355,102 @@ def bibliography_reference_restore(
     )
 
 
+def _assistant_json_requested(request: HttpRequest) -> bool:
+    """Distingue l'amélioration progressive du parcours HTML historique."""
+    return "application/json" in request.headers.get("Accept", "")
+
+
+def _assistant_error_response(message: str, *, status: int) -> JsonResponse:
+    """Expose un diagnostic sûr et directement affichable dans le panneau."""
+    return JsonResponse({"message": message}, status=status)
+
+
+def _clinical_revision_proposal_or_404(
+    request: HttpRequest,
+    study: Study,
+    proposal_id: str,
+) -> ClinicalRevisionProposal:
+    """Résout une proposition dans les frontières étude–organisation."""
+    proposals = ClinicalRevisionProposal.objects.filter(
+        public_id=proposal_id,
+        organization=request.organization,  # type: ignore[attr-defined]
+        study=study,
+    )
+    if not _can_write(request):
+        proposals = proposals.filter(
+            requested_by=request.user,
+            request_kind=ClinicalRevisionProposal.RequestKind.EXPLANATION,
+        )
+    proposal = proposals.prefetch_related("tasks").first()
+    if proposal is None:
+        raise Http404
+    return proposal
+
+
+def _clinical_revision_context(
+    request: HttpRequest,
+    *,
+    study: Study,
+    proposal: ClinicalRevisionProposal | None,
+    assistant_notice: str = "",
+) -> dict[str, Any]:
+    """Construit un état réutilisable par la page et ses réponses asynchrones."""
+    task = proposal.tasks.first() if proposal is not None else None
+    is_active = task is not None and task.status in (
+        ClinicalResearchTask.Status.READY,
+        ClinicalResearchTask.Status.LEASED,
+    )
+    request_initial: dict[str, object] = {"revision": study.revision}
+    if proposal is not None:
+        request_initial.update(
+            {
+                "source_excerpt": proposal.source_excerpt,
+                "selection_start": proposal.selection_start,
+                "selection_end": proposal.selection_end,
+                "request_kind": proposal.request_kind,
+                "instruction": proposal.instruction,
+            }
+        )
+    can_write = _can_write(request)
+    revision_form = ClinicalRevisionRequestForm(
+        initial=request_initial,
+        can_revise=can_write,
+    )
+    if is_active:
+        for field in revision_form.fields.values():
+            field.disabled = True
+    return {
+        "study": study,
+        "can_write": can_write,
+        "openai_credential_verified": PersonalOpenAICredential.objects.filter(
+            user=request.user,
+            status=PersonalOpenAICredential.Status.VERIFIED,
+        ).exists(),
+        "clinical_revision_form": revision_form,
+        "clinical_revision_action_form": ClinicalRevisionActionForm(
+            initial={"revision": study.revision},
+            auto_id=False,
+        ),
+        "clinical_revision_proposal": proposal,
+        "clinical_revision_task": task,
+        "clinical_revision_task_is_active": is_active,
+        "assistant_notice": assistant_notice,
+    }
+
+
+def _render_clinical_revision_content(
+    request: HttpRequest,
+    *,
+    context: dict[str, Any],
+) -> str:
+    """Rend le fil du panneau depuis le même gabarit que la page complète."""
+    return render_to_string(
+        "studies/includes/clinical_revision_content.html",
+        context,
+        request=request,
+    )
+
+
 @app_access_required()
 def clinical_report_preview(request: HttpRequest, public_id: str) -> HttpResponse:
     """Prévisualise le texte clinique et son annexe bibliographique."""
@@ -388,20 +485,19 @@ def clinical_report_preview(request: HttpRequest, public_id: str) -> HttpRespons
                 len(citation_rank),
             )
         )
-    latest_revision_proposal = (
-        ClinicalRevisionProposal.objects.filter(
-            organization=request.organization,  # type: ignore[attr-defined]
-            study=study,
-            clinical_context=clinical_context,
-        )
-        .prefetch_related("tasks")
-        .first()
-        if clinical_context is not None
-        else None
+    revision_proposals = ClinicalRevisionProposal.objects.filter(
+        organization=request.organization,  # type: ignore[attr-defined]
+        study=study,
+        clinical_context=clinical_context,
     )
-    latest_revision_task = (
-        latest_revision_proposal.tasks.first()
-        if latest_revision_proposal is not None
+    if not _can_write(request):
+        revision_proposals = revision_proposals.filter(
+            requested_by=request.user,
+            request_kind=ClinicalRevisionProposal.RequestKind.EXPLANATION,
+        )
+    latest_revision_proposal = (
+        revision_proposals.prefetch_related("tasks").first()
+        if clinical_context is not None
         else None
     )
     return render(
@@ -411,42 +507,69 @@ def clinical_report_preview(request: HttpRequest, public_id: str) -> HttpRespons
             **_study_context(request, study),
             "clinical_context": clinical_context,
             "bibliography_references": references,
-            "can_write": _can_write(request),
-            "openai_credential_verified": PersonalOpenAICredential.objects.filter(
-                user=request.user,
-                status=PersonalOpenAICredential.Status.VERIFIED,
-            ).exists(),
-            "clinical_revision_form": ClinicalRevisionRequestForm(
-                initial={"revision": study.revision}
-            ),
-            "clinical_revision_action_form": ClinicalRevisionActionForm(
-                initial={"revision": study.revision}
-            ),
-            "clinical_revision_proposal": latest_revision_proposal,
-            "clinical_revision_task": latest_revision_task,
-            "clinical_revision_task_is_active": (
-                latest_revision_task is not None
-                and latest_revision_task.status
-                in (
-                    ClinicalResearchTask.Status.READY,
-                    ClinicalResearchTask.Status.LEASED,
-                )
+            **_clinical_revision_context(
+                request,
+                study=study,
+                proposal=latest_revision_proposal,
             ),
         },
     )
 
 
-@app_access_required(roles=WRITE_ROLES)
+@app_access_required()
+@require_GET
+def clinical_revision_status(
+    request: HttpRequest,
+    public_id: str,
+    proposal_id: str,
+) -> JsonResponse:
+    """Retourne l'état d'une demande précise sans recharger le rapport."""
+    study = _study_or_404(request, public_id)
+    proposal = _clinical_revision_proposal_or_404(request, study, proposal_id)
+    context = _clinical_revision_context(request, study=study, proposal=proposal)
+    response = JsonResponse(
+        {
+            "state": proposal.status,
+            "is_active": context["clinical_revision_task_is_active"],
+            "content_html": _render_clinical_revision_content(
+                request,
+                context=context,
+            ),
+        },
+        status=202 if context["clinical_revision_task_is_active"] else 200,
+    )
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@app_access_required()
 @require_POST
 def clinical_revision_request(request: HttpRequest, public_id: str) -> HttpResponse:
-    """Planifie une révision locale à partir d'une sélection exacte."""
+    """Planifie une explication ou révision à partir d'une sélection exacte."""
     study = _study_or_404(request, public_id)
-    form = ClinicalRevisionRequestForm(request.POST)
+    can_write = _can_write(request)
+    if (
+        request.POST.get("request_kind")
+        == ClinicalRevisionProposal.RequestKind.REVISION
+        and not can_write
+    ):
+        if _assistant_json_requested(request):
+            return _assistant_error_response(
+                "Votre rôle permet d'expliquer un passage, mais pas de le réviser.",
+                status=403,
+            )
+        return redirect("permission-denied")
+    form = ClinicalRevisionRequestForm(request.POST, can_revise=can_write)
     if not form.is_valid():
-        messages.error(request, "La demande de correction est incomplète.")
+        if _assistant_json_requested(request):
+            return _assistant_error_response(
+                "La demande à l'assistant est incomplète.",
+                status=400,
+            )
+        messages.error(request, "La demande à l'assistant est incomplète.")
         return redirect("studies:clinical-report-preview", public_id=study.public_id)
     try:
-        queue_clinical_revision(
+        proposal = queue_clinical_revision(
             organization=request.organization,  # type: ignore[attr-defined]
             study=study,
             actor=request.user,
@@ -454,14 +577,48 @@ def clinical_revision_request(request: HttpRequest, public_id: str) -> HttpRespo
             source_excerpt=form.cleaned_data["source_excerpt"],
             selection_start=form.cleaned_data["selection_start"],
             selection_end=form.cleaned_data["selection_end"],
+            request_kind=form.cleaned_data["request_kind"],
             instruction=form.cleaned_data["instruction"],
         )
     except StudyRevisionConflict:
+        if _assistant_json_requested(request):
+            return _assistant_error_response(CONFLICT_MESSAGE, status=409)
         messages.error(request, CONFLICT_MESSAGE)
     except ValidationError as error:
+        if _assistant_json_requested(request):
+            return _assistant_error_response(error.messages[0], status=409)
         messages.error(request, error.messages[0])
     else:
-        messages.success(request, "La proposition de correction est en préparation.")
+        if _assistant_json_requested(request):
+            context = _clinical_revision_context(
+                request,
+                study=study,
+                proposal=proposal,
+            )
+            return JsonResponse(
+                {
+                    "state": proposal.status,
+                    "status_url": reverse(
+                        "studies:clinical-revision-status",
+                        args=(study.public_id, proposal.public_id),
+                    ),
+                    "content_html": _render_clinical_revision_content(
+                        request,
+                        context=context,
+                    ),
+                },
+                status=202,
+            )
+        if (
+            form.cleaned_data["request_kind"]
+            == ClinicalRevisionProposal.RequestKind.EXPLANATION
+        ):
+            messages.success(request, "L'explication est en préparation.")
+        else:
+            messages.success(
+                request,
+                "La proposition de correction est en préparation.",
+            )
     return redirect("studies:clinical-report-preview", public_id=study.public_id)
 
 
@@ -476,10 +633,15 @@ def clinical_revision_apply(
     study = _study_or_404(request, public_id)
     form = ClinicalRevisionActionForm(request.POST)
     if not form.is_valid():
+        if _assistant_json_requested(request):
+            return _assistant_error_response(
+                "La révision de l’étude est invalide.",
+                status=400,
+            )
         messages.error(request, "La révision de l’étude est invalide.")
         return redirect("studies:clinical-report-preview", public_id=study.public_id)
     try:
-        apply_clinical_revision(
+        clinical_context = apply_clinical_revision(
             organization=request.organization,  # type: ignore[attr-defined]
             study=study,
             actor=request.user,
@@ -487,10 +649,33 @@ def clinical_revision_apply(
             proposal_public_id=proposal_id,
         )
     except StudyRevisionConflict:
+        if _assistant_json_requested(request):
+            return _assistant_error_response(CONFLICT_MESSAGE, status=409)
         messages.error(request, CONFLICT_MESSAGE)
     except ValidationError as error:
+        if _assistant_json_requested(request):
+            return _assistant_error_response(error.messages[0], status=409)
         messages.error(request, error.messages[0])
     else:
+        if _assistant_json_requested(request):
+            study.refresh_from_db(fields=("revision",))
+            context = _clinical_revision_context(
+                request,
+                study=study,
+                proposal=None,
+                assistant_notice="La correction a été appliquée au brouillon.",
+            )
+            return JsonResponse(
+                {
+                    "state": ClinicalRevisionProposal.Status.APPLIED,
+                    "study_revision": study.revision,
+                    "clinical_description": clinical_context.clinical_description,
+                    "content_html": _render_clinical_revision_content(
+                        request,
+                        context=context,
+                    ),
+                }
+            )
         messages.success(request, "La correction a été appliquée au brouillon.")
     return redirect("studies:clinical-report-preview", public_id=study.public_id)
 
@@ -506,19 +691,55 @@ def clinical_revision_dismiss(
     study = _study_or_404(request, public_id)
     form = ClinicalRevisionActionForm(request.POST)
     if not form.is_valid():
+        if _assistant_json_requested(request):
+            return _assistant_error_response(
+                "La révision de l’étude est invalide.",
+                status=400,
+            )
         messages.error(request, "La révision de l’étude est invalide.")
         return redirect("studies:clinical-report-preview", public_id=study.public_id)
     try:
-        dismiss_clinical_revision(
+        dismissed_proposal = dismiss_clinical_revision(
             organization=request.organization,  # type: ignore[attr-defined]
             study=study,
             actor=request.user,
             proposal_public_id=proposal_id,
         )
     except ValidationError as error:
+        if _assistant_json_requested(request):
+            return _assistant_error_response(error.messages[0], status=409)
         messages.error(request, error.messages[0])
     else:
-        messages.success(request, "La proposition a été écartée.")
+        if _assistant_json_requested(request):
+            notice = (
+                "L'explication a été fermée."
+                if dismissed_proposal.request_kind
+                == ClinicalRevisionProposal.RequestKind.EXPLANATION
+                else "La proposition a été écartée."
+            )
+            context = _clinical_revision_context(
+                request,
+                study=study,
+                proposal=None,
+                assistant_notice=notice,
+            )
+            return JsonResponse(
+                {
+                    "state": ClinicalRevisionProposal.Status.DISMISSED,
+                    "study_revision": study.revision,
+                    "content_html": _render_clinical_revision_content(
+                        request,
+                        context=context,
+                    ),
+                }
+            )
+        if (
+            dismissed_proposal.request_kind
+            == ClinicalRevisionProposal.RequestKind.EXPLANATION
+        ):
+            messages.success(request, "L'explication a été fermée.")
+        else:
+            messages.success(request, "La proposition a été écartée.")
     return redirect("studies:clinical-report-preview", public_id=study.public_id)
 
 

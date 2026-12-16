@@ -1,6 +1,6 @@
 {% extends "base_app.html" %}
 {% load static %}
-{% block title %}Aperçu clinique · {{ study.code }} — AlleleFounder{% endblock %}
+{% block title %}Synthèse bibliographique · {{ study.code }} — AlleleFounder{% endblock %}
 {% block extra_head %}
 <script type="module" src="{% static 'allelefounder/js/clinical-report-preview.js' %}"></script>
 {% endblock %}
@@ -8,15 +8,35 @@
 <!-- ── APERÇU DU RAPPORT ── -->
 <header class="page-heading">
   <div>
-    <p class="eyebrow">Aperçu non publié</p>
-    <h1>Contexte clinique de {{ study.code }}</h1>
-    <p>Cette prévisualisation ne publie aucun rapport et ne lance aucune analyse.</p>
+    <a
+      class="clinical-report-back"
+      href="{% url 'studies:context' study.public_id %}"
+      aria-label="Retour au contexte"
+      title="Retour au contexte"
+    >
+      <svg
+        class="clinical-report-back-icon"
+        viewBox="0 0 32 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+        focusable="false"
+      >
+        <path d="M30 12H5"></path>
+        <path d="m11 18-6-6 6-6"></path>
+      </svg>
+    </a>
+    <p class="eyebrow">Synthèse bibliographique</p>
+    <h1 class="clinical-report-heading-title">{{ study.code }}</h1>
   </div>
-  <a class="button button-secondary" href="{% url 'studies:context' study.public_id %}">Retour au contexte</a>
 </header>
 
 <article
-  class="clinical-report-preview"
+  class="clinical-report-preview js-clinical-revision-workspace"
+  data-clinical-report-comparisons="{% if clinical_context.synthesis_comparative_tables %}true{% else %}false{% endif %}"
   data-clinical-task-active="{% if clinical_revision_task_is_active %}true{% else %}false{% endif %}"
   data-clinical-task-status-url="{% url 'studies:clinical-research-task-status' study.public_id %}"
 >
@@ -32,7 +52,7 @@
   </aside>
 
   <!-- ── SYNTHÈSE CLINIQUE ET SCIENTIFIQUE ── -->
-  <section aria-labelledby="clinical-report-description-title">
+  <section class="clinical-report-section" aria-labelledby="clinical-report-description-title">
     <h2 id="clinical-report-description-title">Synthèse clinique et scientifique</h2>
     {% if clinical_context %}
     <dl class="clinical-report-facts">
@@ -41,10 +61,14 @@
       <div><dt>Termes phénotypiques</dt><dd>{{ clinical_context.phenotype_terms|default:"Non renseignés" }}</dd></div>
       <div><dt>Statut</dt><dd>{{ clinical_context.get_status_display }}</dd></div>
     </dl>
-    <p class="clinical-report-description js-clinical-revision-source">{{ clinical_context.clinical_description|default:"Aucune description clinique n’a encore été enregistrée." }}</p>
-    {% if can_write and clinical_context.clinical_description %}
-    <button class="button button-secondary js-clinical-revision-capture" type="button">
-      Réviser le passage sélectionné
+    <p class="clinical-report-description js-clinical-revision-source" tabindex="-1">{{ clinical_context.clinical_description|default:"Aucune description clinique n’a encore été enregistrée." }}</p>
+    {% if clinical_context.clinical_description %}
+    <button
+      class="button button-primary clinical-revision-trigger js-clinical-revision-capture"
+      type="button"
+      hidden
+    >
+      <span aria-hidden="true">✦</span> Demander à l’IA
     </button>
     {% endif %}
     {% else %}
@@ -52,101 +76,35 @@
     {% endif %}
   </section>
 
-  {% if can_write and clinical_context.clinical_description %}
+  {% if clinical_context.clinical_description %}
   <!-- ── ASSISTANT DE RÉVISION CONTRÔLÉE ── -->
-  <section class="clinical-revision-panel" aria-labelledby="clinical-revision-title">
-    <div>
-      <p class="eyebrow">Assistant IA</p>
-      <h2 id="clinical-revision-title">Correction ponctuelle du brouillon</h2>
-      <p>
-        Sélectionnez un passage dans la synthèse, décrivez la correction attendue,
-        puis comparez la proposition avant de décider de l’appliquer.
-      </p>
-    </div>
+  <aside
+    class="clinical-revision-panel js-clinical-revision-panel"
+    aria-label="Assistant IA"
+    data-clinical-revision-status-url="{% if clinical_revision_proposal %}{% url 'studies:clinical-revision-status' study.public_id clinical_revision_proposal.public_id %}{% endif %}"
+    hidden
+    tabindex="-1"
+  >
+    <div class="clinical-revision-shell">
+      <header class="clinical-revision-heading" aria-label="Assistant de compréhension et de révision">
+        <p class="eyebrow">Assistant IA</p>
+        <button
+          class="button button-secondary clinical-revision-close js-clinical-revision-close"
+          type="button"
+          aria-label="Fermer l’assistant"
+        >
+          <span aria-hidden="true">×</span>
+        </button>
+      </header>
 
-    {% if not openai_credential_verified %}
-    <div class="notice notice-warning">
-      Configurez et vérifiez votre connexion IA personnelle depuis la page Contexte
-      avant de demander une correction.
+      {% include "studies/includes/clinical_revision_content.html" %}
     </div>
-    {% else %}
-    <form
-      class="clinical-revision-form js-clinical-revision-form"
-      method="post"
-      action="{% url 'studies:clinical-revision-request' study.public_id %}"
-    >
-      {% csrf_token %}
-      {{ clinical_revision_form.revision }}
-      {{ clinical_revision_form.selection_start }}
-      {{ clinical_revision_form.selection_end }}
-      <div class="form-field">
-        {{ clinical_revision_form.source_excerpt.label_tag }}
-        {{ clinical_revision_form.source_excerpt }}
-      </div>
-      <div class="form-field">
-        {{ clinical_revision_form.instruction.label_tag }}
-        {{ clinical_revision_form.instruction }}
-      </div>
-      <p class="form-help clinical-revision-feedback js-clinical-revision-feedback" aria-live="polite">
-        Aucune sélection copiée pour le moment.
-      </p>
-      <button class="button button-primary" type="submit" value="revise">
-        Préparer la proposition
-      </button>
-    </form>
-    {% endif %}
-
-    {% if clinical_revision_proposal %}
-    <div
-      class="clinical-revision-result"
-      aria-busy="{% if clinical_revision_task_is_active %}true{% else %}false{% endif %}"
-    >
-      <h3>Dernière proposition</h3>
-      {% if clinical_revision_task_is_active %}
-      <p>La correction est en cours de préparation.</p>
-      <p data-clinical-task-monitor-message hidden>
-        Le suivi automatique a été interrompu. Rechargez la page pour vérifier le résultat.
-      </p>
-      {% elif clinical_revision_proposal.status == "READY" %}
-      <p>{{ clinical_revision_proposal.change_summary }}</p>
-      <div class="clinical-revision-comparison">
-        <div>
-          <h4>Passage actuel</h4>
-          <p>{{ clinical_revision_proposal.source_excerpt }}</p>
-        </div>
-        <div>
-          <h4>Proposition</h4>
-          <p>{{ clinical_revision_proposal.proposed_text }}</p>
-        </div>
-      </div>
-      <div class="clinical-revision-actions">
-        <form method="post" action="{% url 'studies:clinical-revision-apply' study.public_id clinical_revision_proposal.public_id %}">
-          {% csrf_token %}
-          {{ clinical_revision_action_form.revision }}
-          <button class="button button-primary" type="submit">Appliquer la correction</button>
-        </form>
-        <form method="post" action="{% url 'studies:clinical-revision-dismiss' study.public_id clinical_revision_proposal.public_id %}">
-          {% csrf_token %}
-          {{ clinical_revision_action_form.revision }}
-          <button class="button button-secondary" type="submit">Écarter la proposition</button>
-        </form>
-      </div>
-      {% elif clinical_revision_proposal.status == "FAILED" %}
-      <p>La proposition n’a pas pu être préparée.</p>
-      {% if clinical_revision_task.safe_diagnostic %}<p>{{ clinical_revision_task.safe_diagnostic }}</p>{% endif %}
-      {% elif clinical_revision_proposal.status == "STALE" %}
-      <p>Le texte a changé depuis cette demande. Sélectionnez à nouveau le passage.</p>
-      {% else %}
-      <p>Statut : {{ clinical_revision_proposal.get_status_display }}.</p>
-      {% endif %}
-    </div>
-    {% endif %}
-  </section>
+  </aside>
   {% endif %}
 
   {% if clinical_context.synthesis_comparative_tables %}
   <!-- ── TABLEAUX COMPARATIFS ── -->
-  <section aria-labelledby="clinical-report-comparison-title">
+  <section class="clinical-report-section" aria-labelledby="clinical-report-comparison-title">
     <h2 id="clinical-report-comparison-title">Tableaux de synthèse comparative</h2>
     {% for comparison in clinical_context.synthesis_comparative_tables %}
     <div class="synthesis-comparison" tabindex="0">

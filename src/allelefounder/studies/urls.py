@@ -32,6 +32,11 @@ urlpatterns = [
         name="clinical-revision-request",
     ),
     path(
+        "<uuid:public_id>/context/report/preview/revisions/<uuid:proposal_id>/status/",
+        views.clinical_revision_status,
+        name="clinical-revision-status",
+    ),
+    path(
         "<uuid:public_id>/context/report/preview/revisions/<uuid:proposal_id>/apply/",
         views.clinical_revision_apply,
         name="clinical-revision-apply",

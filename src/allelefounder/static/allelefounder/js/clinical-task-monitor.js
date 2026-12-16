@@ -5,7 +5,7 @@
    Accroches : data-clinical-task-status-url, data-clinical-task-monitor-message.
    ============================================================ */
 
-import { buildPagePositionKey, parsePagePosition } from './page-position.js';
+import { buildPagePositionKey, parsePagePosition, resolvePagePosition } from './page-position.js';
 
 const POLL_INTERVAL_MS = 2000;
 const REQUEST_TIMEOUT_MS = 10000;
@@ -13,6 +13,7 @@ const MAX_POLL_ATTEMPTS = 150;
 
 const taskMonitor = document.querySelector('[data-clinical-task-active="true"]');
 const taskForm = document.querySelector('[data-clinical-task-status-url]');
+const pageScrollContainer = document.querySelector('[data-page-scroll-container]');
 
 let pollTimerId = null;
 let requestController = null;
@@ -26,7 +27,8 @@ let isMonitoringStopped = false;
 function savePagePosition() {
   try {
     const storageKey = buildPagePositionKey(window.location.pathname);
-    window.sessionStorage.setItem(storageKey, String(Math.round(window.scrollY)));
+    const pagePosition = resolvePagePosition(window.scrollY, pageScrollContainer?.scrollTop ?? 0);
+    window.sessionStorage.setItem(storageKey, String(Math.round(pagePosition)));
   } catch {
     // Le suivi reste fonctionnel lorsque le stockage de session est indisponible.
   }
@@ -45,12 +47,25 @@ function restorePagePosition() {
   if (pagePosition === null) {
     return;
   }
-  window.addEventListener('load', () => window.scrollTo(0, pagePosition), { once: true });
+  window.addEventListener(
+    'load',
+    () => {
+      window.scrollTo(0, pagePosition);
+      pageScrollContainer?.scrollTo(0, pagePosition);
+    },
+    { once: true },
+  );
 }
 
 function handleTaskFormSubmit(event) {
   const action = event.submitter?.value;
-  if (action === 'search' || action === 'generate' || action === 'revise') {
+  if (
+    action === 'search' ||
+    action === 'generate' ||
+    action === 'revise' ||
+    action === 'apply' ||
+    action === 'dismiss'
+  ) {
     savePagePosition();
   }
 }

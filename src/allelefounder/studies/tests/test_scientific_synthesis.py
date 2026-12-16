@@ -15,6 +15,7 @@ from allelefounder.studies.scientific_synthesis import (
     EvidenceCard,
     comparative_tables,
     extract_evidence_card,
+    generate_clinical_explanation,
     generate_clinical_revision,
     generate_scientific_synthesis,
 )
@@ -104,6 +105,34 @@ class PMCFullTextTests(SimpleTestCase):
 
 
 class ScientificSynthesisTests(SimpleTestCase):
+    @override_settings(OPENAI_CLINICAL_MODEL="gpt-synthetic")
+    @patch("allelefounder.studies.scientific_synthesis.urlopen")
+    def test_clinical_explanation_defines_a_scientific_term(
+        self, mocked_urlopen
+    ) -> None:
+        mocked_urlopen.return_value = _openai_response(
+            {
+                "can_explain": True,
+                "explanation_text": (
+                    "L’épissage est une étape de maturation de l’ARN au cours "
+                    "de laquelle certaines séquences sont retirées."
+                ),
+                "scope_note": "Définition générale, sans interprétation individuelle.",
+            }
+        )
+
+        explanation = generate_clinical_explanation(
+            api_key="sk-synthetic",
+            project_id="",
+            source_excerpt="épissage",
+            instruction="Que signifie ce terme ?",
+        )
+
+        body = json.loads(mocked_urlopen.call_args.args[0].data)
+        self.assertEqual(body["text"]["format"]["name"], "clinical_excerpt_explanation")
+        self.assertIn("maturation de l’ARN", explanation.explanation_text)
+        self.assertIn("sans interprétation", explanation.scope_note)
+
     @override_settings(OPENAI_CLINICAL_MODEL="gpt-synthetic")
     @patch("allelefounder.studies.scientific_synthesis.urlopen")
     def test_local_revision_preserves_numeric_citations(self, mocked_urlopen) -> None:

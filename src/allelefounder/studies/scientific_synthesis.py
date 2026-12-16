@@ -113,6 +113,18 @@ class ClinicalRevision:
     change_summary: str
 
 
+@dataclass(frozen=True)
+class ClinicalExplanation:
+    """Explication pédagogique qui ne constitue jamais une modification du texte."""
+
+    explanation_text: str
+    scope_note: str
+
+
+class ClinicalAssistanceScopeError(OpenAIClinicalError):
+    """Demande comprise mais incompatible avec le mode d'assistance choisi."""
+
+
 EVIDENCE_CARD_SCHEMA = {
     "type": "object",
     "properties": {
@@ -178,6 +190,17 @@ CLINICAL_REVISION_SCHEMA = {
         "change_summary": {"type": "string"},
     },
     "required": ["can_revise", "revised_text", "change_summary"],
+    "additionalProperties": False,
+}
+
+CLINICAL_EXPLANATION_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "can_explain": {"type": "boolean"},
+        "explanation_text": {"type": "string"},
+        "scope_note": {"type": "string"},
+    },
+    "required": ["can_explain", "explanation_text", "scope_note"],
     "additionalProperties": False,
 }
 
@@ -308,6 +331,41 @@ def generate_clinical_revision(
         },
     )
     return _parse_clinical_revision(payload, source_excerpt=source_excerpt)
+
+
+def generate_clinical_explanation(
+    *,
+    api_key: str,
+    project_id: str,
+    source_excerpt: str,
+    instruction: str,
+) -> ClinicalExplanation:
+    """Explique un passage en langage accessible sans proposer de diagnostic."""
+    payload = _request_structured(
+        api_key=api_key,
+        project_id=project_id,
+        schema_name="clinical_excerpt_explanation",
+        schema=CLINICAL_EXPLANATION_SCHEMA,
+        max_output_tokens=3000,
+        system=(
+            "Tu aides un lecteur à comprendre un terme ou un passage scientifique "
+            "ou médical en français accessible. Donne une explication pédagogique "
+            "générale, concise et fidèle au passage fourni. Tu peux définir les "
+            "notions nécessaires, mais tu ne dois jamais déduire d'information sur "
+            "une personne, poser un diagnostic, formuler un conseil médical, ni "
+            "présenter une interprétation clinique individuelle. N'invente aucune "
+            "source et ne prétends pas vérifier les affirmations du passage. Lorsque "
+            "le contexte manque, distingue clairement la définition générale de ce "
+            "qui ne peut pas être conclu ici. L'explication est informative et ne "
+            "doit contenir aucune proposition de remplacement du texte. Si la demande "
+            "ne peut pas être satisfaite dans ces limites, retourne can_explain=false."
+        ),
+        user={
+            "passage_source": source_excerpt,
+            "demande": instruction,
+        },
+    )
+    return _parse_clinical_explanation(payload)
 
 
 def comparative_tables(cards: tuple[EvidenceCard, ...]) -> list[dict[str, object]]:
@@ -557,7 +615,7 @@ def _parse_clinical_revision(
     payload: dict[str, object], *, source_excerpt: str
 ) -> ClinicalRevision:
     if payload.get("can_revise") is not True:
-        raise OpenAIClinicalError(
+        raise ClinicalAssistanceScopeError(
             "La correction demandée dépasse le périmètre d'une révision locale."
         )
     revised_text = str(payload.get("revised_text", "")).strip()
@@ -579,6 +637,26 @@ def _parse_clinical_revision(
     return ClinicalRevision(
         revised_text=revised_text,
         change_summary=change_summary,
+    )
+
+
+def _parse_clinical_explanation(payload: dict[str, object]) -> ClinicalExplanation:
+    if payload.get("can_explain") is not True:
+        raise ClinicalAssistanceScopeError(
+            "Cette demande dépasse le périmètre de l'aide à la compréhension."
+        )
+    explanation_text = str(payload.get("explanation_text", "")).strip()
+    scope_note = str(payload.get("scope_note", "")).strip()
+    if (
+        not explanation_text
+        or len(explanation_text) > 8000
+        or not scope_note
+        or len(scope_note) > 1000
+    ):
+        raise OpenAIClinicalError("L'explication OpenAI est invalide.")
+    return ClinicalExplanation(
+        explanation_text=explanation_text,
+        scope_note=scope_note,
     )
 
 

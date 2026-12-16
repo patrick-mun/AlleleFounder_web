@@ -42,10 +42,12 @@ from .openai_clinical import OpenAIClinicalError
 from .pmc_full_text import PMCFullTextError, fetch_pmc_full_text
 from .scientific_synthesis import (
     ArticleDocument,
+    ClinicalAssistanceScopeError,
     EvidenceCard,
     comparative_tables,
     evidence_card_from_dict,
     extract_evidence_card,
+    generate_clinical_explanation,
     generate_clinical_revision,
     generate_scientific_synthesis,
 )
@@ -68,9 +70,9 @@ def queue_clinical_research_task(
     action: str,
 ) -> ClinicalResearchTask:
     """Enregistre une intention idempotente sans exécuter d'appel distant."""
-    if (
-        action not in ClinicalResearchTask.Action.values
-        or action == ClinicalResearchTask.Action.REVISE_EXCERPT
+    if action not in ClinicalResearchTask.Action.values or action in (
+        ClinicalResearchTask.Action.EXPLAIN_EXCERPT,
+        ClinicalResearchTask.Action.REVISE_EXCERPT,
     ):
         raise ValidationError("Cette action documentaire est inconnue.")
 
@@ -152,9 +154,10 @@ def queue_clinical_revision(
     source_excerpt: str,
     selection_start: int,
     selection_end: int,
+    request_kind: str,
     instruction: str,
 ) -> ClinicalRevisionProposal:
-    """Planifie une révision locale sans modifier le texte dans la requête HTTP."""
+    """Planifie une explication ou révision sans appel distant dans la requête."""
     with transaction.atomic():
         locked_study = lock_study_revision(
             organization=organization,
@@ -174,7 +177,7 @@ def queue_clinical_revision(
             or credential.status != PersonalOpenAICredential.Status.VERIFIED
         ):
             raise ValidationError(
-                "Configurez et vérifiez votre connexion OpenAI avant la correction."
+                "Configurez et vérifiez votre connexion OpenAI avant cette demande."
             )
         description = clinical_context.clinical_description
         if (
@@ -185,16 +188,26 @@ def queue_clinical_revision(
             raise ValidationError(
                 "Le passage sélectionné ne correspond plus au texte enregistré."
             )
+        if request_kind not in ClinicalRevisionProposal.RequestKind.values:
+            raise ValidationError("Le type d'assistance demandé est invalide.")
+        task_action = (
+            ClinicalResearchTask.Action.EXPLAIN_EXCERPT
+            if request_kind == ClinicalRevisionProposal.RequestKind.EXPLANATION
+            else ClinicalResearchTask.Action.REVISE_EXCERPT
+        )
         active = ClinicalResearchTask.objects.select_for_update().filter(
             study=locked_study,
-            action=ClinicalResearchTask.Action.REVISE_EXCERPT,
+            action__in=(
+                ClinicalResearchTask.Action.EXPLAIN_EXCERPT,
+                ClinicalResearchTask.Action.REVISE_EXCERPT,
+            ),
             status__in=(
                 ClinicalResearchTask.Status.READY,
                 ClinicalResearchTask.Status.LEASED,
             ),
         )
         if active.exists():
-            raise ValidationError("Une correction ponctuelle est déjà en cours.")
+            raise ValidationError("Une demande à l'assistant est déjà en cours.")
         proposal = ClinicalRevisionProposal(
             organization=organization,
             study=locked_study,
@@ -204,6 +217,7 @@ def queue_clinical_revision(
             source_excerpt=source_excerpt,
             selection_start=selection_start,
             selection_end=selection_end,
+            request_kind=request_kind,
             instruction=instruction,
         )
         proposal.full_clean()
@@ -214,10 +228,10 @@ def queue_clinical_revision(
             clinical_context=clinical_context,
             revision_proposal=proposal,
             requested_by=actor,
-            action=ClinicalResearchTask.Action.REVISE_EXCERPT,
+            action=task_action,
             input_sha256=clinical_research_input_digest(
                 clinical_context=clinical_context,
-                action=ClinicalResearchTask.Action.REVISE_EXCERPT,
+                action=task_action,
                 revision_proposal=proposal,
             ),
             available_at=timezone.now(),
@@ -255,7 +269,10 @@ def clinical_research_input_digest(
             }
             for reference in _generation_references(clinical_context)
         ]
-    elif action == ClinicalResearchTask.Action.REVISE_EXCERPT:
+    elif action in (
+        ClinicalResearchTask.Action.EXPLAIN_EXCERPT,
+        ClinicalResearchTask.Action.REVISE_EXCERPT,
+    ):
         if revision_proposal is None:
             raise ValidationError("La proposition de révision est absente.")
         payload = {
@@ -263,6 +280,7 @@ def clinical_research_input_digest(
             "source_excerpt": revision_proposal.source_excerpt,
             "selection_start": revision_proposal.selection_start,
             "selection_end": revision_proposal.selection_end,
+            "request_kind": revision_proposal.request_kind,
             "instruction": revision_proposal.instruction,
         }
     encoded = json.dumps(
@@ -362,8 +380,11 @@ def execute_claimed_clinical_research_task(
                 safe_diagnostic=result.safe_diagnostic,
             )
             return
-        if task.action == ClinicalResearchTask.Action.REVISE_EXCERPT:
-            _execute_clinical_revision(claim, task)
+        if task.action in (
+            ClinicalResearchTask.Action.EXPLAIN_EXCERPT,
+            ClinicalResearchTask.Action.REVISE_EXCERPT,
+        ):
+            _execute_clinical_assistance(claim, task)
             return
         _execute_draft_generation(claim, task)
     except BibliographySearchError as error:
@@ -371,6 +392,13 @@ def execute_claimed_clinical_research_task(
             claim,
             status=ClinicalResearchTask.Status.FAILED,
             error_code="BIBLIOGRAPHY_UNAVAILABLE",
+            safe_diagnostic=str(error),
+        )
+    except ClinicalAssistanceScopeError as error:
+        _finish_task(
+            claim,
+            status=ClinicalResearchTask.Status.FAILED,
+            error_code="ASSISTANCE_OUT_OF_SCOPE",
             safe_diagnostic=str(error),
         )
     except (OpenAIClinicalError, InvalidToken) as error:
@@ -440,12 +468,12 @@ def _input_is_current(task: ClinicalResearchTask) -> bool:
     )
 
 
-def _execute_clinical_revision(
+def _execute_clinical_assistance(
     claim: ClaimedClinicalResearchTask, task: ClinicalResearchTask
 ) -> None:
     proposal = task.revision_proposal
     if proposal is None:
-        raise OpenAIClinicalError("La proposition de correction est absente.")
+        raise OpenAIClinicalError("La demande à l'assistant est absente.")
     credential = PersonalOpenAICredential.objects.filter(
         user=task.requested_by,
         status=PersonalOpenAICredential.Status.VERIFIED,
@@ -454,12 +482,23 @@ def _execute_clinical_revision(
         raise OpenAIClinicalError(
             "La connexion OpenAI personnelle n’est plus disponible."
         )
-    revision = generate_clinical_revision(
-        api_key=decrypt_api_key(credential),
-        project_id=credential.project_id,
-        source_excerpt=proposal.source_excerpt,
-        instruction=proposal.instruction,
-    )
+    api_key = decrypt_api_key(credential)
+    explanation = None
+    revision = None
+    if proposal.request_kind == ClinicalRevisionProposal.RequestKind.EXPLANATION:
+        explanation = generate_clinical_explanation(
+            api_key=api_key,
+            project_id=credential.project_id,
+            source_excerpt=proposal.source_excerpt,
+            instruction=proposal.instruction,
+        )
+    else:
+        revision = generate_clinical_revision(
+            api_key=api_key,
+            project_id=credential.project_id,
+            source_excerpt=proposal.source_excerpt,
+            instruction=proposal.instruction,
+        )
     with transaction.atomic():
         locked_task = _locked_claim(claim)
         if locked_task is None:
@@ -482,8 +521,12 @@ def _execute_clinical_revision(
         ):
             _set_finished(locked_task, status=ClinicalResearchTask.Status.STALE)
             return
-        locked_proposal.proposed_text = revision.revised_text
-        locked_proposal.change_summary = revision.change_summary
+        if explanation is not None:
+            locked_proposal.explanation_text = explanation.explanation_text
+            locked_proposal.change_summary = explanation.scope_note
+        elif revision is not None:
+            locked_proposal.proposed_text = revision.revised_text
+            locked_proposal.change_summary = revision.change_summary
         locked_proposal.model_name = settings.OPENAI_CLINICAL_MODEL
         locked_proposal.status = ClinicalRevisionProposal.Status.READY
         locked_proposal.full_clean()
@@ -797,6 +840,8 @@ def apply_clinical_revision(
         )
         if proposal is None:
             raise ValidationError("Cette proposition de correction est introuvable.")
+        if proposal.request_kind != ClinicalRevisionProposal.RequestKind.REVISION:
+            raise ValidationError("Une explication ne peut pas modifier la synthèse.")
         if proposal.status != ClinicalRevisionProposal.Status.READY:
             raise ValidationError("Cette proposition ne peut plus être appliquée.")
         description = context.clinical_description

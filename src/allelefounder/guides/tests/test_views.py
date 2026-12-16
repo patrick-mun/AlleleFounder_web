@@ -95,6 +95,12 @@ class GuideViewTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, organization.name)
         self.assertContains(response, "Utiliser AlleleFounder")
+        self.assertContains(
+            response,
+            "Visualiser et réviser la synthèse bibliographique",
+        )
+        self.assertContains(response, reverse("guides-app:clinical-synthesis"))
+        self.assertContains(response, 'class="guide-index-subtopics"')
 
     def test_ready_member_can_open_review_and_freeze_guides(self) -> None:
         self._activate_ready_member()
@@ -109,6 +115,11 @@ class GuideViewTests(TestCase):
     def test_ready_member_can_open_each_study_guide(self) -> None:
         self._activate_ready_member()
         guides = (
+            (
+                "guides-app:clinical-synthesis",
+                "L’assistant ne modifie jamais seul le document",
+                "clinical-synthesis-assistant.png",
+            ),
             (
                 "guides-app:target-variant",
                 "Allèles REF et ALT",
@@ -187,6 +198,8 @@ class GuideViewTests(TestCase):
             "context-bibliography.png",
             "context-synthesis.png",
             "context-analysis-preparation.png",
+            "clinical-synthesis-selection.png",
+            "clinical-synthesis-assistant.png",
             "target-variant.png",
             "families.png",
             "individual-create.png",
@@ -198,6 +211,25 @@ class GuideViewTests(TestCase):
             with self.subTest(screenshot_name=screenshot_name):
                 path = f"allelefounder/images/guides/{screenshot_name}"
                 self.assertIsNotNone(finders.find(path))
+
+    def test_clinical_synthesis_guide_explains_the_controlled_assistant(self) -> None:
+        self._activate_ready_member()
+
+        response = self.client.get(reverse("guides-app:clinical-synthesis"))
+
+        self.assertContains(
+            response,
+            "Visualiser et réviser la synthèse bibliographique",
+        )
+        self.assertContains(response, "Demander à l’IA")
+        self.assertContains(response, "Expliquer")
+        self.assertContains(response, "Réviser")
+        self.assertContains(response, "Appliquer la correction")
+        self.assertContains(response, "Une actualisation de la")
+        self.assertContains(response, "assistant fermé")
+        self.assertContains(response, "clinical-synthesis-selection.png")
+        self.assertContains(response, "clinical-synthesis-assistant.png")
+        self.assertContains(response, "Exemple synthétique")
 
     def test_family_guide_explains_individual_creation_with_a_screenshot(self) -> None:
         self._activate_ready_member()

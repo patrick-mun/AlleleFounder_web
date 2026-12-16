@@ -28,3 +28,13 @@ export function parsePagePosition(value) {
   const position = Number(value);
   return Number.isFinite(position) && position >= 0 ? position : null;
 }
+
+/**
+ * Retient la position du conteneur qui défile selon la largeur d'affichage.
+ * @param {number} windowPosition Position verticale de la fenêtre.
+ * @param {number} workspacePosition Position verticale de la zone de travail.
+ * @returns {number} Position verticale à conserver.
+ */
+export function resolvePagePosition(windowPosition, workspacePosition) {
+  return Math.max(windowPosition, workspacePosition);
+}

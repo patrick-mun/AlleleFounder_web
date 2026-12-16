@@ -7,36 +7,122 @@
 - Lire intégralement `AGENTS.md` et ce fichier avant toute action. Pour toute
   modification ou revue HTML/CSS/JavaScript, appliquer intégralement le skill
   `web-code-conventions` avant de travailler.
-- Travailler sur `feature/login-interface-refresh`. Le dernier commit reste
-  `2fcb589 feat: harmoniser l’interface authentifiée` ; la branche locale est
-  alignée sur `origin/feature/login-interface-refresh` et se situe deux commits
-  devant `origin/main`.
-- L’arbre de travail contient l’ensemble des évolutions non committées de
-  l’interface d’étude, du contexte clinique, de la bibliographie et de
-  l’assistant IA. Toutes ces modifications sont à préserver. Ne pas committer
-  ni pousser sans demande explicite.
-- Le dernier sous-lot terminé est le **lot 1 de l’assistant de révision** dans
-  l’aperçu clinique non publié. Il permet de sélectionner un passage, demander
-  une correction de forme, attendre la proposition asynchrone, comparer
-  avant/après, puis appliquer ou écarter explicitement la proposition.
-- Pour reprendre le test manuel : ouvrir l’étude concernée, utiliser
-  « Synthèse bibliographique », sélectionner un passage de la synthèse, cliquer
-  sur « Réviser le passage sélectionné », saisir une consigne puis tester
-  d’abord « Écarter », ensuite une nouvelle demande avec « Appliquer ». Vérifier
-  que la page reste à la bonne position, que les citations numériques ne sont
-  pas modifiées et que l’application replace la synthèse au statut brouillon.
-- Le lot 1 ne constitue pas encore un tchat continu et ne peut pas modifier la
-  sélection des publications. Toute extension vers un lot 2 doit conserver une
-  validation humaine explicite et ne jamais autoriser l’IA à modifier seule le
-  texte ou la bibliographie.
+- Le travail sur `feature/login-interface-refresh` consolide l'assistant IA de
+  la synthèse bibliographique après le commit
+  `a95eefe feat: enrichir le contexte clinique des études`. Les lots
+  ergonomiques 1 à 5, l'aide associée et l'accès lecteur au mode « Expliquer »
+  sont inclus. Ne pas créer d'autre commit ni pousser sans demande explicite.
+- Le **lot 1 de l’assistant de révision** a été testé et corrigé dans l’aperçu
+  clinique non publié. Il permet de sélectionner un passage simple ou
+  multiligne, demander une correction de forme, attendre la proposition
+  asynchrone, comparer avant/après, puis appliquer ou écarter explicitement la
+  proposition. La position de la zone de travail est conservée pendant les
+  rechargements et lors des actions finales.
+- L’interface de révision est désormais contextuelle : une sélection valide
+  fait apparaître « Demander à l’IA » près de la fin du passage, et le clic droit
+  ouvre le même assistant comme raccourci. Le bouton reste contenu dans la zone
+  visible et se place au-dessus de la sélection lorsque l’espace manque dessous.
+  L’assistant s’affiche désormais dans un panneau latéral non modal : il partage
+  l’espace avec le document sur ordinateur et se superpose depuis la droite sur
+  petit écran, sans fond bloquant. Sa hauteur s’arrête avant le footer applicatif.
+  Il regroupe le passage, quatre consignes rapides en grille de deux colonnes,
+  un prompt compact, puis les boutons « Expliquer » et « Réviser » avant
+  l’attente asynchrone. La surface grise du formulaire remplit la hauteur
+  disponible sans agrandir les champs ; l’action principale reste regroupée
+  avec les modes et les demandes rapides utilisent des libellés courts pour
+  conserver deux rangées compactes. Il distingue une explication
+  pédagogique en lecture seule d’une proposition de révision. Seule la révision
+  présente la comparaison et les actions humaines « Appliquer » ou « Écarter ».
+- Le mode « Expliquer » accepte un terme ou un passage scientifique ou médical,
+  répond en langage accessible et sépare la définition générale des conclusions
+  impossibles sans contexte. Il ne propose aucune application au texte, aucun
+  diagnostic et aucun conseil médical. Le cas synthétique « épissage » a été
+  traité avec succès par `assistant-worker` sans modifier la synthèse.
+- Le mode « Expliquer » est accessible aux membres lecteurs avec leur connexion
+  OpenAI personnelle. Leur panneau masque tous les préréglages et contrôles de
+  révision ; le serveur refuse une demande de révision forgée et ne leur expose
+  que leurs propres demandes d'explication. Les actions « Réviser », « Appliquer »
+  et « Écarter » restent réservées aux rôles d'écriture.
+- Le parcours manuel complet « Écarter » puis « Appliquer » est validé sur
+  données synthétiques. Le texte hors sélection, les citations numériques et
+  la bibliographie restent inchangés ; l’application exige une action humaine
+  et remet la synthèse au statut brouillon.
+- L’assistant ne constitue pas un tchat général et ne peut pas modifier la
+  sélection des publications. Son fil compact reste lié au passage choisi ; une
+  question complémentaire peut reprendre ce passage et une nouvelle sélection
+  est explicite. La validation humaine reste obligatoire avant toute révision.
+- Les lots ergonomiques 3 à 5 mettent à jour localement le fil lors de la demande,
+  du suivi asynchrone, de l’application ou du rejet. Les routes conservent leurs
+  redirections sans JavaScript. L’en-tête du panneau reste fixe, seul son contenu
+  défile, et sa hauteur est bornée à la partie réellement visible de la fenêtre.
+  Les réponses ne répètent plus la demande de l’utilisateur et la fermeture du
+  panneau utilise une croix compacte avec un libellé accessible. Les erreurs de
+  transport restent affichées dans le panneau avec une reprise possible.
+- Pendant une demande asynchrone, le formulaire reste affiché et ses contrôles
+  sont temporairement désactivés. Le bouton principal porte le spinner et le
+  libellé d’attente ; aucun fragment intermédiaire ne remplace le formulaire.
+  La réponse prête est ajoutée sous le passage sélectionné et avant le prompt,
+  sans changer la position du document. Les explications se limitent au texte
+  utile et s’empilent pour le passage courant. Une nouvelle sélection vide ce fil.
+  Une révision conserve uniquement sa proposition et les décisions humaines
+  explicites « Appliquer » et « Écarter ».
 - L’environnement local est prêt sur `http://127.0.0.1:8000`. La migration
-  `studies.0019` est appliquée ; les services Compose `web` et
+  `studies.0020` est appliquée ; les services Compose `web` et
   `assistant-worker` sont reconstruits et actifs. La readiness répond sur
   `http://127.0.0.1:8000/health/ready/`.
-- Dernière validation complète : 225 tests Django réussis sur PostgreSQL. Après
-  le dernier durcissement, 16 tests ciblés ont été rejoués avec succès. Ruff,
-  Django check, `makemigrations --check --dry-run`, `npm run lint:web` et
-  `git diff --check` sont verts.
+- Dernière validation complète : 236 tests Django réussis sur PostgreSQL avec
+  les réglages de test. Ruff, les 20 tests JavaScript, `npm run lint:web`, le
+  contrôle Django, `makemigrations --check --dry-run` et `git diff --check` sont
+  verts. L’image web a été reconstruite et la readiness locale répond
+  correctement. Un contrôle Chrome a borné le panneau dans les viewports
+  1 440 × 900 et 390 × 844, sans changement d’URL ni de position lors de son
+  ouverture et de sa fermeture.
+- Validation ciblée du fil sous le passage : 3 tests Django réussis sur
+  PostgreSQL, 17 tests JavaScript et `npm run lint:web` réussis. L’image web a
+  été reconstruite et la readiness locale répond correctement.
+- Validation de l'accès lecteur à l'explication : les 51 tests des vues d'étude
+  réussissent sur PostgreSQL, dont le refus de la révision et l'isolation des
+  réponses entre utilisateurs.
+- Le message de reprise « Le suivi automatique est interrompu » ne s’affiche
+  plus en permanence : sa règle de présentation respecte explicitement
+  l’attribut `hidden`. Le worker et le suivi HTTP avaient bien terminé la tâche ;
+  le défaut était uniquement visuel. Un test CSS ciblé protège cet état.
+- La surface grise du fil adopte désormais la hauteur réelle de ses réponses
+  tout en conservant la hauteur minimale du panneau. Plusieurs explications ne
+  débordent donc plus au travers de sa bordure. Un test CSS ciblé protège ce
+  comportement.
+- Les décisions « Écarter » et « Appliquer la correction » utilisent le format
+  compact de l’assistant. Une confirmation d’application précédente est retirée
+  dès qu’une nouvelle demande démarre, afin de ne pas la confondre avec une
+  proposition plus récente encore à valider.
+- Le texte des réponses de l’assistant utilise la taille compacte
+  `--text-sm` (0,9 rem), distincte de la typographie plus grande du panneau et
+  légèrement supérieure à celle du passage sélectionné pour préserver la
+  lisibilité du fil.
+- Lorsque le panneau est ouvert, une nouvelle sélection terminée dans la
+  synthèse remplace directement le passage du fil sans repasser par « Demander
+  à l’IA ». Le prompt et le mode restent disponibles, tandis que les réponses
+  de l’ancien passage sont retirées. Le remplacement est bloqué pendant une
+  génération et tant qu’une révision attend « Appliquer » ou « Écarter ».
+- Le déclencheur contextuel « Demander à l’IA » utilise désormais le format
+  compact de l’assistant (`--target-compact`, `--text-xs` et espacement réduit)
+  afin de ne plus masquer visuellement le passage sélectionné.
+- Le déclencheur compact rouvre toujours le panneau lorsqu’un passage est
+  sélectionné. Si une génération ou une décision de révision bloque le
+  remplacement, il conserve le passage courant et affiche l’état à traiter au
+  lieu de donner l’impression que le bouton est inactif.
+- Le panneau reste désormais fermé après tout chargement ou rechargement de la
+  page, même si une tâche est active ou qu’une réponse est prête, en échec ou
+  obsolète. Le suivi asynchrone continue en arrière-plan ; l’ouverture exige une
+  sélection et une action explicites de l’utilisateur.
+- Le texte principal de la synthèse clinique est justifié avec césure
+  automatique. Cette présentation reste limitée au document ; les réponses de
+  l’assistant conservent leur alignement de lecture compact.
+- Le Centre d’aide présente désormais « Visualiser et réviser la synthèse
+  bibliographique » comme sous-chapitre de « Contexte clinique et
+  bibliographie ». Le guide décrit l’aperçu, les citations, le tableau
+  comparatif, l’annexe et le parcours final de l’assistant avec deux captures
+  exclusivement synthétiques.
 - Contraintes inchangées : données synthétiques uniquement, aucun lancement du
   moteur réel, aucune modification de `../Effet_fondateur2`, aucun début de
   raccordement scientifique du lot 7.
@@ -691,6 +777,25 @@
   `npm run lint:web` et `git diff --check` sont verts. Les images Compose `web`
   et `assistant-worker` ont été reconstruites, la migration a été appliquée et
   la readiness locale répond sur `http://127.0.0.1:8000/health/ready/`.
+- Le test manuel du lot 1 a confirmé le contrôle humain explicite, l’intégrité
+  du texte hors sélection, des citations et de la bibliographie, ainsi que les
+  états d’attente, de succès et d’erreur. Deux défauts ont été corrigés : la
+  position est maintenant lue et restaurée sur la zone de travail réellement
+  défilée, et les retours de ligne CRLF envoyés par le navigateur sont
+  normalisés avant le contrôle des bornes d’une sélection multiligne.
+  Une nouvelle proposition multiligne synthétique a été traitée puis écartée.
+  Chrome a mesuré une position identique de 3 500 px avant et après
+  rechargement, avec suppression de l’état temporaire après restauration.
+  La suite complète compte 226 tests réussis sur PostgreSQL ; Ruff et la chaîne
+  `npm run lint:web`, dont sept tests JavaScript, sont verts. L’image Compose
+  `web` a été reconstruite et la readiness locale répond correctement.
+- La révision contextuelle a été contrôlée dans Chrome avec des données
+  synthétiques. Le clic droit ouvre la fenêtre avec la sélection exacte ; les
+  préréglages alimentent le prompt, les états attente, erreur et succès restent
+  dans la même fenêtre, et une proposition réussie a été explicitement écartée.
+  L’état d’erreur permet de sélectionner un nouveau passage. Le rendu reprend
+  la palette, les surfaces, la typographie et les actions de la charte sans CSS
+  ni JavaScript inline.
 
 ## Blocages
 
@@ -703,12 +808,14 @@
 
 ## Prochaine action
 
-Tester manuellement le lot 1 dans l’aperçu non publié : sélectionner un passage,
-demander une correction de forme, vérifier la comparaison avant/après, puis
-essayer successivement l’abandon et l’application. À partir de ce retour,
-ajuster l’ergonomie avant d’ouvrir un éventuel lot 2 consacré au dialogue de
-révision, sans lui donner le droit de modifier seul le texte ou la bibliographie.
-Avant toute préproduction, faire autoriser les flux PMC, Europe PMC et OpenAI,
-le modèle, les quotas et l’observabilité par la gouvernance institutionnelle. Le
-raccordement scientifique réel, la qualification d’ADMIXTURE + Shannon et le
-lot 7 restent hors périmètre.
+Contrôler manuellement avec un compte lecteur que le panneau ne propose que
+« Expliquer », puis tester la sélection continue au pointeur et au clavier,
+ainsi que la conservation du prompt et la réinitialisation du fil. Vérifier aussi
+le verrouillage pendant une génération et avant les décisions d’application ou
+de rejet d’une révision avec un compte analyste. Corriger
+ensuite les défauts observés avant d’étendre le périmètre. L’assistant ne doit
+jamais modifier seul le texte, les citations ou la bibliographie, ni devenir un
+tchat libre. Avant toute préproduction, faire autoriser les flux PMC, Europe
+PMC et OpenAI, le modèle, les quotas et l’observabilité par la gouvernance
+institutionnelle. Le raccordement scientifique réel, la qualification
+d’ADMIXTURE + Shannon et le lot 7 restent hors périmètre.

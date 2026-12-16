@@ -312,8 +312,10 @@ button:focus-visible {
   border-radius: var(--radius-md);
 }
 
+.guide-figure-selection,
 .guide-figure-dialog {
   max-width: var(--ai-connection-popover-width);
+  margin-top: var(--space-5);
   margin-right: auto;
   margin-left: auto;
 }
@@ -1086,6 +1088,32 @@ textarea:focus-visible {
   gap: var(--space-3);
   padding: var(--space-3) 0;
   border-bottom: var(--border-thin) solid var(--color-line);
+}
+
+.simple-list .guide-index-topic {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.guide-index-row {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.guide-index-subtopics {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding-left: var(--space-5);
+  list-style: none;
+  border-left: var(--border-thick) solid var(--color-brand-soft);
+}
+
+.guide-index-subtopic {
+  padding: var(--space-2) 0;
+  font-size: var(--text-sm);
+  border-bottom: 0;
 }
 
 .list-section {

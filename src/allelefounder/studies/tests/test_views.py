@@ -1,5 +1,6 @@
 """Tests des rôles et de l'isolation HTTP des études."""
 
+import hashlib
 import tempfile
 from pathlib import Path
 from unittest.mock import patch
@@ -13,11 +14,17 @@ from django.urls import reverse
 from django.utils import timezone
 
 from allelefounder.accounts.access import DEVELOPER_PREVIEW_SESSION_KEY
-from allelefounder.accounts.models import Membership, Organization, User
+from allelefounder.accounts.models import (
+    Membership,
+    Organization,
+    PersonalOpenAICredential,
+    User,
+)
 from allelefounder.studies.models import (
     AnalyticalGroup,
     BiologicalSample,
     ClinicalResearchTask,
+    ClinicalRevisionProposal,
     Family,
     Individual,
     Study,
@@ -29,6 +36,60 @@ from allelefounder.studies.models import (
 
 
 class StudyViewTests(TestCase):
+    def test_clinical_assistant_monitor_respects_hidden_state(self) -> None:
+        resolved_path = finders.find("allelefounder/css/study-preparation.css")
+        self.assertIsNotNone(resolved_path)
+        stylesheet = Path(str(resolved_path)).read_text(encoding="utf-8")
+        hidden_rule = stylesheet.split(
+            ".clinical-assistant-monitor[hidden] {",
+            maxsplit=1,
+        )[1].split("}", maxsplit=1)[0]
+
+        self.assertIn("display: none;", hidden_rule)
+
+    def test_clinical_assistant_session_grows_with_its_thread(self) -> None:
+        resolved_path = finders.find("allelefounder/css/study-preparation.css")
+        self.assertIsNotNone(resolved_path)
+        stylesheet = Path(str(resolved_path)).read_text(encoding="utf-8")
+        session_rule = stylesheet.split(
+            ".clinical-revision-session {",
+            maxsplit=1,
+        )[1].split("}", maxsplit=1)[0]
+
+        self.assertIn("height: max-content;", session_rule)
+        self.assertIn("min-height: 100%;", session_rule)
+
+        answer_rule = stylesheet.split(
+            ".clinical-assistant-answer {",
+            maxsplit=1,
+        )[1].split("}", maxsplit=1)[0]
+        self.assertIn("font-size: var(--text-sm);", answer_rule)
+
+    def test_clinical_revision_trigger_uses_compact_action_size(self) -> None:
+        resolved_path = finders.find("allelefounder/css/study-preparation.css")
+        self.assertIsNotNone(resolved_path)
+        stylesheet = Path(str(resolved_path)).read_text(encoding="utf-8")
+        trigger_rule = stylesheet.split(
+            ".clinical-revision-trigger {",
+            maxsplit=1,
+        )[1].split("}", maxsplit=1)[0]
+
+        self.assertIn("min-height: var(--target-compact);", trigger_rule)
+        self.assertIn("padding: 0 var(--space-2);", trigger_rule)
+        self.assertIn("font-size: var(--text-xs);", trigger_rule)
+
+    def test_clinical_report_description_is_justified(self) -> None:
+        resolved_path = finders.find("allelefounder/css/study-preparation.css")
+        self.assertIsNotNone(resolved_path)
+        stylesheet = Path(str(resolved_path)).read_text(encoding="utf-8")
+        description_rule = stylesheet.split(
+            ".clinical-report-description {",
+            maxsplit=1,
+        )[1].split("}", maxsplit=1)[0]
+
+        self.assertIn("text-align: justify;", description_rule)
+        self.assertIn("hyphens: auto;", description_rule)
+
     def test_disabled_decisions_aligns_with_navigation_links(self) -> None:
         resolved_path = finders.find("allelefounder/css/base.css")
         self.assertIsNotNone(resolved_path)
@@ -731,7 +792,18 @@ class StudyViewTests(TestCase):
             reverse("studies:clinical-report-preview", args=(study.public_id,))
         )
 
-        self.assertContains(response, "Aperçu non publié")
+        self.assertContains(response, "Synthèse bibliographique")
+        self.assertContains(
+            response,
+            '<h1 class="clinical-report-heading-title">SYNTH-REPORT</h1>',
+            html=True,
+        )
+        self.assertContains(response, 'aria-label="Retour au contexte"')
+        self.assertNotContains(response, "Contexte clinique de SYNTH-REPORT")
+        self.assertNotContains(
+            response,
+            "Cette prévisualisation ne publie aucun rapport",
+        )
         self.assertContains(response, "Limite du corpus bibliographique")
         self.assertContains(
             response,
@@ -768,10 +840,439 @@ class StudyViewTests(TestCase):
             reverse("studies:clinical-report-preview", args=(study.public_id,))
         )
 
-        self.assertContains(response, "Correction ponctuelle du brouillon")
-        self.assertContains(response, "Réviser le passage sélectionné")
+        self.assertNotContains(response, "Comprendre ou réviser ce passage")
+        self.assertNotContains(
+            response,
+            "Demandez une explication en langage accessible",
+        )
+        self.assertContains(response, "Demander à l’IA")
+        self.assertContains(response, 'class="clinical-revision-panel')
+        self.assertContains(response, 'aria-label="Assistant IA"')
+        self.assertContains(response, 'aria-label="Fermer l’assistant"')
+        self.assertContains(response, "×")
+        self.assertNotContains(response, "<dialog")
         self.assertContains(response, "Configurez et vérifiez votre connexion IA")
-        self.assertContains(response, "clinical-report-preview.js")
+        self.assertContains(response, "clinical-report-preview")
+
+        PersonalOpenAICredential.objects.create(
+            user=self.analyst,
+            encrypted_api_key="synthetic-encrypted-key",
+            key_hint="test",
+            status=PersonalOpenAICredential.Status.VERIFIED,
+        )
+        configured_response = self.client.get(
+            reverse("studies:clinical-report-preview", args=(study.public_id,))
+        )
+
+        self.assertContains(configured_response, 'type="hidden" name="source_excerpt"')
+        self.assertContains(configured_response, "\n Expliquer</label>")
+        self.assertContains(configured_response, "\n Réviser</label>")
+        self.assertContains(configured_response, 'class="clinical-assistance-modes"')
+        self.assertContains(
+            configured_response,
+            'aria-describedby="clinical-assistance-mode-help"',
+        )
+        self.assertLess(
+            configured_response.content.find(b'id="id_instruction"'),
+            configured_response.content.find(b'id="id_request_kind"'),
+        )
+        self.assertContains(configured_response, "Demandes rapides")
+        self.assertContains(configured_response, "Langage simple")
+        self.assertContains(configured_response, "Demander à l’IA")
+        self.assertContains(configured_response, "clinical-revision-panel")
+
+        clinical_context = StudyClinicalContext.objects.get(study=study)
+        ClinicalRevisionProposal.objects.create(
+            organization=self.organization,
+            study=study,
+            clinical_context=clinical_context,
+            requested_by=self.analyst,
+            source_description_sha256="0" * 64,
+            source_excerpt="Description clinique synthétique et sourcée.",
+            selection_start=0,
+            selection_end=44,
+            instruction="Raccourcir la phrase.",
+            proposed_text="Description clinique synthétique.",
+            change_summary="Passage raccourci.",
+            status=ClinicalRevisionProposal.Status.READY,
+        )
+        ready_response = self.client.get(
+            reverse("studies:clinical-report-preview", args=(study.public_id,))
+        )
+
+        self.assertNotContains(
+            ready_response,
+            "data-clinical-revision-auto-open",
+        )
+        self.assertContains(ready_response, 'class="clinical-revision-panel')
+        self.assertContains(ready_response, "hidden")
+        self.assertContains(ready_response, "Description clinique synthétique.")
+        self.assertContains(ready_response, "clinical-revision-decision", count=2)
+        self.assertContains(ready_response, 'value="dismiss"')
+        self.assertContains(ready_response, 'value="apply"')
+
+        ClinicalRevisionProposal.objects.create(
+            organization=self.organization,
+            study=study,
+            clinical_context=clinical_context,
+            requested_by=self.analyst,
+            source_description_sha256="0" * 64,
+            source_excerpt="épissage",
+            selection_start=0,
+            selection_end=8,
+            request_kind=ClinicalRevisionProposal.RequestKind.EXPLANATION,
+            instruction="Expliquer ce terme.",
+            explanation_text="Définition synthétique accessible.",
+            change_summary="Explication générale.",
+            status=ClinicalRevisionProposal.Status.READY,
+        )
+        explanation_response = self.client.get(
+            reverse("studies:clinical-report-preview", args=(study.public_id,))
+        )
+
+        self.assertContains(explanation_response, "Définition synthétique accessible")
+        self.assertContains(explanation_response, "clinical-assistant-thread")
+        self.assertNotContains(explanation_response, "Explication générale.")
+        self.assertNotContains(explanation_response, "Fermer l’explication")
+        self.assertNotContains(explanation_response, "Poser une autre question")
+        self.assertNotContains(
+            explanation_response,
+            "Cette explication générale est générée par une IA",
+        )
+        self.assertNotContains(explanation_response, 'value="apply"')
+
+    @patch("allelefounder.studies.views.queue_clinical_revision")
+    def test_reader_can_request_explanation_but_cannot_request_revision(
+        self,
+        queue_revision,
+    ) -> None:
+        study = Study.objects.create(
+            organization=self.organization,
+            created_by=self.analyst,
+            code="SYNTH-READER-HELP",
+            name="Aide synthétique en lecture",
+            assembly=Study.Assembly.GRCH38,
+        )
+        self._create_clinical_context_with_references(study, count=1)
+        PersonalOpenAICredential.objects.create(
+            user=self.reader,
+            encrypted_api_key="synthetic-encrypted-key",
+            key_hint="test",
+            status=PersonalOpenAICredential.Status.VERIFIED,
+        )
+        self._activate(self.reader, self.organization)
+
+        preview = self.client.get(
+            reverse("studies:clinical-report-preview", args=(study.public_id,))
+        )
+
+        self.assertContains(preview, "Demander à l’IA")
+        self.assertContains(preview, "Langage simple")
+        self.assertContains(preview, "Définir les termes")
+        self.assertContains(preview, "\n Expliquer</label>")
+        self.assertNotContains(preview, "Simplifier le texte")
+        self.assertNotContains(preview, "Corriger la forme")
+        self.assertNotContains(preview, "\n Réviser</label>")
+
+        explanation = self.client.post(
+            reverse("studies:clinical-revision-request", args=(study.public_id,)),
+            {
+                "revision": study.revision,
+                "source_excerpt": "Description clinique",
+                "selection_start": 0,
+                "selection_end": 20,
+                "request_kind": ClinicalRevisionProposal.RequestKind.EXPLANATION,
+                "instruction": "Expliquer simplement.",
+            },
+        )
+
+        self.assertRedirects(
+            explanation,
+            reverse("studies:clinical-report-preview", args=(study.public_id,)),
+        )
+        queue_revision.assert_called_once()
+        queue_revision.reset_mock()
+
+        revision = self.client.post(
+            reverse("studies:clinical-revision-request", args=(study.public_id,)),
+            {
+                "revision": study.revision,
+                "source_excerpt": "Description clinique",
+                "selection_start": 0,
+                "selection_end": 20,
+                "request_kind": ClinicalRevisionProposal.RequestKind.REVISION,
+                "instruction": "Réécrire ce passage.",
+            },
+            HTTP_ACCEPT="application/json",
+        )
+
+        self.assertEqual(revision.status_code, 403)
+        self.assertIn("pas de le réviser", revision.json()["message"])
+        queue_revision.assert_not_called()
+
+    @patch("allelefounder.studies.views.queue_clinical_revision")
+    def test_clinical_revision_accepts_browser_multiline_selection(
+        self,
+        queue_revision,
+    ) -> None:
+        study = Study.objects.create(
+            organization=self.organization,
+            created_by=self.analyst,
+            code="SYNTH-MULTILINE",
+            name="Révision multiligne synthétique",
+            assembly=Study.Assembly.GRCH38,
+        )
+        self._create_clinical_context_with_references(study, count=1)
+        self._activate(self.analyst, self.organization)
+        source_excerpt = "Titre synthétique\n\nPhrase clinique synthétique [1]."
+
+        response = self.client.post(
+            reverse("studies:clinical-revision-request", args=(study.public_id,)),
+            {
+                "revision": study.revision,
+                "source_excerpt": source_excerpt.replace("\n", "\r\n"),
+                "selection_start": 0,
+                "selection_end": len(source_excerpt),
+                "request_kind": ClinicalRevisionProposal.RequestKind.REVISION,
+                "instruction": "Alléger la forme sans modifier la citation.",
+            },
+        )
+
+        self.assertRedirects(
+            response,
+            reverse("studies:clinical-report-preview", args=(study.public_id,)),
+        )
+        queue_revision.assert_called_once_with(
+            organization=self.organization,
+            study=study,
+            actor=self.analyst,
+            expected_revision=study.revision,
+            source_excerpt=source_excerpt,
+            selection_start=0,
+            selection_end=len(source_excerpt),
+            request_kind=ClinicalRevisionProposal.RequestKind.REVISION,
+            instruction="Alléger la forme sans modifier la citation.",
+        )
+
+    @patch("allelefounder.studies.views.queue_clinical_revision")
+    def test_clinical_revision_async_request_and_status_keep_the_page(
+        self,
+        queue_revision,
+    ) -> None:
+        study = Study.objects.create(
+            organization=self.organization,
+            created_by=self.analyst,
+            code="SYNTH-ASYNC",
+            name="Assistant asynchrone synthétique",
+            assembly=Study.Assembly.GRCH38,
+        )
+        clinical_context = self._create_clinical_context_with_references(study, count=1)
+        PersonalOpenAICredential.objects.create(
+            user=self.analyst,
+            encrypted_api_key="synthetic-encrypted-key",
+            key_hint="test",
+            status=PersonalOpenAICredential.Status.VERIFIED,
+        )
+        proposal = ClinicalRevisionProposal.objects.create(
+            organization=self.organization,
+            study=study,
+            clinical_context=clinical_context,
+            requested_by=self.analyst,
+            source_description_sha256="0" * 64,
+            source_excerpt="Description clinique",
+            selection_start=0,
+            selection_end=20,
+            request_kind=ClinicalRevisionProposal.RequestKind.EXPLANATION,
+            instruction="Expliquer simplement.",
+        )
+        task = ClinicalResearchTask.objects.create(
+            organization=self.organization,
+            study=study,
+            clinical_context=clinical_context,
+            revision_proposal=proposal,
+            requested_by=self.analyst,
+            action=ClinicalResearchTask.Action.EXPLAIN_EXCERPT,
+            input_sha256="0" * 64,
+            available_at=timezone.now(),
+        )
+        queue_revision.return_value = proposal
+        self._activate(self.analyst, self.organization)
+
+        response = self.client.post(
+            reverse("studies:clinical-revision-request", args=(study.public_id,)),
+            {
+                "revision": study.revision,
+                "source_excerpt": "Description clinique",
+                "selection_start": 0,
+                "selection_end": 20,
+                "request_kind": ClinicalRevisionProposal.RequestKind.EXPLANATION,
+                "instruction": "Expliquer simplement.",
+            },
+            HTTP_ACCEPT="application/json",
+        )
+
+        self.assertEqual(response.status_code, 202)
+        response_payload = response.json()
+        self.assertIn("Réponse en préparation", response_payload["content_html"])
+        self.assertIn("clinical-revision-session", response_payload["content_html"])
+        self.assertIn("js-clinical-assistant-thread", response_payload["content_html"])
+        self.assertIn("js-clinical-revision-form", response_payload["content_html"])
+        self.assertIn("clinical-assistance-spinner", response_payload["content_html"])
+        self.assertIn("Expliquer simplement.", response_payload["content_html"])
+        status_url = response_payload["status_url"]
+        pending = self.client.get(status_url, HTTP_ACCEPT="application/json")
+        self.assertEqual(pending.status_code, 202)
+        self.assertTrue(pending.json()["is_active"])
+
+        proposal.status = ClinicalRevisionProposal.Status.READY
+        proposal.explanation_text = "Explication synthétique accessible."
+        proposal.change_summary = "Définition générale."
+        proposal.save()
+        task.status = ClinicalResearchTask.Status.SUCCEEDED
+        task.finished_at = timezone.now()
+        task.save(update_fields=("status", "finished_at", "updated_at"))
+
+        finished = self.client.get(status_url, HTTP_ACCEPT="application/json")
+        self.assertEqual(finished.status_code, 200)
+        self.assertFalse(finished.json()["is_active"])
+        self.assertIn(
+            "Explication synthétique accessible",
+            finished.json()["content_html"],
+        )
+        self.assertIn(
+            'class="clinical-assistant-response js-clinical-assistant-response"',
+            finished.json()["content_html"],
+        )
+        self.assertNotIn("Définition générale.", finished.json()["content_html"])
+        self.assertNotIn("Fermer l’explication", finished.json()["content_html"])
+        self.assertLess(
+            finished.json()["content_html"].find("Explication synthétique accessible"),
+            finished.json()["content_html"].find("js-clinical-revision-form"),
+        )
+        self.assertEqual(finished.headers["Cache-Control"], "no-store")
+
+    def test_clinical_revision_async_apply_updates_only_the_fragment(self) -> None:
+        study = Study.objects.create(
+            organization=self.organization,
+            created_by=self.analyst,
+            code="SYNTH-APPLY-ASYNC",
+            name="Application asynchrone synthétique",
+            assembly=Study.Assembly.GRCH38,
+        )
+        clinical_context = self._create_clinical_context_with_references(study, count=1)
+        description = clinical_context.clinical_description
+        proposal = ClinicalRevisionProposal.objects.create(
+            organization=self.organization,
+            study=study,
+            clinical_context=clinical_context,
+            requested_by=self.analyst,
+            source_description_sha256=hashlib.sha256(description.encode()).hexdigest(),
+            source_excerpt="clinique",
+            selection_start=12,
+            selection_end=20,
+            request_kind=ClinicalRevisionProposal.RequestKind.REVISION,
+            instruction="Alléger la forme.",
+            proposed_text="médicale",
+            change_summary="Terme remplacé.",
+            status=ClinicalRevisionProposal.Status.READY,
+        )
+        self._activate(self.analyst, self.organization)
+
+        response = self.client.post(
+            reverse(
+                "studies:clinical-revision-apply",
+                args=(study.public_id, proposal.public_id),
+            ),
+            {"revision": study.revision},
+            HTTP_ACCEPT="application/json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.json()["state"],
+            ClinicalRevisionProposal.Status.APPLIED,
+        )
+        self.assertEqual(
+            response.json()["clinical_description"],
+            "Description médicale synthétique et sourcée.",
+        )
+        self.assertIn("La correction a été appliquée", response.json()["content_html"])
+        clinical_context.refresh_from_db()
+        self.assertEqual(
+            clinical_context.clinical_description,
+            "Description médicale synthétique et sourcée.",
+        )
+
+    def test_clinical_revision_status_does_not_reveal_another_organization(
+        self,
+    ) -> None:
+        other_context = StudyClinicalContext.objects.create(
+            organization=self.other_organization,
+            study=self.other_study,
+            syndrome_name="Syndrome masqué",
+            clinical_description="Description synthétique masquée.",
+            updated_by=self.analyst,
+        )
+        proposal = ClinicalRevisionProposal.objects.create(
+            organization=self.other_organization,
+            study=self.other_study,
+            clinical_context=other_context,
+            requested_by=self.analyst,
+            source_description_sha256="0" * 64,
+            source_excerpt="Description",
+            selection_start=0,
+            selection_end=11,
+            instruction="Expliquer.",
+        )
+        self._activate(self.analyst, self.organization)
+
+        response = self.client.get(
+            reverse(
+                "studies:clinical-revision-status",
+                args=(self.other_study.public_id, proposal.public_id),
+            ),
+            HTTP_ACCEPT="application/json",
+        )
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_reader_cannot_view_another_users_assistant_response(self) -> None:
+        study = Study.objects.create(
+            organization=self.organization,
+            created_by=self.analyst,
+            code="SYNTH-PRIVATE-HELP",
+            name="Aide synthétique privée",
+            assembly=Study.Assembly.GRCH38,
+        )
+        clinical_context = self._create_clinical_context_with_references(
+            study,
+            count=1,
+        )
+        proposal = ClinicalRevisionProposal.objects.create(
+            organization=self.organization,
+            study=study,
+            clinical_context=clinical_context,
+            requested_by=self.analyst,
+            source_description_sha256="0" * 64,
+            source_excerpt="Description clinique",
+            selection_start=0,
+            selection_end=20,
+            request_kind=ClinicalRevisionProposal.RequestKind.EXPLANATION,
+            instruction="Expliquer simplement.",
+            explanation_text="Réponse personnelle synthétique.",
+            status=ClinicalRevisionProposal.Status.READY,
+        )
+        self._activate(self.reader, self.organization)
+
+        response = self.client.get(
+            reverse(
+                "studies:clinical-revision-status",
+                args=(study.public_id, proposal.public_id),
+            ),
+            HTTP_ACCEPT="application/json",
+        )
+
+        self.assertEqual(response.status_code, 404)
 
     def test_synthesis_page_and_report_render_the_comparative_table(self) -> None:
         study = Study.objects.create(

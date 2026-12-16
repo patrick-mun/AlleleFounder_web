@@ -18,8 +18,19 @@
 <section class="settings-card" aria-labelledby="aide-etudes">
   <p class="eyebrow">Préparation des études</p>
   <h2 id="aide-etudes">Aide par étape</h2>
-  <ol class="simple-list">
-    <li><a href="{% url 'guides-app:study-context' %}">Contexte clinique et bibliographie</a><span class="status">Disponible</span></li>
+  <ol class="simple-list guide-index-list">
+    <li class="guide-index-topic">
+      <div class="guide-index-row">
+        <a href="{% url 'guides-app:study-context' %}">Contexte clinique et bibliographie</a>
+        <span class="status">Disponible</span>
+      </div>
+      <ul class="guide-index-subtopics">
+                <li class="guide-index-subtopic">
+          <a href="{% url 'guides-app:clinical-synthesis' %}">Visualiser et réviser la synthèse bibliographique</a>
+          <span class="status">Disponible</span>
+        </li>
+      </ul>
+    </li>
     <li><a href="{% url 'guides-app:target-variant' %}">Variante cible</a><span class="status">Disponible</span></li>
     <li><a href="{% url 'guides-app:families' %}">Familles et individus</a><span class="status">Disponible</span></li>
     <li><a href="{% url 'guides-app:groups' %}">Groupes analytiques et témoins</a><span class="status">Disponible</span></li>

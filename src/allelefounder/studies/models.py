@@ -494,7 +494,11 @@ class StudyBibliographyReference(models.Model):
 
 
 class ClinicalRevisionProposal(models.Model):
-    """Proposition IA bornée à un passage, appliquée uniquement sur confirmation."""
+    """Demande IA bornée : explication en lecture seule ou révision contrôlée."""
+
+    class RequestKind(models.TextChoices):
+        EXPLANATION = "EXPLANATION", "Explication en lecture seule"
+        REVISION = "REVISION", "Proposition de révision"
 
     class Status(models.TextChoices):
         PENDING = "PENDING", "Préparation en cours"
@@ -532,8 +536,14 @@ class ClinicalRevisionProposal(models.Model):
     source_excerpt = models.TextField(max_length=6000)
     selection_start = models.PositiveIntegerField()
     selection_end = models.PositiveIntegerField()
+    request_kind = models.CharField(
+        max_length=16,
+        choices=RequestKind.choices,
+        default=RequestKind.REVISION,
+    )
     instruction = models.TextField(max_length=1000)
     proposed_text = models.TextField(max_length=8000, blank=True)
+    explanation_text = models.TextField(max_length=8000, blank=True)
     change_summary = models.TextField(max_length=1000, blank=True)
     model_name = models.CharField(max_length=120, blank=True)
     status = models.CharField(
@@ -587,7 +597,7 @@ class ClinicalRevisionProposal(models.Model):
         if not self.source_excerpt:
             errors["source_excerpt"] = "Sélectionnez un passage à réviser."
         if not self.instruction:
-            errors["instruction"] = "Décrivez la correction attendue."
+            errors["instruction"] = "Décrivez la réponse attendue."
         if self.selection_end <= self.selection_start:
             errors["selection_end"] = "La sélection doit contenir du texte."
         if errors:
@@ -600,6 +610,7 @@ class ClinicalResearchTask(models.Model):
     class Action(models.TextChoices):
         SEARCH_SOURCES = "SEARCH_SOURCES", "Recherche de sources ouvertes"
         GENERATE_DRAFT = "GENERATE_DRAFT", "Génération d’un brouillon sourcé"
+        EXPLAIN_EXCERPT = "EXPLAIN_EXCERPT", "Explication accessible d’un passage"
         REVISE_EXCERPT = "REVISE_EXCERPT", "Révision ponctuelle d’un passage"
 
     class Status(models.TextChoices):
@@ -683,10 +694,13 @@ class ClinicalResearchTask(models.Model):
                 errors["clinical_context"] = (
                     "Le contexte doit appartenir à l’organisation."
                 )
-        if self.action == self.Action.REVISE_EXCERPT:
+        if self.action in (
+            self.Action.EXPLAIN_EXCERPT,
+            self.Action.REVISE_EXCERPT,
+        ):
             if self.revision_proposal_id is None:
                 errors["revision_proposal"] = (
-                    "Une révision ponctuelle exige une proposition."
+                    "Une assistance ponctuelle exige une demande associée."
                 )
         elif self.revision_proposal_id is not None:
             errors["revision_proposal"] = (
@@ -700,6 +714,16 @@ class ClinicalResearchTask(models.Model):
             elif self.revision_proposal.organization_id != self.organization_id:
                 errors["revision_proposal"] = (
                     "La proposition doit appartenir à l’organisation."
+                )
+            expected_action = (
+                self.Action.EXPLAIN_EXCERPT
+                if self.revision_proposal.request_kind
+                == ClinicalRevisionProposal.RequestKind.EXPLANATION
+                else self.Action.REVISE_EXCERPT
+            )
+            if self.action != expected_action:
+                errors["action"] = (
+                    "L’action doit correspondre au type d’assistance demandé."
                 )
         if errors:
             raise ValidationError(errors)

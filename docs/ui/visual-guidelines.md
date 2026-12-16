@@ -224,6 +224,65 @@ la suppression. La valeur enregistrée n’est jamais réaffichée ; seuls les q
 derniers caractères servent de repère. Le panneau précise qu’un test de connexion
 n’envoie aucune donnée clinique ou bibliographique.
 
+L’assistance ponctuelle de la synthèse utilise également une interaction
+contextuelle afin de conserver le passage concerné dans le champ visuel. Après
+une sélection valide, une action visible « Demander à l’IA » apparaît ; le clic
+droit sur cette sélection ouvre le même assistant comme raccourci facultatif.
+L’action suit la fin de la sélection et reste contenue dans la zone visible.
+L’assistant s’ouvre dans un panneau latéral non modal : le document reste visible
+et lisible pendant la demande. Sur un écran étroit, le panneau se superpose depuis
+le bord droit sans ajouter de fond bloquant. Il distingue deux intentions :
+expliquer un terme ou un passage en lecture seule, ou préparer une révision du
+texte. Il regroupe le passage, des consignes rapides, le prompt libre et l’attente
+asynchrone. Les deux intentions se choisissent sous le prompt au moyen de deux
+petits boutons exclusifs « Expliquer » et « Réviser ». Les quatre consignes
+rapides forment une grille compacte de deux colonnes. La surface du formulaire
+s’étend jusqu’au bas de l’espace disponible afin d’éviter une zone blanche
+inexploitée, sans augmenter la hauteur de ses champs. L’action principale reste
+regroupée avec les modes plutôt que d’être repoussée au bas de cette surface.
+La demande, l’attente et la réponse forment un fil compact lié à la sélection ;
+une question complémentaire réutilise le même passage jusqu’à ce que
+l’utilisateur en sélectionne explicitement un autre. Une fois le panneau ouvert,
+la fin d’une nouvelle sélection valide dans la synthèse remplace directement le
+passage du fil sans demander un nouveau clic sur « Demander à l’IA ». Le prompt
+et le mode choisis restent disponibles pour enchaîner les lectures. Le changement
+est verrouillé pendant une génération et tant qu’une proposition de révision
+attend une décision humaine. Les transitions mettent à jour uniquement ce fil :
+elles ne rechargent ni le document ni sa position. Une demande conserve le
+formulaire visible et désactive temporairement ses contrôles.
+Le bouton principal affiche un spinner et un libellé de préparation ; aucun écran
+d’attente intermédiaire ne remplace la demande. Lorsque le traitement se termine,
+la réponse est ajoutée immédiatement sous le passage sélectionné, avant le prompt,
+et les réponses suivantes s’y empilent jusqu’à la sélection explicite d’un autre
+passage. Une explication affiche seulement le texte utile, sans carte, commentaire
+ni action supplémentaire. Une révision affiche la proposition et conserve
+uniquement les décisions humaines « Appliquer » ou « Écarter ». Le panneau
+reprend les surfaces, la typographie, les boutons et les états de la charte. Le
+fermer n’applique jamais une proposition. Sa fermeture utilise une croix compacte
+avec un libellé accessible. Une réponse ne répète pas la demande que l’utilisateur
+vient de saisir. Un chargement ou rechargement de la page laisse le panneau fermé,
+y compris lorsqu’une tâche continue en arrière-plan ou qu’une réponse antérieure
+est prête : son ouverture reste une action contextuelle explicite. Seul le fil défile. Sa hauteur ne dépasse jamais l’espace
+visible de la zone de travail et s’arrête avant le footer. Sur mobile, il occupe
+exactement la hauteur du viewport. Le clic droit ne remplace
+pas l’action visible, afin de préserver l’usage au clavier et sur écran tactile.
+
+- **Décidé** : l’assistant de révision ne modifie jamais directement la
+  synthèse ; une application humaine explicite reste obligatoire.
+- **Décidé** : l’aide à la compréhension peut définir une notion scientifique ou
+  médicale en langage accessible, mais reste en lecture seule et distingue la
+  définition générale de toute interprétation impossible sans contexte.
+- **Interdit** : présenter une explication comme un diagnostic, un conseil
+  médical, une validation scientifique ou une conclusion individuelle.
+- **Décidé** : une nouvelle sélection ouvre un nouveau fil ; les réponses déjà
+  produites pour le passage courant restent visibles tant que ce passage ne
+  change pas.
+- **Décidé** : les routes POST conservent leur redirection comme solution de
+  repli sans JavaScript ; avec JavaScript, la demande, le suivi et la décision
+  remplacent uniquement le fragment du fil assistant.
+- **Interdit** : utiliser cette interaction pour modifier automatiquement les
+  citations ou la sélection bibliographique.
+
 Les actions documentaires affichent un état compact avec pictogramme et
 libellé : en attente, en cours, terminée, échec ou contexte modifié. Le clic
 enregistre le brouillon puis planifie le travail ; il ne bloque pas la page et

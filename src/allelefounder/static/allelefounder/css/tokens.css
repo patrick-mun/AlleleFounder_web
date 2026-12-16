@@ -68,6 +68,7 @@
   --content-copy: 42rem;
   --sidebar-width: 15rem;
   --target-min: 2.75rem;
+  --target-compact: 1.75rem;
   --logo-size: 4.5rem;
   --brand-logo-public-width: 13.5rem;
   --brand-logo-auth-width: 13.5rem;
@@ -86,6 +87,11 @@
   --bibliography-row-height: 4.1rem;
   --bibliography-visible-rows: 5;
   --ai-connection-popover-width: 34rem;
+  --clinical-assistant-panel-width: 25rem;
+  --clinical-assistant-panel-height: 100vh;
+  --clinical-revision-excerpt-height: 9rem;
+  --clinical-revision-trigger-x: 0;
+  --clinical-revision-trigger-y: 0;
   --layer-dialog: 30;
   --visual-size: 18rem;
   --auth-shell-wide: 72rem;
@@ -125,6 +131,7 @@
   --auth-main-impact-shift-narrow: -0.5rem;
   --duration-auth-entry: 2.4s;
   --duration-auth-reveal: 0.42s;
+  --duration-assistant-spinner: 0.8s;
   --delay-auth-main-orb: 0.12s;
   --delay-auth-bottom-orb: 0.22s;
   --delay-auth-title: 1.86s;

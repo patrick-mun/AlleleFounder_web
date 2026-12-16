@@ -9,6 +9,11 @@ app_name = "guides-app"
 urlpatterns = [
     path("", views.app_help, name="index"),
     path("etudes/contexte/", views.study_context_help, name="study-context"),
+    path(
+        "etudes/contexte/synthese-bibliographique/",
+        views.clinical_synthesis_help,
+        name="clinical-synthesis",
+    ),
     path("etudes/cible/", views.target_variant_help, name="target-variant"),
     path("etudes/familles/", views.families_help, name="families"),
     path("etudes/groupes/", views.groups_help, name="groups"),

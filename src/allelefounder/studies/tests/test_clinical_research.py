@@ -777,6 +777,7 @@ class ClinicalResearchTaskTests(TestCase):
             source_excerpt="mot0",
             selection_start=0,
             selection_end=4,
+            request_kind=ClinicalRevisionProposal.RequestKind.REVISION,
             instruction="Remplacer le premier terme.",
         )
 
@@ -802,6 +803,58 @@ class ClinicalResearchTaskTests(TestCase):
         self.assertEqual(proposal.status, ClinicalRevisionProposal.Status.APPLIED)
         self.assertTrue(self.context.clinical_description.startswith("terme0 mot1"))
         self.assertEqual(self.context.status, StudyClinicalContext.Status.DRAFT)
+
+    @patch("allelefounder.studies.clinical_research.generate_clinical_explanation")
+    def test_explanation_is_read_only_and_cannot_be_applied(
+        self, mocked_explanation
+    ) -> None:
+        from allelefounder.studies.scientific_synthesis import ClinicalExplanation
+
+        description = _synthetic_clinical_description()
+        self.context.clinical_description = description
+        self.context.save(update_fields=("clinical_description", "updated_at"))
+        PersonalOpenAICredential.objects.create(
+            user=self.user,
+            encrypted_api_key=encrypt_api_key("sk-synthetic-personal-key"),
+            key_hint="-key",
+            status=PersonalOpenAICredential.Status.VERIFIED,
+        )
+        mocked_explanation.return_value = ClinicalExplanation(
+            explanation_text="Définition synthétique accessible.",
+            scope_note="Explication générale.",
+        )
+        proposal = queue_clinical_revision(
+            organization=self.organization,
+            study=self.study,
+            actor=self.user,
+            expected_revision=self.study.revision,
+            source_excerpt="mot0",
+            selection_start=0,
+            selection_end=4,
+            request_kind=ClinicalRevisionProposal.RequestKind.EXPLANATION,
+            instruction="Expliquez ce terme.",
+        )
+
+        claim = claim_next_clinical_research_task()
+        self.assertIsNotNone(claim)
+        execute_claimed_clinical_research_task(claim)
+
+        proposal.refresh_from_db()
+        self.context.refresh_from_db()
+        self.assertEqual(proposal.status, ClinicalRevisionProposal.Status.READY)
+        self.assertEqual(
+            proposal.explanation_text,
+            "Définition synthétique accessible.",
+        )
+        self.assertEqual(self.context.clinical_description, description)
+        with self.assertRaisesRegex(ValidationError, "ne peut pas modifier"):
+            apply_clinical_revision(
+                organization=self.organization,
+                study=self.study,
+                actor=self.user,
+                expected_revision=self.study.revision,
+                proposal_public_id=str(proposal.public_id),
+            )
 
     @patch("allelefounder.studies.clinical_research._prepare_reference_evidence")
     @patch("allelefounder.studies.clinical_research.generate_scientific_synthesis")

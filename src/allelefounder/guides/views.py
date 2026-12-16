@@ -45,6 +45,12 @@ def study_context_help(request: HttpRequest) -> HttpResponse:
 
 
 @app_access_required()
+def clinical_synthesis_help(request: HttpRequest) -> HttpResponse:
+    """Explique la lecture et la révision contrôlée de la synthèse bibliographique."""
+    return render(request, "guides/clinical_synthesis.html", _app_context(request))
+
+
+@app_access_required()
 def target_variant_help(request: HttpRequest) -> HttpResponse:
     """Explique la définition structurée de la variante cible."""
     return render(request, "guides/target_variant.html", _app_context(request))

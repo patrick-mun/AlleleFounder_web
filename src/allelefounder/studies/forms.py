@@ -7,6 +7,7 @@ from .imports import ControlImportRow, parse_control_import
 from .models import (
     AnalyticalGroup,
     BiologicalSample,
+    ClinicalRevisionProposal,
     Family,
     Individual,
     SampleExternalIdentifier,
@@ -120,19 +121,23 @@ class BibliographyReferenceActionForm(RevisionFormMixin):
 
 
 class ClinicalRevisionRequestForm(RevisionFormMixin):
-    """Demande bornée de réécriture d’un passage du brouillon clinique."""
+    """Demande bornée d'explication ou de réécriture d'un passage clinique."""
+
+    request_kind = forms.ChoiceField(
+        label="Je souhaite",
+        choices=(
+            (ClinicalRevisionProposal.RequestKind.EXPLANATION, "Expliquer"),
+            (ClinicalRevisionProposal.RequestKind.REVISION, "Réviser"),
+        ),
+        initial=ClinicalRevisionProposal.RequestKind.EXPLANATION,
+        widget=forms.RadioSelect(attrs={"data-clinical-assistance-mode": "true"}),
+    )
 
     source_excerpt = forms.CharField(
         label="Passage sélectionné",
         max_length=6000,
         strip=False,
-        widget=forms.Textarea(
-            attrs={
-                "rows": 5,
-                "readonly": True,
-                "class": "js-clinical-revision-excerpt",
-            }
-        ),
+        widget=forms.HiddenInput(attrs={"class": "js-clinical-revision-excerpt"}),
     )
     selection_start = forms.IntegerField(
         min_value=0,
@@ -145,19 +150,36 @@ class ClinicalRevisionRequestForm(RevisionFormMixin):
         widget=forms.HiddenInput(attrs={"class": "js-clinical-revision-selection-end"}),
     )
     instruction = forms.CharField(
-        label="Correction demandée",
+        label="Votre demande",
         max_length=1000,
         widget=forms.Textarea(
             attrs={
-                "rows": 3,
+                "rows": 2,
                 "class": "js-clinical-revision-instruction",
                 "placeholder": (
-                    "Exemple : alléger ce passage sans modifier les faits ni "
-                    "les citations."
+                    "Exemple : expliquez ce terme simplement, sans tirer de "
+                    "conclusion médicale."
                 ),
             }
         ),
     )
+
+    def __init__(
+        self,
+        *args: object,
+        can_revise: bool = True,
+        **kwargs: object,
+    ) -> None:
+        super().__init__(*args, **kwargs)
+        if not can_revise:
+            self.fields["request_kind"].choices = (
+                (ClinicalRevisionProposal.RequestKind.EXPLANATION, "Expliquer"),
+            )
+
+    def clean_source_excerpt(self) -> str:
+        """Aligne les retours navigateur sur les bornes calculées dans le DOM."""
+        excerpt = str(self.cleaned_data["source_excerpt"])
+        return excerpt.replace("\r\n", "\n").replace("\r", "\n")
 
     def clean(self) -> dict[str, object]:
         """Vérifie que les bornes annoncées correspondent au passage transmis."""

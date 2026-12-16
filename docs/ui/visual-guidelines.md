@@ -142,6 +142,156 @@ surface neutre signale une étape non renseignée. Le numéro et le libellé res
 toujours visibles. Le compteur décrit des étapes documentées ; il ne constitue
 ni un score scientifique ni une conclusion.
 
+## Parcours d’une étude
+
+Les pages principales d’une étude partagent une navigation horizontale en huit
+actions : contexte, cible, familles, groupes, sources, génotypes, vérification
+et gel. Le même repère reste présent jusqu’aux deux dernières actions afin de
+ne pas rompre le parcours lorsque l’utilisateur change de rubrique technique.
+Les écrans secondaires d’édition conservent leurs liens de retour contextuels
+sans répéter cette navigation complète.
+
+Chaque page principale porte le titre compact « Préparation étape N », composé
+avec l’échelle de titre applicative. La barre située dessous contient seulement
+les onglets : elle ne répète ni ce titre ni un intitulé de section visible.
+Son nom accessible reste fourni aux technologies d’assistance. Le premier bloc
+de saisie commence directement sous la barre, reprend toute sa largeur et
+utilise des angles supérieurs droits pour former une composition continue.
+
+Les actions forment une barre continue de languettes obliques plutôt qu’une
+succession de cartes. Leur silhouette exprime le passage d’une action à la
+suivante sans imposer un ordre de saisie. Des séparateurs fins maintiennent le
+rythme, tandis que le libellé court et le statut restent groupés sur deux
+lignes, sans numérotation visuelle. Cette densité évite les ruptures de mots et
+réserve le soulignement fort à l’action actuellement affichée. La barre reste
+compacte afin de tenir dans la largeur du bloc de saisie sur ordinateur. Les dégradés
+brillants et effets de verre sont exclus afin de conserver le ton
+institutionnel.
+
+L’action affichée et son état métier sont deux informations indépendantes.
+L’action courante reçoit un contour et un focus propres. Chaque état associe un
+pictogramme et un libellé persistant à sa couleur :
+
+- **Renseigné** : des données ont été saisies sans constituer une validation ;
+- **Validé** : le critère métier attendu pour l’action est satisfait ;
+- **En cours** : une préparation partielle ou une action suivante est possible ;
+- **Non renseigné** : aucune donnée exploitable n’est encore disponible.
+
+Le composant peut défiler horizontalement dans sa propre zone lorsque la
+largeur manque. Ce comportement local préserve les petits écrans sans décider
+de la future refonte responsive globale.
+
+### Contexte et préparation des analyses
+
+L’étape Contexte distingue trois informations : le contexte clinique public et
+sa bibliographie, les observations médicales utilisées pour décrire le modèle
+de transmission, puis la préparation déclarative des analyses. Le contexte
+clinique ouvre la page, car la recherche documentaire précède la définition du
+plan d’étude. Le modèle de transmission reste toutefois une donnée indépendante
+issue de l’observation médicale et de l’histoire familiale ; aucune divergence
+avec la littérature ne produit d’avertissement ou de correction automatique.
+
+Le bloc clinique conserve le syndrome, le gène, des termes phénotypiques et une
+description destinée au rapport. Le syndrome et le gène sont présentés comme
+des critères alternatifs : au moins l’un des deux doit être renseigné, sans
+suggérer qu’une association entre eux est connue. La bibliographie affiche au plus cinq lignes
+avant un défilement interne. Les références retenues remontent en premier et
+chaque ligne associe identifiants, états textuels et lien vers le texte intégral
+libre. Une nouvelle recherche remplace la liste courante ; les références d’un
+syndrome ou d’un gène précédent ne sont jamais cumulées dans cette vue.
+L’annexe Bibliographie de l’aperçu du rapport utilise uniquement les
+références sélectionnées, vérifiées et non rétractées. L’aperçu non publié
+signale avant la synthèse que son corpus se limite aux publications en accès
+libre analysées et qu’une recherche complémentaire peut être nécessaire. Le
+même avertissement présente l’IA comme une assistance au repérage et à la
+première synthèse, sans remplacer la lecture intégrale ni l’évaluation critique
+des articles par l’utilisateur. Le texte utilise des citations Vancouver
+numériques selon leur première apparition ; les PMID, PMCID et DOI restent dans
+l’annexe bibliographique et les liens de vérification.
+
+La page Contexte ne montre pas les mécanismes de préparation de la synthèse.
+Elle conserve seulement l’état compact de la tâche près de l’action de
+génération. La couverture du corpus, le plan de rédaction et les comparaisons
+transversales sont rendus sur la page Synthèse de l’étude. Lorsqu’au moins deux
+publications pertinentes sont préparées, une table compare les mêmes dimensions
+pour chaque article. Cette table peut défiler horizontalement ; elle ne doit pas
+élargir la page ni transformer la section en une succession de cartes.
+
+La configuration de la connexion IA reste secondaire dans cette page chargée :
+un état textuel compact et un bouton ouvrent un popover natif centré. Ce panneau
+porte la clé personnelle masquée, l’identifiant facultatif du projet, le test et
+la suppression. La valeur enregistrée n’est jamais réaffichée ; seuls les quatre
+derniers caractères servent de repère. Le panneau précise qu’un test de connexion
+n’envoie aucune donnée clinique ou bibliographique.
+
+Les actions documentaires affichent un état compact avec pictogramme et
+libellé : en attente, en cours, terminée, échec ou contexte modifié. Le clic
+enregistre le brouillon puis planifie le travail ; il ne bloque pas la page et
+n’exécute aucun appel externe dans la requête HTTP.
+
+Le panneau suivant regroupe le modèle de transmission, l’effet attendu du
+variant, la pénétrance et les analyses envisagées. L’identité administrative
+existante reste disponible dans un bloc séparé afin de préserver les champs et
+le parcours historiques.
+
+Les analyses sont présentées sous forme de cartes à cocher avec un pictogramme,
+un intitulé et une description. L’état sélectionné associe la coche native, le
+contour et le fond de marque : la couleur ne porte donc jamais seule le choix.
+Le catalogue actuel couvre la parenté KING, les segments ROH, le phasage, le
+déséquilibre de liaison local, le partage IBS/IBD, la structure PCA,
+ADMIXTURE avec un indicateur de Shannon proposé, et l’effet fondateur.
+
+Chaque carte indique aussi son niveau de raccordement observé dans
+`Effet_fondateur2` : usage indépendant qualifié, disponibilité limitée au
+pipeline effet fondateur, ou absence d’implémentation. Cette mention décrit le
+contrat moteur actuel ; elle ne constitue pas un résultat scientifique.
+
+- **Décidé** : les sélections alimentent seulement un brouillon de préparation
+  versionné lié à l’étude ; elles ne publient aucune tâche scientifique.
+- **Décidé** : la liste des catégories de fichiers est dérivée du catalogue
+  contrôlé et ne contient ni chemin physique ni contenu génétique.
+- **Décidé** : la prévisualisation peut présenter des choix non enregistrés
+  sans modifier l’étude.
+- **Décidé** : la validation clinique exige une description de 1 000 à 3 000
+  mots et au moins une source sélectionnée, vérifiée, ouverte et non rétractée.
+- **Décidé** : les identifiants, l’archive ouverte, le statut d’accès et le
+  statut éditorial sont conservés avec leurs dates de contrôle.
+- **Décidé** : la bibliographie complète est placée en annexe de rapport, au
+  format Vancouver, avec des liens vers le texte intégral libre.
+- **Décidé** : chaque utilisateur peut vérifier, remplacer ou supprimer sa
+  connexion OpenAI personnelle depuis un popover du Contexte. Le test est fait
+  côté serveur sur une URL fixe, et la clé est chiffrée au repos.
+- **Décidé pour le prototype synthétique** : Europe PMC recherche uniquement
+  des publications déclarées en accès libre avec PMID et PMCID. Un worker
+  documentaire séparé du serveur web et du worker scientifique conserve le
+  résumé public et un lien HTTPS vers l’archive ouverte.
+- **Décidé pour le prototype synthétique** : le worker récupère le texte public
+  des articles sélectionnés par l’API BioC de PMC, produit d’abord une fiche de
+  preuve par article, puis transmet ces fiches structurées à la rédaction. La
+  réponse est refusée si elle cite un PMCID absent, ne montre pas ses citations
+  dans le texte ou sort de la plage de 1 000 à 3 000 mots ; le texte reste un
+  brouillon à valider humainement.
+- **Ouvert avant préproduction** : autorisation institutionnelle des flux
+  Europe PMC et OpenAI, modèle autorisé, quotas, observabilité, politique de
+  rafraîchissement et conditions de protection des données.
+- **Interdit** : envoyer une identité de participant, un génotype, un pedigree,
+  un identifiant d’échantillon ou un chemin de fichier à un service d’IA.
+- **Décidé** : KING et la PCA interne sont les seuls usages indépendants
+  qualifiés par les contrats actuellement observés dans le moteur.
+- **Décidé** : ROH, phasage ciblé, LD local, IBS/IBD explicite et effet
+  fondateur restent liés au pipeline centré sur la variation cible. Leurs cinq
+  sections de données sont donc requises dans la préparation actuelle.
+- **Décidé** : l’interface fusionne les besoins de toutes les analyses cochées
+  avec la priorité requis, facultatif, puis non requis. Un onglet non requis est
+  visible mais non activable ; un onglet facultatif reste accessible. Sans
+  analyse cochée, aucun onglet n’est bloqué.
+- **Ouvert** : les modes autonomes ROH, phasage, LD et IBD exigent des contrats
+  moteur dédiés avant que l’interface puisse alléger leurs entrées.
+- **Ouvert** : ADMIXTURE avec score de Shannon n’est pas implémenté dans le
+  moteur ; ses besoins restent à qualifier avant tout raccordement.
+- **Interdit** : présenter la sélection d’une carte comme un résultat, une
+  validation scientifique ou le lancement effectif d’un outil.
+
 ## Accessibilité et interactions
 
 - cibles interactives d’au moins `--target-min`, soit `2,75 rem` ;

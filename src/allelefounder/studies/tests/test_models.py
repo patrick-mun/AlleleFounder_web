@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.test import TestCase
+from django.utils import timezone
 
 from allelefounder.accounts.models import Organization, User
 from allelefounder.studies.models import (
@@ -13,6 +14,8 @@ from allelefounder.studies.models import (
     Individual,
     SampleExternalIdentifier,
     Study,
+    StudyBibliographyReference,
+    StudyClinicalContext,
     TargetVariant,
 )
 
@@ -31,6 +34,155 @@ class StudyModelTests(TestCase):
             assembly=Study.Assembly.GRCH38,
         )
         self.family = Family.objects.create(study=self.study, family_code="FAM-01")
+
+    def test_clinical_context_accepts_a_syndrome_without_gene(self) -> None:
+        clinical_context = StudyClinicalContext(
+            organization=self.organization,
+            study=self.study,
+            syndrome_name="Syndrome synthétique",
+            gene_symbol="",
+            updated_by=self.user,
+        )
+
+        clinical_context.full_clean()
+
+        self.assertEqual(clinical_context.syndrome_name, "Syndrome synthétique")
+        self.assertEqual(clinical_context.gene_symbol, "")
+
+    def test_clinical_context_accepts_a_gene_without_syndrome(self) -> None:
+        clinical_context = StudyClinicalContext(
+            organization=self.organization,
+            study=self.study,
+            syndrome_name="",
+            gene_symbol="gene1",
+            updated_by=self.user,
+        )
+
+        clinical_context.full_clean()
+
+        self.assertEqual(clinical_context.syndrome_name, "")
+        self.assertEqual(clinical_context.gene_symbol, "GENE1")
+
+    def test_clinical_context_requires_a_syndrome_or_gene(self) -> None:
+        clinical_context = StudyClinicalContext(
+            organization=self.organization,
+            study=self.study,
+            syndrome_name="",
+            gene_symbol="",
+            updated_by=self.user,
+        )
+
+        with self.assertRaises(ValidationError) as context:
+            clinical_context.full_clean()
+
+        self.assertIn("__all__", context.exception.message_dict)
+
+    def test_database_rejects_a_clinical_context_without_search_identity(
+        self,
+    ) -> None:
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            StudyClinicalContext.objects.create(
+                organization=self.organization,
+                study=self.study,
+                syndrome_name="",
+                gene_symbol="",
+                updated_by=self.user,
+            )
+
+    def test_bibliography_rejects_non_approved_full_text_host(self) -> None:
+        clinical_context = StudyClinicalContext.objects.create(
+            organization=self.organization,
+            study=self.study,
+            syndrome_name="Syndrome synthétique",
+            gene_symbol="GENE1",
+            updated_by=self.user,
+        )
+        reference = StudyBibliographyReference(
+            organization=self.organization,
+            study=self.study,
+            clinical_context=clinical_context,
+            provider=StudyBibliographyReference.Provider.MANUAL,
+            provider_identifier="SYNTH-01",
+            title="Publication synthétique",
+            authors="Martin et al.",
+            publication_year=2026,
+            full_text_url="https://example.test/article",
+        )
+
+        with self.assertRaises(ValidationError) as context:
+            reference.full_clean()
+
+        self.assertIn("full_text_url", context.exception.message_dict)
+
+    def test_bibliography_selected_reference_must_be_verified_and_open(
+        self,
+    ) -> None:
+        clinical_context = StudyClinicalContext.objects.create(
+            organization=self.organization,
+            study=self.study,
+            syndrome_name="Syndrome synthétique",
+            gene_symbol="GENE1",
+            updated_by=self.user,
+        )
+        reference = StudyBibliographyReference(
+            organization=self.organization,
+            study=self.study,
+            clinical_context=clinical_context,
+            provider=StudyBibliographyReference.Provider.NCBI_PMC,
+            provider_identifier="PMC0000001",
+            title="Publication synthétique",
+            authors="Martin et al.",
+            publication_year=2026,
+            pmid="00000001",
+            pmcid="PMC0000001",
+            full_text_url="https://pmc.ncbi.nlm.nih.gov/articles/PMC0000001/",
+            is_selected=True,
+        )
+
+        with self.assertRaises(ValidationError) as context:
+            reference.full_clean()
+
+        self.assertIn("is_selected", context.exception.message_dict)
+
+        reference.verification_status = (
+            StudyBibliographyReference.VerificationStatus.VERIFIED
+        )
+        reference.access_status = StudyBibliographyReference.AccessStatus.OPEN
+        reference.publication_status = (
+            StudyBibliographyReference.PublicationStatus.CURRENT
+        )
+        reference.identity_checked_at = timezone.now()
+        reference.access_checked_at = timezone.now()
+        reference.full_clean()
+
+    def test_validated_clinical_description_requires_1000_to_3000_words(
+        self,
+    ) -> None:
+        clinical_context = StudyClinicalContext(
+            organization=self.organization,
+            study=self.study,
+            syndrome_name="Syndrome synthétique",
+            gene_symbol="GENE1",
+            clinical_description=" ".join(["mot"] * 999),
+            status=StudyClinicalContext.Status.VALIDATED,
+            updated_by=self.user,
+            validated_by=self.user,
+            validated_at=timezone.now(),
+        )
+
+        with self.assertRaises(ValidationError) as too_short:
+            clinical_context.full_clean()
+
+        self.assertIn("clinical_description", too_short.exception.message_dict)
+
+        clinical_context.clinical_description = " ".join(["mot"] * 1_000)
+        clinical_context.full_clean()
+
+        clinical_context.clinical_description = " ".join(["mot"] * 3_001)
+        with self.assertRaises(ValidationError) as too_long:
+            clinical_context.full_clean()
+
+        self.assertIn("clinical_description", too_long.exception.message_dict)
 
     def test_target_rejects_non_autosomal_chromosome_and_equal_alleles(self) -> None:
         target = TargetVariant(

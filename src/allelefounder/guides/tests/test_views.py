@@ -1,5 +1,7 @@
 """Tests d’accès au Centre d’aide intégré."""
 
+from pathlib import Path
+
 from allauth.account.models import EmailAddress
 from allauth.mfa.models import Authenticator
 from django.contrib.staticfiles import finders
@@ -33,6 +35,16 @@ class GuideViewTests(TestCase):
         session["active_organization"] = str(organization.public_id)
         session.save()
         return organization
+
+    def test_contextual_guides_use_the_wide_workspace(self) -> None:
+        stylesheet_path = finders.find("allelefounder/css/base.css")
+
+        self.assertIsNotNone(stylesheet_path)
+        stylesheet = Path(str(stylesheet_path)).read_text(encoding="utf-8")
+        guide_rule = stylesheet.split(".guide-content {", maxsplit=1)[1].split(
+            "}", maxsplit=1
+        )[0]
+        self.assertIn("max-width: var(--content-wide);", guide_rule)
 
     def test_public_help_is_available_without_account(self) -> None:
         response = self.client.get(reverse("guides-public:index"))
@@ -97,7 +109,6 @@ class GuideViewTests(TestCase):
     def test_ready_member_can_open_each_study_guide(self) -> None:
         self._activate_ready_member()
         guides = (
-            ("guides-app:study-context", "Code projet", "study-context.png"),
             (
                 "guides-app:target-variant",
                 "Allèles REF et ALT",
@@ -125,7 +136,7 @@ class GuideViewTests(TestCase):
                 response = self.client.get(reverse(route_name))
                 self.assertEqual(response.status_code, 200)
                 self.assertContains(response, expected_text)
-                self.assertContains(response, screenshot_name)
+                self.assertContains(response, screenshot_name.removesuffix(".png"))
                 self.assertContains(response, "Exemple synthétique")
                 self.assertContains(response, "alt=")
                 self.assertContains(response, 'class="guide-content settings-card')
@@ -135,13 +146,47 @@ class GuideViewTests(TestCase):
 
         response = self.client.get(reverse("guides-app:study-context"))
 
-        self.assertContains(response, "Définir le contexte de l’étude")
+        self.assertContains(response, "Préparer le contexte clinique et documentaire")
+        self.assertContains(response, "Un critère suffit")
+        self.assertContains(response, "Europe PMC et PubMed")
+        self.assertContains(response, "Générer un brouillon sourcé")
+        self.assertContains(response, "1 000 à 3 000 mots")
+        self.assertContains(response, "document de préparation du run")
+        self.assertContains(response, "context-ai-connection")
+        self.assertContains(response, "context-search")
+        self.assertContains(response, "context-bibliography")
+        self.assertContains(response, "context-synthesis")
+        self.assertContains(response, "context-analysis-preparation")
+        self.assertContains(response, "Fenêtre de configuration OpenAI")
+        self.assertContains(response, 'class="guide-figure guide-figure-dialog"')
+        self.assertNotContains(response, "Code projet")
+        self.assertNotContains(response, "study-context.png")
+        self.assertNotContains(response, "N’inscrivez aucune identité de participant")
+        self.assertNotContains(response, "Les résultats antérieurs ne se cumulent pas")
+        self.assertNotContains(
+            response,
+            "Ils restent conservés dans l’historique d’audit",
+        )
+        self.assertNotContains(response, "Ils restent indépendants de la bibliographie")
         self.assertNotContains(response, "Variante cible")
         self.assertNotContains(response, reverse("guides-app:target-variant"))
+        content = response.content.decode()
+        self.assertLess(
+            content.index("1. Configurer l’assistant IA"),
+            content.index("2. Définir les critères cliniques"),
+        )
+        self.assertLess(
+            content.index("2. Définir les critères cliniques"),
+            content.index("3. Rechercher et sélectionner les références"),
+        )
 
     def test_study_guide_screenshots_are_packaged_as_static_assets(self) -> None:
         screenshot_names = (
-            "study-context.png",
+            "context-ai-connection.png",
+            "context-search.png",
+            "context-bibliography.png",
+            "context-synthesis.png",
+            "context-analysis-preparation.png",
             "target-variant.png",
             "families.png",
             "individual-create.png",
@@ -159,7 +204,7 @@ class GuideViewTests(TestCase):
 
         response = self.client.get(reverse("guides-app:families"))
 
-        self.assertContains(response, "individual-create.png")
+        self.assertContains(response, "individual-create")
         self.assertContains(response, "création d’un individu en taille réelle")
         self.assertContains(response, "Aucun génotype n’est saisi")
 

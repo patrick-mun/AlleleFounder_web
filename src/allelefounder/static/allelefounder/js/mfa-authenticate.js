@@ -5,7 +5,7 @@
    Accroches : .js-mfa-webauthn.
    ============================================================ */
 
-const authenticateButton = document.querySelector(".js-mfa-webauthn");
+const authenticateButton = document.querySelector('.js-mfa-webauthn');
 
 if (authenticateButton) {
   const authenticateForm = window.allauth?.webauthn?.forms?.authenticateForm;

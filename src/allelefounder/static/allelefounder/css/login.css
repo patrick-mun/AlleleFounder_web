@@ -371,7 +371,7 @@
   flex: 1;
   height: var(--border-thin);
   background: var(--color-line);
-  content: "";
+  content: '';
 }
 
 .auth-recovery-links {
@@ -408,25 +408,21 @@
 }
 
 .is-auth-animation-pending .auth-orb-main {
-  animation: auth-orb-drop var(--duration-auth-entry) linear
-    var(--delay-auth-main-orb) both;
+  animation: auth-orb-drop var(--duration-auth-entry) linear var(--delay-auth-main-orb) both;
   transform-origin: center bottom;
 }
 
 .is-auth-animation-pending .auth-orb-bottom {
-  animation: auth-orb-drop var(--duration-auth-entry) linear
-    var(--delay-auth-bottom-orb) both;
+  animation: auth-orb-drop var(--duration-auth-entry) linear var(--delay-auth-bottom-orb) both;
   transform-origin: center bottom;
 }
 
 .is-auth-animation-pending .auth-brand-logo {
-  animation: auth-copy-reveal var(--duration-auth-reveal) ease-out
-    var(--delay-auth-title) both;
+  animation: auth-copy-reveal var(--duration-auth-reveal) ease-out var(--delay-auth-title) both;
 }
 
 .is-auth-animation-pending .auth-panel {
-  animation: auth-panel-reveal var(--duration-auth-reveal) ease-out
-    var(--delay-auth-panel) both;
+  animation: auth-panel-reveal var(--duration-auth-reveal) ease-out var(--delay-auth-panel) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -448,26 +444,22 @@
 
   54% {
     opacity: 1;
-    transform: translateY(var(--auth-orb-impact-shift)) scaleX(1.07)
-      scaleY(0.93);
+    transform: translateY(var(--auth-orb-impact-shift)) scaleX(1.07) scaleY(0.93);
     animation-timing-function: cubic-bezier(0.18, 0.72, 0.28, 1);
   }
 
   70% {
-    transform: translateY(var(--auth-orb-rebound-shift)) scaleX(0.985)
-      scaleY(1.015);
+    transform: translateY(var(--auth-orb-rebound-shift)) scaleX(0.985) scaleY(1.015);
     animation-timing-function: cubic-bezier(0.35, 0, 0.25, 1);
   }
 
   82% {
-    transform: translateY(var(--auth-orb-settle-low)) scaleX(1.012)
-      scaleY(0.988);
+    transform: translateY(var(--auth-orb-settle-low)) scaleX(1.012) scaleY(0.988);
     animation-timing-function: ease-out;
   }
 
   90% {
-    transform: translateY(var(--auth-orb-settle-high)) scaleX(0.995)
-      scaleY(1.005);
+    transform: translateY(var(--auth-orb-settle-high)) scaleX(0.995) scaleY(1.005);
     animation-timing-function: ease-in-out;
   }
 

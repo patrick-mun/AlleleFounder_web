@@ -14,7 +14,8 @@
 - HTML sémantique, un seul `h1` par page, sans style ni script embarqué ;
 - commentaires de section au format `<!-- ── NOM ── -->` ;
 - CSS sous `src/allelefounder/static/allelefounder/css/` ;
-- découpage : `tokens.css`, puis `base.css`, sans CSS embarqué ;
+- découpage : `tokens.css`, puis `base.css`, puis les feuilles de composants ou
+  de pages telles que `study-workflow.css`, sans CSS embarqué ;
 - approche responsive avec requêtes `max-width` ;
 - aucun JavaScript applicatif tant qu'une interaction native suffit.
 
@@ -34,14 +35,15 @@
 
 ## Outillage
 
-La chaîne Node est versionnée à partir du lot 2. La commande de contrôle est
-`npm run lint:web`. Elle exécute Prettier, html-validate, Stylelint et les
-contrôles complémentaires fournis par le skill.
+La chaîne Node 22 LTS est épinglée dans `.nvmrc`. La commande de contrôle est
+`npm run lint:web`. Elle exécute Prettier, html-validate, Stylelint, ESLint et
+les contrôles complémentaires fournis par le skill.
 
 Les gabarits Django ne passent pas dans Prettier : son parseur HTML peut couper
 les balises `{% ... %}` et produire un template invalide. Ils sont contrôlés
 par html-validate, les contrôles complémentaires, la compilation Django et une
-relecture manuelle. Prettier reste obligatoire pour CSS et outillage JavaScript.
+relecture manuelle. Prettier reste obligatoire pour CSS et JavaScript ; ESLint
+contrôle tout le JavaScript applicatif sous `src/`.
 
 Le contrôle de code mort ignore `helptext` et `errorlist`, classes générées à
 l’exécution par les formulaires Django et django-allauth. Il ignore également

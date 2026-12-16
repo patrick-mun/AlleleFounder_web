@@ -115,7 +115,7 @@ class EvidenceViewTests(TestCase):
             reverse("evidence:sources", args=(self.study.public_id,))
         )
 
-        self.assertContains(response, "Rapprochement fichier–échantillon")
+        self.assertContains(response, "Fichiers et échantillons")
         self.assertContains(response, reverse("guides-app:sources"))
         self.assertContains(response, "Dépôt groupé")
         self.assertContains(

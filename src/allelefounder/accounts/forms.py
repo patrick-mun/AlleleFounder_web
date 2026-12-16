@@ -8,6 +8,64 @@ from django.db import models
 from .models import AccessRequest, Membership, Organization
 
 
+class PersonalOpenAICredentialForm(forms.Form):
+    """Collecte une clé opaque sans jamais réafficher sa valeur enregistrée."""
+
+    api_key = forms.CharField(
+        label="Clé API OpenAI",
+        required=False,
+        strip=False,
+        max_length=512,
+        widget=forms.PasswordInput(
+            attrs={
+                "autocomplete": "new-password",
+                "spellcheck": "false",
+                "placeholder": "Saisissez une nouvelle clé",
+            },
+            render_value=False,
+        ),
+    )
+    project_id = forms.CharField(
+        label="Identifiant du projet OpenAI",
+        required=False,
+        max_length=120,
+        widget=forms.TextInput(
+            attrs={
+                "autocomplete": "off",
+                "spellcheck": "false",
+                "placeholder": "Facultatif",
+            }
+        ),
+    )
+
+    def __init__(self, *args, has_saved_key: bool = False, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
+        self.has_saved_key = has_saved_key
+        if has_saved_key:
+            self.fields["api_key"].help_text = (
+                "Laissez vide pour tester la clé enregistrée, ou saisissez-en une "
+                "nouvelle pour la remplacer."
+            )
+        else:
+            self.fields["api_key"].required = True
+
+    def clean_api_key(self) -> str:
+        value = self.cleaned_data["api_key"]
+        if not value and self.has_saved_key:
+            return ""
+        if value != value.strip() or any(character.isspace() for character in value):
+            raise ValidationError("La clé ne doit contenir aucun espace.")
+        if len(value) < 20:
+            raise ValidationError("La clé semble incomplète.")
+        return value
+
+    def clean_project_id(self) -> str:
+        value = self.cleaned_data["project_id"].strip()
+        if any(character.isspace() for character in value):
+            raise ValidationError("L’identifiant du projet ne contient pas d’espace.")
+        return value
+
+
 class AccessRequestForm(forms.ModelForm):
     """Collecte uniquement les éléments nécessaires à la décision d'accès."""
 

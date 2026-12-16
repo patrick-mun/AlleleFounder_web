@@ -4,8 +4,7 @@
 <!-- ── GEL DE L’ÉTUDE ── -->
 <header class="page-heading">
   <div>
-    <p class="eyebrow">Étape 8 sur 8 · {{ study.code }}</p>
-    <h1>Geler les entrées</h1>
+    <h1 class="study-step-title">Préparation étape 8</h1>
     <p>Un instantané approuvé est immuable et servira d’unique entrée au futur lancement scientifique.</p>
   </div>
   <div class="action-group">
@@ -14,6 +13,7 @@
     <a class="button button-secondary" href="{% url 'snapshots:list' %}">Tous les instantanés</a>
   </div>
 </header>
+{% include "studies/_study_steps.html" %}
 
 <!-- ── ÉTAT COURANT ── -->
 <section class="settings-card list-section">

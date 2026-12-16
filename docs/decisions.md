@@ -143,6 +143,61 @@ Les écarts à ne pas masquer sont :
   portent sur le registre, les affectations, les groupes et le plan complet,
   avec séparation obligatoire entre l’auteur du plan et son relecteur ; les
   runs historiques gardent un plan nul et ne sont jamais migrés artificiellement ;
+- le contexte clinique destiné au rapport est versionné séparément du modèle de
+  transmission observé et des preuves de génotype ; la littérature ne valide,
+  ne corrige et ne présélectionne jamais ces données ;
+- une référence bibliographique de rapport est distincte d’un
+  `ReferenceAssetVersion` utilisé comme entrée scientifique. Elle conserve PMID,
+  PMCID, DOI, archive ouverte, contrôles d’identité, accès et statut éditorial ;
+- seule une référence sélectionnée, vérifiée, accessible en texte intégral et
+  non rétractée peut apparaître dans l’annexe Bibliographie. La validation du
+  texte clinique reste humaine et attribuée. Une référence jugée non pertinente
+  peut être écartée sans suppression physique : elle est désélectionnée, exclue
+  du rapport et des générations, reste auditée et peut être restaurée ;
+- la connexion OpenAI est personnelle au compte utilisateur. Sa clé est reçue
+  uniquement par le serveur, chiffrée avec une clé d’application dédiée, jamais
+  réaffichée et supprimable par son propriétaire. Le test vise un point d’accès
+  OpenAI fixe, ne transmet aucune donnée d’étude et conserve seulement un état,
+  un repère de quatre caractères et une trace d’audit sans secret ;
+- les recherches Europe PMC et PubMed, ainsi que les générations OpenAI du
+  prototype, utilisent une file PostgreSQL avec bail, consommée par un worker
+  documentaire distinct du serveur web et du worker scientifique. La requête
+  HTTP ne fait que conserver le brouillon et l’intention ;
+- Europe PMC et PubMed sont interrogés en parallèle à partir des critères
+  cliniques disponibles : libellé public distinctif du syndrome ou de la
+  maladie, symbole du gène, ou les deux. Au moins un de ces deux champs est
+  requis ; l’absence de l’autre est conservée et ne produit aucune association
+  gène-maladie déduite. Les qualificatifs génériques et
+  numéros de sous-type ne sont pas exigés dans chaque notice. Les notices
+  doivent posséder un résumé, un PMID, un PMCID et un accès intégral libre ; la
+  pertinence est contrôlée localement sur les critères renseignés, avec une
+  tolérance aux variations orthographiques mineures du syndrome. Les doublons
+  sont fusionnés tout en
+  conservant chaque catalogue de découverte et l’URL de l’archive PMC. La
+  préparation documentaire récupère ensuite le texte intégral public des seuls
+  articles sélectionnés par l’API officielle BioC de PMC. Le contenu normalisé
+  est empreinté, daté et distingué explicitement d’un résumé seul ;
+- chaque recherche réussie remplace le corpus bibliographique courant au lieu
+  de cumuler ses résultats avec la recherche précédente. Un changement de
+  syndrome ou de gène archive immédiatement le corpus actif et sa sélection ;
+  les références antérieures restent conservées pour l’audit mais sont exclues
+  de la page, du rapport et des générations suivantes ;
+- avant toute rédaction, chaque publication produit une fiche de preuve
+  structurée : rôle dans le corpus, niveau de lecture, type d’étude, population,
+  phénotypes, génétique et transmission, méthodes, résultats, mécanismes,
+  limites et repères dans l’article. Au moins un texte intégral doit être
+  analysable pour autoriser une synthèse ;
+- la rédaction OpenAI reçoit les fiches de preuve comparables et suit un plan
+  thématique contrôlé, jamais un empilement de résumés d’articles. Une matrice
+  comparative est conservée lorsque le corpus contient au moins deux
+  publications pertinentes ;
+- les sorties OpenAI suivent des schémas JSON stricts. Toute affirmation ou
+  citation liée à un PMCID extérieur au corpus préparé est rejetée. Les PMCID
+  restent des identifiants de contrôle internes : le serveur les convertit en
+  citations Vancouver numériques selon leur première apparition et conserve
+  cet ordre pour l’annexe bibliographique. La synthèse doit contenir de 1 000 à
+  3 000 mots et reste au statut de brouillon jusqu’à une validation humaine
+  explicite ;
 
 ## 4. Proposé
 
@@ -195,6 +250,11 @@ par la migration initiale `accounts.0001_initial` avant toute migration métier.
 - plateforme de conteneurs ou machines virtuelles du CHU ;
 - quotas commerciaux, facturation et inscription publique ;
 - API publique ;
+- fournisseur bibliographique institutionnel final, politique de
+  rafraîchissement, modèle OpenAI autorisé, quotas et autorisation des flux par
+  la sécurité et la protection des données. Le raccordement actuel est limité
+  au prototype sur données synthétiques et ne vaut pas autorisation de
+  préproduction ;
 - suppression définitive et durée de conservation ;
 - annulation d’un run scientifique.
 - broker institutionnel final : la file PostgreSQL décidée au lot 6 est le
@@ -215,6 +275,9 @@ et ne vaut pas décision de production.
 - rendre un chemin physique ou une URL signée durable visible dans l’audit ;
 - réécrire un instantané, un run, une décision ou un artefact publié ;
 - présenter `READY_FOR_SCIENTIFIC_REVIEW` comme preuve d’effet fondateur ;
+- utiliser un modèle d’IA comme source bibliographique, inventer une citation
+  ou lui transmettre une donnée clinique individuelle, génétique ou
+  directement identifiante ;
 - utiliser des données réelles avant clôture documentée des portes de sécurité.
 
 ## 8. Recommandation de passage au lot 1

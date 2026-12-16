@@ -178,3 +178,40 @@ class AuditEvent(models.Model):
     class Meta:
         ordering = ("-created_at",)
         indexes = [models.Index(fields=("organization", "created_at"))]
+
+
+class PersonalOpenAICredential(models.Model):
+    """Clé OpenAI personnelle chiffrée, jamais exposée après enregistrement."""
+
+    class Status(models.TextChoices):
+        UNVERIFIED = "UNVERIFIED", "À vérifier"
+        VERIFIED = "VERIFIED", "Connexion vérifiée"
+        INVALID = "INVALID", "Clé refusée"
+        UNAVAILABLE = "UNAVAILABLE", "Service indisponible"
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="personal_openai_credential",
+    )
+    encrypted_api_key = models.TextField(editable=False)
+    key_hint = models.CharField("repère de clé", max_length=4, editable=False)
+    project_id = models.CharField("identifiant de projet", max_length=120, blank=True)
+    status = models.CharField(
+        "état",
+        max_length=16,
+        choices=Status.choices,
+        default=Status.UNVERIFIED,
+    )
+    last_checked_at = models.DateTimeField(
+        "dernière vérification", blank=True, null=True
+    )
+    created_at = models.DateTimeField("créée le", auto_now_add=True)
+    updated_at = models.DateTimeField("modifiée le", auto_now=True)
+
+    class Meta:
+        verbose_name = "connexion OpenAI personnelle"
+        verbose_name_plural = "connexions OpenAI personnelles"
+
+    def __str__(self) -> str:
+        return f"Connexion OpenAI personnelle de {self.user_id}"

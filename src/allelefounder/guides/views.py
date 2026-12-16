@@ -40,7 +40,7 @@ def app_help(request: HttpRequest) -> HttpResponse:
 
 @app_access_required()
 def study_context_help(request: HttpRequest) -> HttpResponse:
-    """Explique l'identité, l'assemblage et le contexte d'une étude."""
+    """Explique le contexte clinique, documentaire et préparatoire d'une étude."""
     return render(request, "guides/study_context.html", _app_context(request))
 
 

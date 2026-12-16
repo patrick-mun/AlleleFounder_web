@@ -146,7 +146,10 @@ button {
 }
 
 .button:hover,
-button:hover {
+button:hover,
+.button:active,
+button:active {
+  color: var(--color-surface);
   background: var(--color-brand-dark);
   border-color: var(--color-brand-dark);
 }
@@ -222,13 +225,13 @@ button:focus-visible {
 }
 
 /* ── GUIDES CONTEXTUELS ───────────────────
-   Limite la longueur des lignes et distingue visuellement exemples, champs
-   et points de vigilance sans ajouter de navigation concurrente.
+   Utilise la zone de travail pour garder les captures lisibles et distingue
+   exemples, champs et points de vigilance sans navigation concurrente.
 */
 .guide-content {
   width: 100%;
   min-width: 0;
-  max-width: var(--content-copy);
+  max-width: var(--content-wide);
   margin-right: auto;
   margin-left: auto;
   padding: var(--space-6);
@@ -307,6 +310,12 @@ button:focus-visible {
   background: var(--color-canvas);
   border: var(--border-thin) solid var(--color-line);
   border-radius: var(--radius-md);
+}
+
+.guide-figure-dialog {
+  max-width: var(--ai-connection-popover-width);
+  margin-right: auto;
+  margin-left: auto;
 }
 
 .guide-figure img {
@@ -581,8 +590,8 @@ textarea {
   border-radius: var(--radius-sm);
 }
 
-input[type="radio"],
-input[type="checkbox"] {
+input[type='radio'],
+input[type='checkbox'] {
   width: auto;
   min-height: auto;
 }
@@ -781,17 +790,17 @@ textarea:focus-visible {
   height: 100dvh;
   min-height: 100vh;
   grid-template:
-    "navigation workspace" minmax(0, 1fr)
-    "footer footer" auto / var(--sidebar-width) minmax(0, 1fr);
+    'navigation workspace' minmax(0, 1fr)
+    'footer footer' auto / var(--sidebar-width) minmax(0, 1fr);
 }
 
 @media (max-width: 48rem) {
   .app-shell {
     height: auto;
     grid-template:
-      "navigation" auto
-      "workspace" auto
-      "footer" auto / 1fr;
+      'navigation' auto
+      'workspace' auto
+      'footer' auto / 1fr;
   }
 }
 
@@ -877,6 +886,7 @@ textarea:focus-visible {
 .nav-logout {
   display: flex;
   align-items: center;
+  justify-content: flex-start;
   gap: var(--space-3);
   width: 100%;
   min-height: var(--target-min);
@@ -939,7 +949,7 @@ textarea:focus-visible {
   background: var(--color-highlight);
 }
 
-.app-nav-list a[aria-current="page"] {
+.app-nav-list a[aria-current='page'] {
   font-weight: 800;
   color: var(--color-brand-dark);
   background: var(--color-brand-soft);

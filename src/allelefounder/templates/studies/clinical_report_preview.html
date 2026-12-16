@@ -1,0 +1,197 @@
+{% extends "base_app.html" %}
+{% load static %}
+{% block title %}Aperçu clinique · {{ study.code }} — AlleleFounder{% endblock %}
+{% block extra_head %}
+<script type="module" src="{% static 'allelefounder/js/clinical-report-preview.js' %}"></script>
+{% endblock %}
+{% block content %}
+<!-- ── APERÇU DU RAPPORT ── -->
+<header class="page-heading">
+  <div>
+    <p class="eyebrow">Aperçu non publié</p>
+    <h1>Contexte clinique de {{ study.code }}</h1>
+    <p>Cette prévisualisation ne publie aucun rapport et ne lance aucune analyse.</p>
+  </div>
+  <a class="button button-secondary" href="{% url 'studies:context' study.public_id %}">Retour au contexte</a>
+</header>
+
+<article
+  class="clinical-report-preview"
+  data-clinical-task-active="{% if clinical_revision_task_is_active %}true{% else %}false{% endif %}"
+  data-clinical-task-status-url="{% url 'studies:clinical-research-task-status' study.public_id %}"
+>
+  <aside class="clinical-context-notice" aria-label="Limite du corpus bibliographique">
+    <strong>Limite du corpus bibliographique.</strong>
+    Cette synthèse repose uniquement sur les articles en accès libre sélectionnés et analysés.
+    Elle ne couvre pas nécessairement l’ensemble de la littérature disponible. Une recherche
+    bibliographique complémentaire, incluant les publications sous abonnement, peut être
+    nécessaire pour obtenir une vue d’ensemble plus complète et pertinente. Cette première
+    synthèse, générée avec l’assistance d’une intelligence artificielle, facilite le repérage et
+    l’analyse initiale des publications. Elle ne dispense pas de lire intégralement et d’évaluer
+    de manière critique chaque article lors de sa sélection.
+  </aside>
+
+  <!-- ── SYNTHÈSE CLINIQUE ET SCIENTIFIQUE ── -->
+  <section aria-labelledby="clinical-report-description-title">
+    <h2 id="clinical-report-description-title">Synthèse clinique et scientifique</h2>
+    {% if clinical_context %}
+    <dl class="clinical-report-facts">
+      <div><dt>Syndrome ou maladie</dt><dd>{{ clinical_context.syndrome_name|default:"Non renseigné" }}</dd></div>
+      <div><dt>Gène étudié</dt><dd>{{ clinical_context.gene_symbol|default:"Non renseigné" }}</dd></div>
+      <div><dt>Termes phénotypiques</dt><dd>{{ clinical_context.phenotype_terms|default:"Non renseignés" }}</dd></div>
+      <div><dt>Statut</dt><dd>{{ clinical_context.get_status_display }}</dd></div>
+    </dl>
+    <p class="clinical-report-description js-clinical-revision-source">{{ clinical_context.clinical_description|default:"Aucune description clinique n’a encore été enregistrée." }}</p>
+    {% if can_write and clinical_context.clinical_description %}
+    <button class="button button-secondary js-clinical-revision-capture" type="button">
+      Réviser le passage sélectionné
+    </button>
+    {% endif %}
+    {% else %}
+    <p>Aucun contexte clinique n’a encore été enregistré.</p>
+    {% endif %}
+  </section>
+
+  {% if can_write and clinical_context.clinical_description %}
+  <!-- ── ASSISTANT DE RÉVISION CONTRÔLÉE ── -->
+  <section class="clinical-revision-panel" aria-labelledby="clinical-revision-title">
+    <div>
+      <p class="eyebrow">Assistant IA</p>
+      <h2 id="clinical-revision-title">Correction ponctuelle du brouillon</h2>
+      <p>
+        Sélectionnez un passage dans la synthèse, décrivez la correction attendue,
+        puis comparez la proposition avant de décider de l’appliquer.
+      </p>
+    </div>
+
+    {% if not openai_credential_verified %}
+    <div class="notice notice-warning">
+      Configurez et vérifiez votre connexion IA personnelle depuis la page Contexte
+      avant de demander une correction.
+    </div>
+    {% else %}
+    <form
+      class="clinical-revision-form js-clinical-revision-form"
+      method="post"
+      action="{% url 'studies:clinical-revision-request' study.public_id %}"
+    >
+      {% csrf_token %}
+      {{ clinical_revision_form.revision }}
+      {{ clinical_revision_form.selection_start }}
+      {{ clinical_revision_form.selection_end }}
+      <div class="form-field">
+        {{ clinical_revision_form.source_excerpt.label_tag }}
+        {{ clinical_revision_form.source_excerpt }}
+      </div>
+      <div class="form-field">
+        {{ clinical_revision_form.instruction.label_tag }}
+        {{ clinical_revision_form.instruction }}
+      </div>
+      <p class="form-help clinical-revision-feedback js-clinical-revision-feedback" aria-live="polite">
+        Aucune sélection copiée pour le moment.
+      </p>
+      <button class="button button-primary" type="submit" value="revise">
+        Préparer la proposition
+      </button>
+    </form>
+    {% endif %}
+
+    {% if clinical_revision_proposal %}
+    <div
+      class="clinical-revision-result"
+      aria-busy="{% if clinical_revision_task_is_active %}true{% else %}false{% endif %}"
+    >
+      <h3>Dernière proposition</h3>
+      {% if clinical_revision_task_is_active %}
+      <p>La correction est en cours de préparation.</p>
+      <p data-clinical-task-monitor-message hidden>
+        Le suivi automatique a été interrompu. Rechargez la page pour vérifier le résultat.
+      </p>
+      {% elif clinical_revision_proposal.status == "READY" %}
+      <p>{{ clinical_revision_proposal.change_summary }}</p>
+      <div class="clinical-revision-comparison">
+        <div>
+          <h4>Passage actuel</h4>
+          <p>{{ clinical_revision_proposal.source_excerpt }}</p>
+        </div>
+        <div>
+          <h4>Proposition</h4>
+          <p>{{ clinical_revision_proposal.proposed_text }}</p>
+        </div>
+      </div>
+      <div class="clinical-revision-actions">
+        <form method="post" action="{% url 'studies:clinical-revision-apply' study.public_id clinical_revision_proposal.public_id %}">
+          {% csrf_token %}
+          {{ clinical_revision_action_form.revision }}
+          <button class="button button-primary" type="submit">Appliquer la correction</button>
+        </form>
+        <form method="post" action="{% url 'studies:clinical-revision-dismiss' study.public_id clinical_revision_proposal.public_id %}">
+          {% csrf_token %}
+          {{ clinical_revision_action_form.revision }}
+          <button class="button button-secondary" type="submit">Écarter la proposition</button>
+        </form>
+      </div>
+      {% elif clinical_revision_proposal.status == "FAILED" %}
+      <p>La proposition n’a pas pu être préparée.</p>
+      {% if clinical_revision_task.safe_diagnostic %}<p>{{ clinical_revision_task.safe_diagnostic }}</p>{% endif %}
+      {% elif clinical_revision_proposal.status == "STALE" %}
+      <p>Le texte a changé depuis cette demande. Sélectionnez à nouveau le passage.</p>
+      {% else %}
+      <p>Statut : {{ clinical_revision_proposal.get_status_display }}.</p>
+      {% endif %}
+    </div>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  {% if clinical_context.synthesis_comparative_tables %}
+  <!-- ── TABLEAUX COMPARATIFS ── -->
+  <section aria-labelledby="clinical-report-comparison-title">
+    <h2 id="clinical-report-comparison-title">Tableaux de synthèse comparative</h2>
+    {% for comparison in clinical_context.synthesis_comparative_tables %}
+    <div class="synthesis-comparison" tabindex="0">
+      <table>
+        <caption>
+          {{ comparison.title }}
+        </caption>
+        <thead>
+          <tr>
+            {% for column in comparison.columns %}<th scope="col">{{ column }}</th>{% endfor %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in comparison.rows %}
+          <tr>
+            {% for value in row %}
+            {% if forloop.first %}<th scope="row">{{ value }}</th>{% else %}<td>{{ value }}</td>{% endif %}
+            {% endfor %}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endfor %}
+  </section>
+  {% endif %}
+
+  <!-- ── ANNEXE BIBLIOGRAPHIE ── -->
+  <section class="clinical-report-bibliography" aria-labelledby="clinical-report-bibliography-title">
+    <p class="eyebrow">Annexe</p>
+    <h2 id="clinical-report-bibliography-title">Bibliographie</h2>
+    {% if bibliography_references %}
+    <ol>
+      {% for reference in bibliography_references %}
+      <li>
+        {{ reference.authors }}. {{ reference.title }}. {{ reference.publication_year }}.
+        {% if reference.doi %}doi: {{ reference.doi }}.{% endif %}
+        PMID: {{ reference.pmid }}. PMCID: {{ reference.pmcid }}.
+        <a href="{{ reference.full_text_url }}" target="_blank" rel="noopener noreferrer">Texte intégral libre <span aria-hidden="true">↗</span></a>
+      </li>
+      {% endfor %}
+    </ol>
+    {% else %}
+    <p>Aucune référence validée et sélectionnée n’est disponible pour l’annexe.</p>
+    {% endif %}
+  </section>
+</article>
+{% endblock %}

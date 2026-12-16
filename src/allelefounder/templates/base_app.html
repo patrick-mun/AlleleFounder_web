@@ -18,6 +18,14 @@
     />
     <link rel="stylesheet" href="{% static 'allelefounder/css/tokens.css' %}" />
     <link rel="stylesheet" href="{% static 'allelefounder/css/base.css' %}" />
+    <link
+      rel="stylesheet"
+      href="{% static 'allelefounder/css/study-workflow.css' %}"
+    />
+    <link
+      rel="stylesheet"
+      href="{% static 'allelefounder/css/study-preparation.css' %}"
+    />
     {% block extra_head %}{% endblock %}
   </head>
   <body class="app-body">
@@ -70,7 +78,7 @@
             <li>
               <a
                 href="{% url 'studies:list' %}"
-                aria-current="{% if request.resolver_match.namespace == 'studies' %}page{% else %}false{% endif %}"
+                aria-current="{% if request.resolver_match.namespace == 'studies' or request.resolver_match.namespace == 'evidence' or request.resolver_match.namespace == 'snapshots' %}page{% else %}false{% endif %}"
                 ><svg
                   class="nav-icon nav-icon-studies"
                   viewBox="0 0 24 24"
@@ -115,7 +123,7 @@
               >
             </li>
             <li>
-              <span class="nav-disabled" aria-disabled="true"
+              <button class="nav-disabled" type="button" disabled
                 ><svg
                   class="nav-icon nav-icon-decisions"
                   viewBox="0 0 24 24"
@@ -129,7 +137,7 @@
                 >
                   <circle cx="12" cy="12" r="9"></circle>
                   <path d="m8 12 2.5 2.5L16.5 8"></path></svg
-                ><span>Décisions</span></span
+                ><span>Décisions</span></button
               >
             </li>
             <li>

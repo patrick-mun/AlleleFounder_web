@@ -4,8 +4,7 @@
 <!-- ── SOURCES GÉRÉES ── -->
 <header class="page-heading">
   <div>
-    <p class="eyebrow">Étape 5 sur 8 · {{ study.code }}</p>
-    <h1>Rapprochement fichier–échantillon</h1>
+    <h1 class="study-step-title">Préparation étape 5</h1>
     <p>Un nom de fichier ou une référence externe peut suggérer un échantillon, mais seule une confirmation humaine rend l’affectation utilisable.</p>
   </div>
   <div class="action-group">
@@ -16,8 +15,8 @@
 </header>
 
 <!-- ── DÉPÔT MULTIPLE ── -->
-<div class="settings-grid">
-  {% include "studies/_study_steps.html" %}
+{% include "studies/_study_steps.html" %}
+<div class="study-step-content">
   <section class="settings-card">
     <p class="eyebrow">Dépôt groupé</p>
     <h2>Ajouter plusieurs fichiers ACPA</h2>

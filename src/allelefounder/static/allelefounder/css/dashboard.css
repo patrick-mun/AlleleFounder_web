@@ -178,24 +178,24 @@
   border-radius: var(--radius-round);
 }
 
-.dashboard-progress-steps li[data-state="complete"] {
+.dashboard-progress-steps li[data-state='complete'] {
   color: var(--color-brand-deep);
   background: var(--color-brand-soft);
   border-color: var(--color-brand-mist);
 }
 
-.dashboard-step-number[data-state="complete"] {
+.dashboard-step-number[data-state='complete'] {
   color: var(--color-surface);
   background: var(--color-brand);
 }
 
-.dashboard-progress-steps li[data-state="current"] {
+.dashboard-progress-steps li[data-state='current'] {
   color: var(--color-ink);
   background: var(--color-accent-soft);
   border-color: var(--color-accent);
 }
 
-.dashboard-step-number[data-state="current"] {
+.dashboard-step-number[data-state='current'] {
   color: var(--color-surface);
   background: var(--color-accent);
 }
@@ -269,19 +269,19 @@
   border-radius: var(--radius-round);
 }
 
-.dashboard-status[data-status="SUCCEEDED"] {
+.dashboard-status[data-status='SUCCEEDED'] {
   color: var(--color-brand-dark);
   background: var(--color-brand-soft);
 }
 
-.dashboard-status[data-status="FAILED"],
-.dashboard-status[data-status="BLOCKED"] {
+.dashboard-status[data-status='FAILED'],
+.dashboard-status[data-status='BLOCKED'] {
   color: var(--color-danger);
   background: var(--color-danger-soft);
 }
 
-.dashboard-status[data-status="QUEUED"],
-.dashboard-status[data-status="RUNNING"] {
+.dashboard-status[data-status='QUEUED'],
+.dashboard-status[data-status='RUNNING'] {
   color: var(--color-ink);
   background: var(--color-accent-soft);
 }

@@ -13,12 +13,17 @@ from django.core.exceptions import PermissionDenied
 from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from .access import (
     DEVELOPER_PREVIEW_SESSION_KEY,
     app_access_required,
     platform_admin_required,
+)
+from .ai_credentials import (
+    delete_personal_openai_credential,
+    verify_personal_openai_credential,
 )
 from .forms import (
     AccessApprovalForm,
@@ -27,6 +32,7 @@ from .forms import (
     InvitationAcceptanceForm,
     InvitationForm,
     MembershipRoleForm,
+    PersonalOpenAICredentialForm,
 )
 from .models import (
     AccessRequest,
@@ -34,6 +40,7 @@ from .models import (
     Invitation,
     Membership,
     Organization,
+    PersonalOpenAICredential,
     User,
 )
 from .selectors import active_memberships_for, membership_for_public_id
@@ -388,6 +395,63 @@ def profile(request: HttpRequest) -> HttpResponse:
 
 
 @app_access_required()
+@reauthentication_required(app="allelefounder.accounts")
+@require_POST
+def verify_openai_credential(request: HttpRequest) -> HttpResponse:
+    """Teste côté serveur puis chiffre une connexion OpenAI personnelle."""
+    return_url = _safe_return_url(request)
+    if getattr(request, "developer_preview", False):
+        messages.error(request, "Cette action est indisponible en prévisualisation.")
+        return redirect(return_url)
+    existing = PersonalOpenAICredential.objects.filter(user=request.user).first()
+    form = PersonalOpenAICredentialForm(
+        request.POST,
+        has_saved_key=existing is not None,
+    )
+    if not form.is_valid():
+        messages.error(
+            request,
+            "La connexion n’a pas été modifiée. Vérifiez la clé et le projet.",
+        )
+        return redirect(return_url)
+    try:
+        verification = verify_personal_openai_credential(
+            user=request.user,
+            organization=request.organization,  # type: ignore[attr-defined]
+            api_key=form.cleaned_data["api_key"],
+            project_id=form.cleaned_data["project_id"],
+        )
+    except ValueError as error:
+        messages.error(request, str(error))
+    else:
+        message_handler = (
+            messages.success if verification.connection.succeeded else messages.error
+        )
+        message_handler(request, verification.connection.message)
+    return redirect(return_url)
+
+
+@app_access_required()
+@reauthentication_required(app="allelefounder.accounts")
+@require_POST
+def remove_openai_credential(request: HttpRequest) -> HttpResponse:
+    """Supprime la connexion personnelle sans toucher aux données d'étude."""
+    return_url = _safe_return_url(request)
+    if getattr(request, "developer_preview", False):
+        messages.error(request, "Cette action est indisponible en prévisualisation.")
+        return redirect(return_url)
+    deleted = delete_personal_openai_credential(
+        user=request.user,
+        organization=request.organization,  # type: ignore[attr-defined]
+    )
+    if deleted:
+        messages.success(request, "La connexion OpenAI personnelle a été supprimée.")
+    else:
+        messages.info(request, "Aucune connexion OpenAI n’était enregistrée.")
+    return redirect(return_url)
+
+
+@app_access_required()
 def team(request: HttpRequest) -> HttpResponse:
     """Conserve l'ancienne URL d'équipe et rejoint la page de compte."""
     return redirect("accounts:profile")
@@ -460,6 +524,17 @@ def _identity_is_ready(request: HttpRequest) -> bool:
     return EmailAddress.objects.filter(
         user=request.user, email=request.user.email, verified=True
     ).exists() and is_mfa_enabled(request.user)
+
+
+def _safe_return_url(request: HttpRequest) -> str:
+    candidate = request.POST.get("next", "")
+    if candidate and url_has_allowed_host_and_scheme(
+        candidate,
+        allowed_hosts={request.get_host()},
+        require_https=request.is_secure(),
+    ):
+        return candidate
+    return reverse("accounts:profile")
 
 
 def _app_context(request: HttpRequest) -> dict[str, object]:

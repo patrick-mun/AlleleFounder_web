@@ -15,7 +15,10 @@ from allelefounder.studies.models import (
     Study,
     TargetVariant,
 )
-from allelefounder.studies.selectors import study_for_organization
+from allelefounder.studies.selectors import (
+    study_for_organization,
+    study_workflow_steps,
+)
 from allelefounder.studies.services import StudyRevisionConflict
 
 from .forms import (
@@ -310,6 +313,12 @@ def _study_context(request: HttpRequest, study: Study) -> dict[str, Any]:
         ),
         "can_write_studies": _can_write(request),
         "study": study,
+        "study_steps": study_workflow_steps(
+            study,
+            current_route_name=(
+                request.resolver_match.view_name if request.resolver_match else ""
+            ),
+        ),
         "has_target": TargetVariant.objects.filter(study=study).exists(),
         "family_count": study.families.count(),
         "individual_count": study.individuals.count(),

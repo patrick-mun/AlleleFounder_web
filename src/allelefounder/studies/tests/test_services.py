@@ -3,6 +3,7 @@
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
+from django.utils import timezone
 
 from allelefounder.accounts.models import Organization, User
 from allelefounder.studies.imports import parse_control_import
@@ -12,6 +13,9 @@ from allelefounder.studies.models import (
     Family,
     Individual,
     Study,
+    StudyAnalysisPreparation,
+    StudyBibliographyReference,
+    StudyClinicalContext,
     StudyRevisionEvent,
 )
 from allelefounder.studies.selectors import control_group_labels
@@ -24,6 +28,9 @@ from allelefounder.studies.services import (
     create_study,
     delete_empty_family,
     import_control_samples,
+    save_analysis_preparation,
+    save_study_clinical_context,
+    set_bibliography_reference_dismissed,
     update_analytical_group_draft,
     update_individual,
     update_study_context,
@@ -88,6 +95,288 @@ class StudyServiceTests(TestCase):
         study.refresh_from_db()
         self.assertEqual(study.description, "Première modification")
         self.assertEqual(study.revision, 2)
+
+    def test_analysis_preparation_is_declarative_and_advances_revision(self) -> None:
+        study = create_study(
+            organization=self.organization,
+            actor=self.user,
+            values={
+                "code": "SYNTH-PREP",
+                "name": "Préparation synthétique",
+                "assembly": Study.Assembly.GRCH38,
+            },
+        )
+
+        preparation = save_analysis_preparation(
+            organization=self.organization,
+            study=study,
+            actor=self.user,
+            expected_revision=study.revision,
+            values={
+                "inheritance_mode": (
+                    StudyAnalysisPreparation.InheritanceMode.AUTOSOMAL_RECESSIVE
+                ),
+                "variant_effect": StudyAnalysisPreparation.VariantEffect.RECESSIVE,
+                "penetrance": StudyAnalysisPreparation.Penetrance.UNKNOWN,
+                "selected_analyses": ["PHASING", "FOUNDER_EFFECT"],
+            },
+        )
+
+        study.refresh_from_db()
+        self.assertEqual(preparation.selected_analyses, ["PHASING", "FOUNDER_EFFECT"])
+        self.assertEqual(study.revision, 2)
+        self.assertTrue(
+            study.revision_events.filter(
+                action="study.analysis_preparation_updated"
+            ).exists()
+        )
+
+    def test_analysis_preparation_rejects_unknown_analysis(self) -> None:
+        study = create_study(
+            organization=self.organization,
+            actor=self.user,
+            values={
+                "code": "SYNTH-INVALID",
+                "name": "Préparation invalide",
+                "assembly": Study.Assembly.GRCH38,
+            },
+        )
+
+        with self.assertRaises(ValidationError):
+            save_analysis_preparation(
+                organization=self.organization,
+                study=study,
+                actor=self.user,
+                expected_revision=study.revision,
+                values={"selected_analyses": ["UNKNOWN_ANALYSIS"]},
+            )
+
+        self.assertFalse(StudyAnalysisPreparation.objects.filter(study=study).exists())
+
+    def test_clinical_context_validation_requires_and_selects_verified_source(
+        self,
+    ) -> None:
+        study = create_study(
+            organization=self.organization,
+            actor=self.user,
+            values={
+                "code": "SYNTH-CLINICAL",
+                "name": "Contexte clinique synthétique",
+                "assembly": Study.Assembly.GRCH38,
+            },
+        )
+        clinical_context = save_study_clinical_context(
+            organization=self.organization,
+            study=study,
+            actor=self.user,
+            expected_revision=study.revision,
+            values={
+                "syndrome_name": "Syndrome de démonstration",
+                "gene_symbol": "gene1",
+                "phenotype_terms": "Phénotype synthétique",
+                "clinical_description": " ".join(["description"] * 1_000),
+            },
+            selected_reference_ids=(),
+        )
+        reference = StudyBibliographyReference.objects.create(
+            organization=self.organization,
+            study=study,
+            clinical_context=clinical_context,
+            provider=StudyBibliographyReference.Provider.NCBI_PMC,
+            provider_identifier="PMC0000001",
+            title="Publication synthétique vérifiée",
+            authors="Martin et al.",
+            publication_year=2026,
+            pmid="00000001",
+            pmcid="PMC0000001",
+            full_text_url="https://pmc.ncbi.nlm.nih.gov/articles/PMC0000001/",
+            verification_status=(
+                StudyBibliographyReference.VerificationStatus.VERIFIED
+            ),
+            access_status=StudyBibliographyReference.AccessStatus.OPEN,
+            publication_status=StudyBibliographyReference.PublicationStatus.CURRENT,
+            identity_checked_at=timezone.now(),
+            access_checked_at=timezone.now(),
+        )
+        study.refresh_from_db()
+
+        validated = save_study_clinical_context(
+            organization=self.organization,
+            study=study,
+            actor=self.user,
+            expected_revision=study.revision,
+            values={
+                "syndrome_name": clinical_context.syndrome_name,
+                "gene_symbol": clinical_context.gene_symbol,
+                "phenotype_terms": clinical_context.phenotype_terms,
+                "clinical_description": clinical_context.clinical_description,
+            },
+            selected_reference_ids=(reference.pk,),
+            validate=True,
+        )
+
+        study.refresh_from_db()
+        reference.refresh_from_db()
+        self.assertEqual(validated.status, StudyClinicalContext.Status.VALIDATED)
+        self.assertEqual(validated.validated_by, self.user)
+        self.assertTrue(reference.is_selected)
+        self.assertEqual(study.revision, 3)
+        self.assertTrue(
+            study.revision_events.filter(
+                action="study.clinical_context_validated"
+            ).exists()
+        )
+
+    def test_bibliography_reference_can_be_dismissed_and_restored(self) -> None:
+        study = create_study(
+            organization=self.organization,
+            actor=self.user,
+            values={
+                "code": "SYNTH-DISMISS",
+                "name": "Retrait bibliographique synthétique",
+                "assembly": Study.Assembly.GRCH38,
+            },
+        )
+        context = save_study_clinical_context(
+            organization=self.organization,
+            study=study,
+            actor=self.user,
+            expected_revision=study.revision,
+            values={
+                "syndrome_name": "Syndrome de démonstration",
+                "gene_symbol": "GENE1",
+                "phenotype_terms": "",
+                "clinical_description": "Description synthétique.",
+            },
+            selected_reference_ids=(),
+        )
+        reference = StudyBibliographyReference.objects.create(
+            organization=self.organization,
+            study=study,
+            clinical_context=context,
+            provider=StudyBibliographyReference.Provider.NCBI_PMC,
+            provider_identifier="PMC0000042",
+            title="Publication à relire",
+            authors="Martin et al.",
+            publication_year=2026,
+            pmid="00000042",
+            pmcid="PMC0000042",
+            full_text_url="https://pmc.ncbi.nlm.nih.gov/articles/PMC0000042/",
+            verification_status=(
+                StudyBibliographyReference.VerificationStatus.VERIFIED
+            ),
+            access_status=StudyBibliographyReference.AccessStatus.OPEN,
+            publication_status=StudyBibliographyReference.PublicationStatus.CURRENT,
+            is_selected=True,
+            identity_checked_at=timezone.now(),
+            access_checked_at=timezone.now(),
+        )
+        study.refresh_from_db()
+
+        set_bibliography_reference_dismissed(
+            organization=self.organization,
+            study=study,
+            actor=self.user,
+            reference_public_id=str(reference.public_id),
+            expected_revision=study.revision,
+            dismissed=True,
+        )
+
+        study.refresh_from_db()
+        reference.refresh_from_db()
+        self.assertTrue(reference.is_dismissed)
+        self.assertFalse(reference.is_selected)
+        self.assertEqual(reference.dismissed_by, self.user)
+        self.assertIsNotNone(reference.dismissed_at)
+        self.assertFalse(reference.can_be_cited)
+        self.assertTrue(
+            study.revision_events.filter(
+                action="study.bibliography_reference_dismissed"
+            ).exists()
+        )
+
+        set_bibliography_reference_dismissed(
+            organization=self.organization,
+            study=study,
+            actor=self.user,
+            reference_public_id=str(reference.public_id),
+            expected_revision=study.revision,
+            dismissed=False,
+        )
+
+        reference.refresh_from_db()
+        self.assertFalse(reference.is_dismissed)
+        self.assertIsNone(reference.dismissed_by)
+        self.assertIsNone(reference.dismissed_at)
+        self.assertTrue(reference.can_be_cited)
+
+    def test_changing_clinical_identity_archives_the_previous_corpus(self) -> None:
+        study = create_study(
+            organization=self.organization,
+            actor=self.user,
+            values={
+                "code": "SYNTH-NEW-IDENTITY",
+                "name": "Changement de question clinique",
+                "assembly": Study.Assembly.GRCH38,
+            },
+        )
+        context = save_study_clinical_context(
+            organization=self.organization,
+            study=study,
+            actor=self.user,
+            expected_revision=study.revision,
+            values={
+                "syndrome_name": "Syndrome initial",
+                "gene_symbol": "GENE1",
+                "phenotype_terms": "Phénotype initial",
+                "clinical_description": "Synthèse devenue obsolète.",
+            },
+            selected_reference_ids=(),
+        )
+        reference = StudyBibliographyReference.objects.create(
+            organization=self.organization,
+            study=study,
+            clinical_context=context,
+            provider=StudyBibliographyReference.Provider.NCBI_PMC,
+            provider_identifier="PMC0000043",
+            title="Publication de la question initiale",
+            authors="Martin et al.",
+            publication_year=2026,
+            pmid="00000043",
+            pmcid="PMC0000043",
+            full_text_url="https://pmc.ncbi.nlm.nih.gov/articles/PMC0000043/",
+            verification_status=(
+                StudyBibliographyReference.VerificationStatus.VERIFIED
+            ),
+            access_status=StudyBibliographyReference.AccessStatus.OPEN,
+            publication_status=StudyBibliographyReference.PublicationStatus.CURRENT,
+            is_selected=True,
+            identity_checked_at=timezone.now(),
+            access_checked_at=timezone.now(),
+        )
+        study.refresh_from_db()
+
+        updated = save_study_clinical_context(
+            organization=self.organization,
+            study=study,
+            actor=self.user,
+            expected_revision=study.revision,
+            values={
+                "syndrome_name": "Nouveau syndrome",
+                "gene_symbol": "GENE2",
+                "phenotype_terms": "Nouveau phénotype",
+                "clinical_description": context.clinical_description,
+            },
+            selected_reference_ids=(reference.pk,),
+        )
+
+        reference.refresh_from_db()
+        self.assertFalse(reference.is_in_current_corpus)
+        self.assertFalse(reference.is_selected)
+        self.assertEqual(updated.clinical_description, "")
+        self.assertTrue(
+            StudyBibliographyReference.objects.filter(pk=reference.pk).exists()
+        )
 
     def test_delete_empty_family_advances_revision_and_records_audit(self) -> None:
         study = create_study(

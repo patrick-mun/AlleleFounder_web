@@ -1,0 +1,71 @@
+{% extends "base_app.html" %}
+{% block title %}Préparation du run · {{ study.code }} — AlleleFounder{% endblock %}
+{% block content %}
+<!-- ── DOCUMENT DE PRÉPARATION ── -->
+<header class="page-heading">
+  <div>
+    <p class="eyebrow">Brouillon déclaratif</p>
+    <h1>Document de préparation du run</h1>
+    <p>{{ study.code }} — {{ study.name }}</p>
+  </div>
+  <div class="action-group">
+    <a class="button button-secondary" href="{% url 'studies:context' study.public_id %}">Retour au contexte</a>
+  </div>
+</header>
+<article class="preparation-preview">
+  <section aria-labelledby="preview-model-title">
+    <h2 id="preview-model-title">Modèle déclaré</h2>
+    <dl class="preparation-preview-facts">
+      <div><dt>Mode de transmission</dt><dd>{{ inheritance_mode_label }}</dd></div>
+      <div><dt>Effet du variant</dt><dd>{{ variant_effect_label }}</dd></div>
+      <div><dt>Pénétrance</dt><dd>{{ penetrance_label }}</dd></div>
+    </dl>
+  </section>
+  <section aria-labelledby="preview-analyses-title">
+    <h2 id="preview-analyses-title">Analyses demandées</h2>
+    {% if selected_analysis_options %}
+    <ul class="preparation-preview-list">
+      {% for option in selected_analysis_options %}
+      <li><strong>{{ option.label }}</strong><span>{{ option.description }}</span>{% if option.qualification_label %}<small>{{ option.qualification_label }}</small>{% endif %}</li>
+      {% endfor %}
+    </ul>
+    {% else %}<p>Aucune analyse n’est demandée dans ce brouillon.</p>{% endif %}
+  </section>
+  <section aria-labelledby="preview-data-title">
+    <h2 id="preview-data-title">Données de l’étude à préparer</h2>
+    <h3>Requises</h3>
+    {% if required_sections %}
+    <ul class="preparation-file-list">
+      {% for requirement in required_sections %}<li>{{ requirement.label }}</li>{% endfor %}
+    </ul>
+    {% else %}<p>Aucune donnée n’est requise tant qu’aucune analyse n’est sélectionnée.</p>{% endif %}
+    <h3>Facultatives</h3>
+    {% if optional_sections %}
+    <ul class="preparation-file-list">
+      {% for requirement in optional_sections %}<li>{{ requirement.label }}</li>{% endfor %}
+    </ul>
+    {% else %}<p>Aucune donnée facultative.</p>{% endif %}
+    <h3>Non requises</h3>
+    {% if not_required_sections %}
+    <ul class="preparation-file-list">
+      {% for requirement in not_required_sections %}<li>{{ requirement.label }}</li>{% endfor %}
+    </ul>
+    {% else %}<p>Toutes les sections de données sont utilisées.</p>{% endif %}
+  </section>
+  <section aria-labelledby="preview-files-title">
+    <h2 id="preview-files-title">Fichiers et références à préparer</h2>
+    {% if required_files %}
+    <ul class="preparation-file-list">
+      {% for file_label in required_files %}<li>{{ file_label }}</li>{% endfor %}
+    </ul>
+    {% else %}<p>Aucune catégorie de fichier n’est requise tant qu’aucune analyse n’est sélectionnée.</p>{% endif %}
+    {% if optional_files %}
+    <h3>Facultatifs</h3>
+    <ul class="preparation-file-list">
+      {% for file_label in optional_files %}<li>{{ file_label }}</li>{% endfor %}
+    </ul>
+    {% endif %}
+  </section>
+  <p class="preparation-document-notice">Ce document est un brouillon de préparation. Il ne résout aucun fichier physique, ne publie aucune tâche et ne constitue pas un résultat scientifique.</p>
+</article>
+{% endblock %}

@@ -4,8 +4,7 @@
 <!-- ── FAMILLES ET INDIVIDUS ── -->
 <header class="page-heading">
   <div>
-    <p class="eyebrow">Étape 3 sur 8 · {{ study.code }}</p>
-    <h1>Familles et individus</h1>
+    <h1 class="study-step-title">Préparation étape 3</h1>
     <p>Déclarez les FID, IID, SAMPLE_ID, relations familiales et références externes connues, sans génotype ni fichier obligatoire.</p>
   </div>
   <div class="action-group">
@@ -13,8 +12,8 @@
     <a class="button button-secondary" href="{% url 'studies:detail' study.public_id %}">Voir la synthèse</a>
   </div>
 </header>
-<div class="settings-grid">
-  {% include "studies/_study_steps.html" %}
+{% include "studies/_study_steps.html" %}
+<div class="study-step-content">
   {% if can_write_studies %}
   <form class="form-card" method="post" action="{% url 'studies:family-create' study.public_id %}">
     {% csrf_token %}

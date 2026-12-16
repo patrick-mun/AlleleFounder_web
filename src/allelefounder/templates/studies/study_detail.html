@@ -13,52 +13,104 @@
     <span class="status">{{ study.get_status_display }}</span>
   </div>
 </header>
-<div class="settings-grid">
-  {% include "studies/_study_steps.html" %}
-  <section class="settings-card">
-    <p class="eyebrow">Synthèse</p>
-    <h2>Préparation actuelle</h2>
-    <ul class="simple-list">
-      <li><span>Assemblage</span><strong>{{ study.assembly }}</strong></li>
-      <li><span>Variante cible</span><strong>{% if has_target %}Renseignée{% else %}À faire{% endif %}</strong></li>
-      <li><span>Familles</span><strong>{{ family_count }}</strong></li>
-      <li><span>Individus</span><strong>{{ individual_count }}</strong></li>
-      <li><span>Groupes approuvés</span><strong>{{ approved_group_count }}</strong></li>
-      <li><span>Groupes témoins</span><strong>{{ control_group_count }}</strong></li>
-      <li><span>Sources validées</span><strong>{{ source_count }}</strong></li>
-      <li><span>Sources rattachées</span><strong>{{ assigned_source_count }}</strong></li>
-      <li><span>Preuves cibles</span><strong>{{ genotype_count }}</strong></li>
-    </ul>
-  </section>
-</div>
-<section class="list-section">
-  <div class="page-heading">
+{% include "studies/_study_steps.html" %}
+<section class="settings-card study-step-content">
+  <p class="eyebrow">Synthèse</p>
+  <h2>Préparation actuelle</h2>
+  <ul class="simple-list">
+    <li><span>Assemblage</span><strong>{{ study.assembly }}</strong></li>
+    <li><span>Variante cible</span><strong>{% if has_target %}Renseignée{% else %}À faire{% endif %}</strong></li>
+    <li><span>Familles</span><strong>{{ family_count }}</strong></li>
+    <li><span>Individus</span><strong>{{ individual_count }}</strong></li>
+    <li><span>Groupes approuvés</span><strong>{{ approved_group_count }}</strong></li>
+    <li><span>Groupes témoins</span><strong>{{ control_group_count }}</strong></li>
+    <li><span>Sources validées</span><strong>{{ source_count }}</strong></li>
+    <li><span>Sources rattachées</span><strong>{{ assigned_source_count }}</strong></li>
+    <li><span>Preuves cibles</span><strong>{{ genotype_count }}</strong></li>
+  </ul>
+</section>
+<section class="synthesis-preparation study-step-content" aria-labelledby="synthesis-preparation-title">
+  <div class="synthesis-preparation-heading">
     <div>
-      <p class="eyebrow">Traçabilité</p>
-      <h2>Historique du brouillon</h2>
+      <p class="eyebrow">Synthèse clinique et scientifique</p>
+      <h2 id="synthesis-preparation-title">Préparation documentaire</h2>
+      <p>
+        Les publications retenues sont lues selon une grille commune, puis comparées avant la
+        rédaction thématique.
+      </p>
     </div>
+    {% if clinical_draft_task %}
+    <p class="clinical-task-status" data-status="{{ clinical_draft_task.status }}">
+      <span aria-hidden="true"
+        >{% if clinical_draft_task.status == 'SUCCEEDED' %}✓{% elif clinical_draft_task.status == 'FAILED' or clinical_draft_task.status == 'STALE' %}!{% else %}◷{% endif %}</span
+      >
+      <span>Préparation : {{ clinical_draft_task.get_status_display }}</span>
+    </p>
+    {% endif %}
   </div>
-  <div class="table-wrap">
+
+  {% if synthesis_selected_count %}
+  <dl class="synthesis-preparation-counts">
+    <div>
+      <dt>Fiches prêtes</dt>
+      <dd>{{ synthesis_evidence_count }} / {{ synthesis_selected_count }}</dd>
+    </div>
+    <div>
+      <dt>Textes intégraux</dt>
+      <dd>{{ synthesis_full_text_count }}</dd>
+    </div>
+    {% if synthesis_abstract_only_count %}
+    <div class="is-warning">
+      <dt>Résumé seulement</dt>
+      <dd>{{ synthesis_abstract_only_count }}</dd>
+    </div>
+    {% endif %}
+  </dl>
+
+  {% if synthesis_outline %}
+  <div class="synthesis-outline">
+    <h3>Plan de rédaction contrôlé</h3>
+    <ol>
+      {% for section_title in synthesis_outline %}<li>{{ section_title }}</li>{% endfor %}
+    </ol>
+  </div>
+  {% endif %}
+
+  {% for comparison in synthesis_comparative_tables %}
+  <div class="synthesis-comparison" tabindex="0">
     <table>
+      <caption>
+        {{ comparison.title }}
+      </caption>
       <thead>
         <tr>
-          <th scope="col">Révision</th>
-          <th scope="col">Action</th>
-          <th scope="col">Auteur</th>
-          <th scope="col">Date</th>
+          {% for column in comparison.columns %}<th scope="col">{{ column }}</th>{% endfor %}
         </tr>
       </thead>
       <tbody>
-        {% for event in revision_events %}
+        {% for row in comparison.rows %}
         <tr>
-          <td>{{ event.revision }}</td>
-          <td>{{ event.action }}</td>
-          <td>{{ event.actor.email }}</td>
-          <td>{{ event.created_at|date:"d/m/Y H:i" }}</td>
+          {% for value in row %}
+          {% if forloop.first %}<th scope="row">{{ value }}</th>{% else %}<td>{{ value }}</td>{% endif %}
+          {% endfor %}
         </tr>
         {% endfor %}
       </tbody>
     </table>
   </div>
+  {% empty %}
+  <p class="synthesis-preparation-note">
+    Le tableau comparatif apparaîtra après la préparation d’au moins deux publications.
+  </p>
+  {% endfor %}
+  {% else %}
+  <p class="synthesis-preparation-note">
+    Aucune publication n’est encore retenue. Sélectionnez les références pertinentes dans le
+    contexte clinique avant de demander la rédaction.
+  </p>
+  <a class="button button-secondary" href="{% url 'studies:context' study.public_id %}#bibliography-title"
+    >Sélectionner les références</a
+  >
+  {% endif %}
 </section>
 {% endblock %}
